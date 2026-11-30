@@ -9,13 +9,104 @@ summary: How the JVM loads, links, executes and stores your code — heap genera
 
 ## The big picture
 
-```
-            ┌──────────────────────── JVM process ─────────────────────────┐
- .class ──► │ Class Loader Subsystem ─► Runtime Data Areas ─► Exec Engine  │
-            │  (load → link → init)     Heap | Metaspace     Interpreter   │
-            │                           Stacks | PC | Native  C1 / C2 JIT  │
-            │                                                 GC threads   │
-            └──────────────────────────────────────────────────────────────┘
+```diagram
+{
+ "type": "layers",
+ "title": "Inside a JVM process",
+ "layout": "columns",
+ "groups": [
+  {
+   "label": "Class loader subsystem",
+   "sub": "load → link → init",
+   "arrow": "",
+   "detail": "Turns `.class` bytes into `Class` objects. Parent-delegation (App → Platform → Bootstrap) stops anyone spoofing `java.lang.String`.",
+   "items": [
+    {
+     "label": "Bootstrap loader",
+     "detail": "Loads core JDK classes (from the CDS archive when available). Written in native code; shows up as `null` parent."
+    },
+    {
+     "label": "Platform / App loaders",
+     "detail": "Application loader reads your classpath. Spring Boot's fat jar adds `LaunchedURLClassLoader` for nested `BOOT-INF/lib` jars; Tomcat uses child-first loaders."
+    },
+    {
+     "label": "Link: verify · prepare · resolve",
+     "detail": "Bytecode verification, static fields set to defaults, symbolic references resolved lazily."
+    },
+    {
+     "label": "Init: <clinit>",
+     "detail": "Static initializers run once, thread-safely — the reason the holder-idiom singleton works."
+    }
+   ]
+  },
+  {
+   "label": "Runtime data areas",
+   "sub": "where things live",
+   "arrow": "",
+   "detail": "Map each area to a failure mode and a diagnostic tool — that is the senior answer.",
+   "items": [
+    {
+     "label": "Heap",
+     "sub": "shared",
+     "tone": "bad",
+     "detail": "Objects and arrays, managed by the GC. Fails with `OutOfMemoryError: Java heap space`. Diagnose with heap dumps + Eclipse MAT, JFR Old Object Sample."
+    },
+    {
+     "label": "Metaspace",
+     "sub": "native",
+     "detail": "Class metadata. Unbounded by default → class-loader leaks show up as `OOM: Metaspace`. Cap with `-XX:MaxMetaspaceSize`."
+    },
+    {
+     "label": "Code cache",
+     "sub": "native",
+     "detail": "JIT-compiled machine code. When full, the JIT stops compiling and performance falls off a cliff (`CodeCache is full`)."
+    },
+    {
+     "label": "Thread stacks",
+     "sub": "per thread",
+     "detail": "Frames with locals and operand stacks, ~1 MB reserved per platform thread. Deep recursion → `StackOverflowError`; thread explosion → native OOM."
+    },
+    {
+     "label": "PC register",
+     "sub": "per thread",
+     "detail": "Address of the bytecode instruction being executed."
+    },
+    {
+     "label": "Direct memory",
+     "sub": "off-heap",
+     "detail": "`ByteBuffer.allocateDirect`, Netty pools. Fails with `OOM: Direct buffer memory`; cap with `-XX:MaxDirectMemorySize`."
+    }
+   ]
+  },
+  {
+   "label": "Execution engine",
+   "sub": "runs & optimises",
+   "detail": "Starts interpreting immediately, then compiles hot code in tiers.",
+   "items": [
+    {
+     "label": "Interpreter",
+     "detail": "Executes bytecode straight away while collecting profiles."
+    },
+    {
+     "label": "C1 (tiers 1–3)",
+     "detail": "Fast compile with light optimisation and profiling counters."
+    },
+    {
+     "label": "C2 (tier 4)",
+     "detail": "Aggressive, speculative optimisation using profiles: inlining, escape analysis, lock elision. Deoptimises when an assumption breaks."
+    },
+    {
+     "label": "GC threads",
+     "detail": "Concurrent and parallel collector threads. Pauses need all mutator threads at a safepoint."
+    },
+    {
+     "label": "JNI / FFM",
+     "detail": "Native calls. Native frames can pin virtual threads and are invisible to the GC."
+    }
+   ]
+  }
+ ]
+}
 ```
 
 A senior answer ties each box to a **production symptom**: `OutOfMemoryError: Metaspace` (class-loader leak), `StackOverflowError` (deep recursion), long GC pauses (heap sizing), slow warm-up (JIT tiers).
@@ -36,12 +127,128 @@ A senior answer ties each box to a **production symptom**: `OutOfMemoryError: Me
 
 ### Object layout (64-bit HotSpot)
 
-```
-┌──────────── mark word (8B) ────────────┐ hash, lock state, GC age
-├──────────── klass pointer (4B)* ───────┤ compressed class pointer
-├──────────── fields ... ────────────────┤
-└──────────── padding to 8B ─────────────┘
-* with -XX:+UseCompressedClassPointers (default)
+```diagram
+{
+ "type": "segments",
+ "title": "Object layout on 64-bit HotSpot",
+ "unit": "bytes",
+ "variants": [
+  {
+   "label": "new Object()",
+   "note": "An empty object is 16 bytes: 12 bytes of header padded to an 8-byte boundary.",
+   "segments": [
+    {
+     "label": "mark word",
+     "size": 8,
+     "detail": "Identity hash, lock state (thin/inflated), GC age bits.",
+     "color": "#f89820"
+    },
+    {
+     "label": "klass pointer",
+     "size": 4,
+     "detail": "Compressed pointer to the class metadata in Metaspace (`UseCompressedClassPointers`, default).",
+     "color": "#3e9bff"
+    },
+    {
+     "label": "padding",
+     "size": 4,
+     "detail": "Objects are 8-byte aligned (`ObjectAlignmentInBytes`).",
+     "color": "#8a94a3"
+    }
+   ]
+  },
+  {
+   "label": "record Point(int x, int y)",
+   "note": "12-byte header + 8 bytes of fields = 20 → padded to 24.",
+   "segments": [
+    {
+     "label": "mark word",
+     "size": 8,
+     "color": "#f89820",
+     "detail": "Hash, lock and GC age bits."
+    },
+    {
+     "label": "klass",
+     "size": 4,
+     "color": "#3e9bff",
+     "detail": "Compressed class pointer."
+    },
+    {
+     "label": "int x",
+     "size": 4,
+     "color": "#6db33f",
+     "detail": "Fields are packed by size; the JVM may reorder them."
+    },
+    {
+     "label": "int y",
+     "size": 4,
+     "color": "#6db33f",
+     "detail": "Second field."
+    },
+    {
+     "label": "padding",
+     "size": 4,
+     "color": "#8a94a3",
+     "detail": "Pad to a multiple of 8."
+    }
+   ]
+  },
+  {
+   "label": "Point, no compressed class ptrs",
+   "note": "Same 24 bytes here, but references inside objects double when the heap is > 32 GB (no compressed oops).",
+   "segments": [
+    {
+     "label": "mark word",
+     "size": 8,
+     "color": "#f89820",
+     "detail": "Hash, lock and GC age bits."
+    },
+    {
+     "label": "klass (64-bit)",
+     "size": 8,
+     "color": "#3e9bff",
+     "detail": "Full 8-byte class pointer."
+    },
+    {
+     "label": "int x",
+     "size": 4,
+     "color": "#6db33f",
+     "detail": "Field."
+    },
+    {
+     "label": "int y",
+     "size": 4,
+     "color": "#6db33f",
+     "detail": "Field."
+    }
+   ]
+  },
+  {
+   "label": "Point, compact headers (JDK 24+)",
+   "note": "JEP 450 `-XX:+UseCompactObjectHeaders`: the class pointer moves into the mark word → 16 bytes, a third smaller.",
+   "segments": [
+    {
+     "label": "header (mark + klass)",
+     "size": 8,
+     "color": "#f89820",
+     "detail": "Class pointer squeezed into the mark word (22 bits)."
+    },
+    {
+     "label": "int x",
+     "size": 4,
+     "color": "#6db33f",
+     "detail": "Field."
+    },
+    {
+     "label": "int y",
+     "size": 4,
+     "color": "#6db33f",
+     "detail": "Field."
+    }
+   ]
+  }
+ ]
+}
 ```
 
 An empty `new Object()` is **16 bytes**. With Compressed OOPs (default for heaps < ~32 GB) references are 4 bytes — which is why going from a 31 GB to a 33 GB heap can *reduce* usable capacity. Java 24's **Compact Object Headers** (JEP 450, `-XX:+UseCompactObjectHeaders`) shrinks the header to 8 bytes.

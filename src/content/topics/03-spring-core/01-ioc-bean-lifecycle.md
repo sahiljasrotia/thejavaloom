@@ -9,20 +9,64 @@ summary: How the ApplicationContext boots, the full bean lifecycle, post-process
 
 ## Container bootstrap (refresh)
 
-```
-SpringApplication.run()
- └─ create ApplicationContext (AnnotationConfigServletWebServerApplicationContext)
- └─ refresh():
-     1. prepareBeanFactory
-     2. invokeBeanFactoryPostProcessors   ← ConfigurationClassPostProcessor parses
-                                             @Configuration/@ComponentScan/@Import/@Bean
-                                             → BeanDefinitions (no instances yet!)
-     3. registerBeanPostProcessors
-     4. initMessageSource, initApplicationEventMulticaster
-     5. onRefresh()                        ← embedded Tomcat created
-     6. finishBeanFactoryInitialization    ← instantiate all non-lazy singletons
-     7. finishRefresh()                    ← ContextRefreshedEvent, web server started
- └─ ApplicationRunner / CommandLineRunner, ApplicationReadyEvent
+```diagram
+{
+ "type": "flow",
+ "title": "SpringApplication.run() → context refresh",
+ "nodes": [
+  {
+   "id": "run",
+   "label": "SpringApplication.run()",
+   "sub": "environment, banner, listeners",
+   "detail": "Prepares the `Environment` (property sources, profiles) and publishes `ApplicationStartingEvent` / `EnvironmentPreparedEvent`."
+  },
+  {
+   "id": "ctx",
+   "label": "Create ApplicationContext",
+   "sub": "AnnotationConfigServletWebServerApplicationContext",
+   "detail": "Type depends on the classpath: servlet, reactive, or plain."
+  },
+  {
+   "id": "bfpp",
+   "label": "invokeBeanFactoryPostProcessors",
+   "sub": "configuration parsed → BeanDefinitions",
+   "detail": "`ConfigurationClassPostProcessor` processes `@Configuration`, `@ComponentScan`, `@Import`, `@Bean` and auto-configurations. Result: bean **definitions** only — no instances yet."
+  },
+  {
+   "id": "bpp",
+   "label": "registerBeanPostProcessors",
+   "detail": "Instantiates the BeanPostProcessors early (autowiring, `@PostConstruct`, AOP proxy creators) so they can process every other bean."
+  },
+  {
+   "id": "misc",
+   "label": "initMessageSource / event multicaster",
+   "detail": "Infrastructure for i18n and `ApplicationEvent`s."
+  },
+  {
+   "id": "web",
+   "label": "onRefresh() → embedded Tomcat created",
+   "detail": "The web server is created here but only starts accepting traffic at the end of refresh."
+  },
+  {
+   "id": "singletons",
+   "label": "finishBeanFactoryInitialization",
+   "sub": "all non-lazy singletons instantiated",
+   "kind": "warn",
+   "detail": "Where most startup time goes, and where wiring errors surface (missing beans, cycles). Measure with `BufferingApplicationStartup` + `/actuator/startup`."
+  },
+  {
+   "id": "finish",
+   "label": "finishRefresh → web server started",
+   "detail": "`SmartLifecycle` beans start, `ContextRefreshedEvent` is published."
+  },
+  {
+   "id": "ready",
+   "label": "Runners → ApplicationReadyEvent",
+   "kind": "ok",
+   "detail": "`ApplicationRunner`/`CommandLineRunner` run, readiness flips to ACCEPTING_TRAFFIC. The safe place for warm-up logic that needs proxies."
+  }
+ ]
+}
 ```
 
 Two key extension points:
@@ -31,15 +75,89 @@ Two key extension points:
 
 ## Bean lifecycle
 
-```
-instantiate (constructor)
- → populate properties (field/setter injection, @Autowired via AutowiredAnnotationBPP)
- → Aware callbacks (BeanNameAware, BeanFactoryAware, ApplicationContextAware)
- → BeanPostProcessor.postProcessBeforeInitialization   (@PostConstruct runs here)
- → InitializingBean.afterPropertiesSet → custom init-method
- → BeanPostProcessor.postProcessAfterInitialization    (AOP proxy created here!)
- → READY … SmartLifecycle.start()
- → on close: @PreDestroy → DisposableBean.destroy → destroy-method
+```diagram
+{
+ "type": "flow",
+ "title": "One bean's lifecycle",
+ "nodes": [
+  {
+   "id": "ctor",
+   "label": "Instantiate (constructor)",
+   "detail": "Constructor dependencies are resolved first. Constructor cycles fail here."
+  },
+  {
+   "id": "pop",
+   "label": "Populate properties",
+   "sub": "@Autowired fields / setters",
+   "detail": "AutowiredAnnotationBeanPostProcessor injects fields and setters."
+  },
+  {
+   "id": "aware",
+   "label": "Aware callbacks",
+   "sub": "BeanNameAware, ApplicationContextAware…",
+   "detail": "Rarely needed in application code."
+  },
+  {
+   "id": "before",
+   "label": "BPP before-init → @PostConstruct",
+   "kind": "warn",
+   "detail": "You are holding the RAW object here: calling your own `@Transactional` method is not transactional yet."
+  },
+  {
+   "id": "init",
+   "label": "afterPropertiesSet / init-method",
+   "detail": "`InitializingBean` and custom init methods."
+  },
+  {
+   "id": "after",
+   "label": "BPP after-init → AOP proxy created",
+   "kind": "ok",
+   "detail": "`AbstractAutoProxyCreator` wraps beans that have advisors (`@Transactional`, `@Async`, `@Cacheable`…). Callers get the proxy from now on."
+  },
+  {
+   "id": "ready",
+   "label": "Ready",
+   "sub": "singleton cached / prototype handed out",
+   "detail": "Singletons go into the singleton cache; prototypes are handed to the caller and forgotten."
+  },
+  {
+   "id": "destroy",
+   "label": "Context close → @PreDestroy",
+   "detail": "Then `DisposableBean.destroy()` and destroy-method, in reverse dependency order. Not called for prototypes."
+  }
+ ],
+ "variants": [
+  {
+   "label": "singleton",
+   "path": [
+    "ctor",
+    "pop",
+    "aware",
+    "before",
+    "init",
+    "after",
+    "ready",
+    "destroy"
+   ],
+   "tone": "ok",
+   "note": "The container owns the whole lifecycle, including destruction."
+  },
+  {
+   "label": "prototype",
+   "path": [
+    "ctor",
+    "pop",
+    "aware",
+    "before",
+    "init",
+    "after",
+    "ready"
+   ],
+   "tone": "warn",
+   "note": "Prototype beans never get destroy callbacks — the caller must release resources."
+  }
+ ]
+}
 ```
 
 Consequence: inside `@PostConstruct` you hold the **raw** object — calling your own `@Transactional` method there is not transactional. Use `ApplicationReadyEvent` / `SmartInitializingSingleton` for work requiring proxies.

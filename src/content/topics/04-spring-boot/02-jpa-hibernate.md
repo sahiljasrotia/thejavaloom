@@ -11,14 +11,99 @@ summary: Persistence context mechanics, entity states, the N+1 problem and its f
 
 Within a transaction, the `EntityManager` keeps one managed instance per `(type, id)`, plus a **snapshot** of its loaded state. At **flush** (before commit, before JPQL queries touching those tables in AUTO mode), Hibernate **dirty-checks** every managed entity and emits UPDATEs.
 
-```
-         persist()           flush/commit
- NEW ───────────────► MANAGED ─────────────► DB
-  ▲                    │  ▲ merge()
-  │          detach()/ │  │
-  │          close     ▼  │
-  │                  DETACHED
-  └── remove() → REMOVED ──► DELETE at flush
+```diagram
+{
+ "type": "states",
+ "title": "JPA entity states",
+ "width": 660,
+ "height": 250,
+ "start": "new",
+ "states": [
+  {
+   "id": "new",
+   "label": "TRANSIENT",
+   "x": 90,
+   "y": 55,
+   "detail": "`new Order()` — not known to any persistence context, no row yet."
+  },
+  {
+   "id": "managed",
+   "label": "MANAGED",
+   "x": 330,
+   "y": 55,
+   "tone": "ok",
+   "detail": "Tracked by the persistence context with a snapshot. Just change a field: dirty checking issues the UPDATE at flush — no `save()` needed."
+  },
+  {
+   "id": "removed",
+   "label": "REMOVED",
+   "x": 570,
+   "y": 55,
+   "tone": "bad",
+   "detail": "Scheduled for DELETE at flush."
+  },
+  {
+   "id": "detached",
+   "label": "DETACHED",
+   "x": 330,
+   "y": 205,
+   "tone": "warn",
+   "detail": "Was managed, but the context was closed/cleared. Changes are NOT tracked; touching lazy associations throws `LazyInitializationException`."
+  },
+  {
+   "id": "db",
+   "label": "DB ROW",
+   "x": 90,
+   "y": 205,
+   "detail": "Data exists in the database but no Java object is managing it."
+  },
+  {
+   "id": "deleted",
+   "label": "DELETED",
+   "x": 570,
+   "y": 205,
+   "detail": "The row is gone after flush/commit; the Java object is now just an unmanaged object (Hibernate treats it as transient)."
+  }
+ ],
+ "transitions": [
+  {
+   "from": "new",
+   "to": "managed",
+   "label": "persist()",
+   "detail": "INSERT happens at flush (immediately for IDENTITY ids, which disables JDBC batching)."
+  },
+  {
+   "from": "db",
+   "to": "managed",
+   "label": "find()",
+   "detail": "`find()` or a JPQL query loads the row into the persistence context: one managed instance per (type, id) — the first-level cache."
+  },
+  {
+   "from": "managed",
+   "to": "detached",
+   "label": "clear()",
+   "detail": "`clear()`, `close()` or the end of the transaction (with open-in-view off) detaches everything. Common in batch jobs to keep memory flat."
+  },
+  {
+   "from": "detached",
+   "to": "managed",
+   "label": "merge()",
+   "detail": "SELECTs the row and copies the detached state onto a **different** managed instance, which it returns. Spring Data `save()` on an entity it thinks is not new does exactly this."
+  },
+  {
+   "from": "managed",
+   "to": "removed",
+   "label": "remove()",
+   "detail": "Cascades `REMOVE` if configured."
+  },
+  {
+   "from": "removed",
+   "to": "deleted",
+   "label": "flush → DELETE",
+   "detail": "DELETE is issued at flush/commit, after cascades and orphan removal."
+  }
+ ]
+}
 ```
 
 Consequences:

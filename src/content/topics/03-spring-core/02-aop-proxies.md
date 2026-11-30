@@ -11,8 +11,81 @@ summary: JDK dynamic proxies vs CGLIB, how Spring weaves @Transactional/@Cacheab
 
 Spring AOP creates a **proxy** around the target bean at the end of initialization (`postProcessAfterInitialization`). Callers hold the proxy; the proxy runs the advice chain then delegates to the target.
 
-```
-caller ──► [ Proxy ] ──► TransactionInterceptor ──► CacheInterceptor ──► target.method()
+```diagram
+{
+ "type": "flow",
+ "title": "A call through a Spring AOP proxy",
+ "dir": "row",
+ "nodes": [
+  {
+   "id": "caller",
+   "label": "Caller",
+   "sub": "OrderController",
+   "detail": "Holds a reference to the proxy, injected by Spring."
+  },
+  {
+   "id": "proxy",
+   "label": "Proxy",
+   "sub": "OrderService$$SpringCGLIB$$0",
+   "detail": "A generated subclass (CGLIB, Boot's default) or interface implementation (JDK proxy)."
+  },
+  {
+   "id": "tx",
+   "label": "TransactionInterceptor",
+   "sub": "BEGIN … COMMIT",
+   "detail": "Binds a connection to the thread, commits or rolls back on unchecked exceptions."
+  },
+  {
+   "id": "cache",
+   "label": "CacheInterceptor",
+   "sub": "@Cacheable",
+   "detail": "Returns cached value or proceeds and stores the result."
+  },
+  {
+   "id": "target",
+   "label": "target.place()",
+   "sub": "your code",
+   "kind": "ok",
+   "detail": "The real bean."
+  },
+  {
+   "id": "self",
+   "label": "this.place()",
+   "sub": "raw target",
+   "kind": "bad",
+   "detail": "`this` is the raw object, not the proxy. No interceptor sees this call: no transaction, no cache, no security."
+  }
+ ],
+ "variants": [
+  {
+   "label": "external call",
+   "path": [
+    "caller",
+    "proxy",
+    "tx",
+    "cache",
+    "target"
+   ],
+   "tone": "ok",
+   "note": "Every advisor runs around the target method, outer to inner."
+  },
+  {
+   "label": "self-invocation",
+   "path": [
+    "caller",
+    "proxy",
+    "target",
+    "self"
+   ],
+   "answers": {
+    "proxy": "placeAll(): no advice",
+    "target": "placeAll()"
+   },
+   "tone": "bad",
+   "note": "Move `place()` to another bean, use `TransactionTemplate`, or AspectJ weaving."
+  }
+ ]
+}
 ```
 
 | | JDK dynamic proxy | CGLIB (ByteBuddy-like subclassing) |

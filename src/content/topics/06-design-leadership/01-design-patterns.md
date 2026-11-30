@@ -68,18 +68,71 @@ Records + static factories cover most needs; builders (Lombok `@Builder` or hand
 
 ## Hexagonal (ports & adapters) / clean architecture
 
-```
-          ┌──────────── adapters (in) ───────────┐
- HTTP ──► │ OrderController   KafkaOrderListener │
-          └──────────────┬───────────────────────┘
-                         ▼   port in: PlaceOrderUseCase
-                ┌──────── domain ─────────┐
-                │ Order, Money, policies  │   (no Spring, no JPA annotations ideally)
-                └──────────┬──────────────┘
-                           ▼   port out: OrderRepository, PaymentPort
-          ┌──────────── adapters (out) ──────────┐
-          │ JpaOrderRepository  StripePaymentAdapter │
-          └──────────────────────────────────────┘
+```diagram
+{
+ "type": "layers",
+ "title": "Hexagonal architecture (ports & adapters)",
+ "layout": "stack",
+ "groups": [
+  {
+   "label": "Driving adapters (in)",
+   "sub": "translate the outside world into use-case calls",
+   "arrow": "call port in: PlaceOrderUseCase",
+   "detail": "Know about HTTP, Kafka, JSON — never contain business rules.",
+   "items": [
+    {
+     "label": "OrderController",
+     "sub": "REST",
+     "detail": "Maps request DTO → command, calls the use case, maps result → response DTO."
+    },
+    {
+     "label": "KafkaOrderListener",
+     "sub": "events",
+     "detail": "Same use case, different entry point: the domain doesn't care where a command came from."
+    }
+   ]
+  },
+  {
+   "label": "Application + domain",
+   "sub": "use cases, entities, policies — no Spring or JPA annotations ideally",
+   "arrow": "depends only on port-out interfaces it owns",
+   "tone": "ok",
+   "detail": "The centre. Dependencies point INWARDS: nothing here imports an adapter. Unit-testable without Spring.",
+   "items": [
+    {
+     "label": "PlaceOrderService",
+     "sub": "implements port in",
+     "detail": "Orchestrates the use case and transaction boundary."
+    },
+    {
+     "label": "Order, Money",
+     "sub": "entities / value objects",
+     "detail": "Invariants live here (an order can't be confirmed twice, money can't mix currencies)."
+    },
+    {
+     "label": "OrderRepository, PaymentPort",
+     "sub": "port-out interfaces",
+     "detail": "Declared by the domain in its own language; implemented by outbound adapters (Dependency Inversion)."
+    }
+   ]
+  },
+  {
+   "label": "Driven adapters (out)",
+   "sub": "implement port-out interfaces",
+   "detail": "Swappable infrastructure. Enforce the direction with ArchUnit or Spring Modulith tests.",
+   "items": [
+    {
+     "label": "JpaOrderRepository",
+     "detail": "Maps domain ↔ JPA entities (or uses the domain entity directly if you accept the annotations)."
+    },
+    {
+     "label": "StripePaymentAdapter",
+     "detail": "Wraps the vendor SDK, translates its errors into domain exceptions, adds resilience."
+    }
+   ]
+  }
+ ]
+}
 ```
 
 Benefits: testable domain, swappable infrastructure, clear dependency direction (enforce with ArchUnit). Cost: mapping layers and indirection — apply it to complex domains, not CRUD services. Package **by feature**, not by layer (`order/`, `payment/` rather than `controllers/`, `services/`).

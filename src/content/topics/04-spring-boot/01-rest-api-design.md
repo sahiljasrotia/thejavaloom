@@ -9,15 +9,128 @@ summary: Designing APIs that survive years of change — resource modelling, sta
 
 ## Request flow in Spring MVC
 
-```
-Filter chain (Security, CORS, tracing)
- → DispatcherServlet
-   → HandlerMapping (find @RequestMapping)
-   → HandlerInterceptor.preHandle
-   → HandlerAdapter → ArgumentResolvers (@RequestBody via HttpMessageConverter/Jackson, @Valid)
-   → Controller → Service
-   → ReturnValueHandler → MessageConverter
-   → HandlerExceptionResolver (@ExceptionHandler / @ControllerAdvice) on errors
+```diagram
+{
+ "type": "flow",
+ "title": "A request through Spring MVC",
+ "nodes": [
+  {
+   "id": "filters",
+   "label": "Servlet filters",
+   "sub": "security, CORS, tracing",
+   "detail": "Run before Spring MVC. Spring Security's filter chain lives here."
+  },
+  {
+   "id": "ds",
+   "label": "DispatcherServlet",
+   "detail": "The front controller."
+  },
+  {
+   "id": "map",
+   "label": "HandlerMapping",
+   "sub": "find the @RequestMapping",
+   "detail": "No match → 404 (`NoResourceFoundException` in Spring 6.1+)."
+  },
+  {
+   "id": "pre",
+   "label": "HandlerInterceptor.preHandle",
+   "detail": "Cross-cutting checks with access to the handler method."
+  },
+  {
+   "id": "args",
+   "label": "HandlerAdapter + argument resolvers",
+   "sub": "@RequestBody via Jackson, @Valid",
+   "detail": "Converts JSON with an `HttpMessageConverter`, then runs Bean Validation."
+  },
+  {
+   "id": "ctrl",
+   "label": "Controller → service",
+   "detail": "Your code."
+  },
+  {
+   "id": "ret",
+   "label": "Return value → HttpMessageConverter",
+   "detail": "Serialises the DTO (never the entity) to JSON."
+  },
+  {
+   "id": "ok",
+   "label": "200 / 201 + JSON",
+   "kind": "ok",
+   "detail": "Interceptors' postHandle/afterCompletion run."
+  },
+  {
+   "id": "ex",
+   "label": "HandlerExceptionResolver",
+   "sub": "@RestControllerAdvice",
+   "kind": "warn",
+   "detail": "Your global advice maps exceptions to RFC 9457 `ProblemDetail`."
+  },
+  {
+   "id": "e400",
+   "label": "400 ProblemDetail + field errors",
+   "kind": "bad",
+   "detail": "From `MethodArgumentNotValidException`."
+  },
+  {
+   "id": "e404",
+   "label": "404 ProblemDetail",
+   "kind": "bad",
+   "detail": "From your domain `OrderNotFoundException`, with a stable `type` URI and the trace id."
+  }
+ ],
+ "variants": [
+  {
+   "label": "happy path",
+   "path": [
+    "filters",
+    "ds",
+    "map",
+    "pre",
+    "args",
+    "ctrl",
+    "ret",
+    "ok"
+   ],
+   "tone": "ok",
+   "note": "Request DTO in, response DTO out."
+  },
+  {
+   "label": "invalid body",
+   "path": [
+    "filters",
+    "ds",
+    "map",
+    "pre",
+    "args",
+    "ex",
+    "e400"
+   ],
+   "answers": {
+    "args": "@Valid failed"
+   },
+   "tone": "bad",
+   "note": "The controller method never runs; one global handler shapes every validation error the same way."
+  },
+  {
+   "label": "domain exception",
+   "path": [
+    "filters",
+    "ds",
+    "map",
+    "pre",
+    "args",
+    "ctrl",
+    "ex",
+    "e404"
+   ],
+   "answers": {
+    "ctrl": "throws OrderNotFound"
+   },
+   "tone": "bad",
+   "note": "Translate domain exceptions at the edge; never leak stack traces or SQL."
+  }
+ ]
+}
 ```
 
 ## Resource design essentials

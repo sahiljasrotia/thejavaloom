@@ -901,3 +901,551 @@
     margin-left: 0;
   }
 }
+
+/* ================= interactive diagrams ================= */
+.dg {
+  --dg-accent: var(--accent, var(--brand));
+  margin: 0 0 1.4em;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-elev);
+  overflow: hidden;
+}
+.dg-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-soft);
+}
+.dg-kind {
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 8px;
+  border-radius: 99px;
+  color: var(--dg-accent);
+  background: color-mix(in srgb, var(--dg-accent) 14%, transparent);
+  white-space: nowrap;
+}
+.dg-title {
+  font-weight: 650;
+  font-size: 0.92rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dg-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 14px 0;
+}
+.dg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.dg-chip {
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elev);
+  border-radius: 99px;
+  padding: 3px 10px;
+  font-size: 0.78rem;
+  cursor: pointer;
+  color: var(--text-muted);
+}
+.dg-chip:hover {
+  color: var(--text);
+}
+.dg-chip.on {
+  background: var(--text);
+  color: var(--bg);
+  border-color: var(--text);
+  font-weight: 600;
+}
+.dg-chip.action {
+  border-color: color-mix(in srgb, var(--link) 60%, var(--border));
+  color: var(--link);
+  font-family: var(--mono);
+  font-size: 0.74rem;
+}
+.dg-chip.action:hover {
+  background: color-mix(in srgb, var(--link) 12%, transparent);
+}
+.dg-transport {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  margin-left: auto;
+}
+.dg-btn {
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elev);
+  border-radius: 8px;
+  padding: 3px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dg-btn.primary {
+  background: var(--dg-accent);
+  border-color: var(--dg-accent);
+  color: #10141a;
+}
+.dg-count {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--text-faint);
+  min-width: 34px;
+  text-align: right;
+}
+.dg-body {
+  padding: 14px;
+  overflow-x: auto;
+}
+.dg-detail {
+  border-top: 1px dashed var(--border);
+  padding: 10px 14px 12px;
+  font-size: 0.88rem;
+  min-height: 46px;
+  background: color-mix(in srgb, var(--bg-soft) 50%, var(--bg-elev));
+}
+.dg-detail p {
+  margin: 4px 0 0 !important;
+}
+.dg-detail code,
+.dg-item code,
+.dg-node code {
+  font-family: var(--mono);
+  font-size: 0.86em;
+  padding: 0.05em 0.3em;
+  border-radius: 4px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+}
+.dg-hint {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+.dg-answer {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--link) 14%, transparent);
+  color: var(--link);
+  vertical-align: 1px;
+}
+.dg-note {
+  display: block;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border-left: 3px solid var(--link);
+  background: color-mix(in srgb, var(--link) 8%, transparent);
+}
+.dg-note.ok {
+  border-left-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 9%, transparent);
+}
+.dg-note.bad {
+  border-left-color: var(--expert);
+  background: color-mix(in srgb, var(--expert) 9%, transparent);
+}
+.dg-note.warn {
+  border-left-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 9%, transparent);
+}
+
+/* flow */
+.prose .dg-flow,
+.dg-flow {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 4px;
+}
+.dg-flow.col {
+  flex-direction: column;
+  align-items: stretch;
+}
+.dg-flow.row {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.prose .dg-flow-item,
+.dg-flow-item {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.dg-flow.col .dg-flow-item {
+  flex-direction: column;
+  align-items: stretch;
+}
+.dg-arrow {
+  color: var(--text-faint);
+  text-align: center;
+  font-size: 0.85rem;
+  line-height: 1;
+}
+.dg-node {
+  text-align: left;
+  border: 1.5px solid var(--border);
+  background: var(--bg-elev);
+  border-radius: 10px;
+  padding: 7px 12px;
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  transition: border-color 0.2s, background 0.2s, opacity 0.2s, box-shadow 0.2s;
+  font-size: 0.86rem;
+  width: 100%;
+}
+.dg-flow.row .dg-node {
+  width: auto;
+  flex-direction: column;
+  gap: 1px;
+}
+.dg-node small {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+}
+.dg-node:hover {
+  border-color: var(--border-strong);
+}
+.dg-node.k-decision {
+  border-style: dashed;
+}
+.dg-node.k-decision b::before {
+  content: '◇ ';
+  color: var(--text-faint);
+}
+.dg-node.s-off {
+  opacity: 0.32;
+}
+.dg-node.s-done {
+  border-color: color-mix(in srgb, var(--ok) 60%, var(--border));
+  background: color-mix(in srgb, var(--ok) 7%, var(--bg-elev));
+}
+.dg-node.s-cur {
+  border-color: var(--link);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--link) 22%, transparent);
+  background: color-mix(in srgb, var(--link) 9%, var(--bg-elev));
+}
+.dg-node.s-cur.k-bad,
+.dg-node.s-done.k-bad {
+  border-color: var(--expert);
+  background: color-mix(in srgb, var(--expert) 10%, var(--bg-elev));
+}
+.dg-node.s-cur.k-warn,
+.dg-node.s-done.k-warn {
+  border-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 10%, var(--bg-elev));
+}
+.dg-node.s-cur.k-ok,
+.dg-node.s-done.k-ok {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 12%, var(--bg-elev));
+}
+.dg-node.picked {
+  outline: 2px solid var(--dg-accent);
+  outline-offset: 1px;
+}
+
+/* state machine */
+.dg-svg {
+  width: 100%;
+  min-width: 480px;
+  height: auto;
+  display: block;
+}
+.dg-edge path {
+  stroke: var(--border-strong);
+  stroke-width: 1.6;
+  transition: stroke 0.2s;
+}
+.dg-edge text {
+  font-size: 10.5px;
+  fill: var(--text-faint);
+  font-family: var(--mono);
+}
+.dg-edge.avail path {
+  stroke: var(--link);
+  stroke-dasharray: 5 3;
+}
+.dg-edge.avail text {
+  fill: var(--link);
+  font-weight: 600;
+}
+.dg-edge.active path {
+  stroke: var(--dg-accent);
+  stroke-width: 3;
+  stroke-dasharray: none;
+}
+.dg-edge.active text {
+  fill: var(--text);
+  font-weight: 700;
+}
+.dg-mark-a {
+  fill: var(--dg-accent);
+}
+.dg-mark-v {
+  fill: var(--link);
+}
+.dg-mark-n {
+  fill: var(--border-strong);
+}
+.dg-state rect {
+  fill: var(--bg-elev);
+  stroke: var(--border-strong);
+  stroke-width: 1.6;
+  transition: all 0.25s;
+}
+.dg-state text {
+  font-size: 12px;
+  font-weight: 700;
+  fill: var(--text);
+  font-family: var(--font);
+}
+.dg-state.t-ok rect {
+  stroke: color-mix(in srgb, var(--ok) 60%, var(--border));
+}
+.dg-state.t-bad rect {
+  stroke: color-mix(in srgb, var(--expert) 60%, var(--border));
+}
+.dg-state.t-warn rect {
+  stroke: color-mix(in srgb, var(--warn) 60%, var(--border));
+}
+.dg-state.cur rect {
+  fill: color-mix(in srgb, var(--dg-accent) 22%, var(--bg-elev));
+  stroke: var(--dg-accent);
+  stroke-width: 3;
+}
+.dg-history {
+  margin-top: 6px;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--text-faint);
+}
+
+/* layers */
+.dg-layers {
+  display: flex;
+  gap: 8px;
+}
+.dg-layers.columns {
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+.dg-layers.columns .dg-layer-wrap {
+  flex: 1 1 180px;
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+.dg-layers.columns .dg-layer {
+  flex: 1;
+}
+.dg-layers.stack,
+.dg-layers.pyramid {
+  flex-direction: column;
+  align-items: center;
+}
+.dg-layers.stack .dg-layer-wrap {
+  width: 100%;
+}
+.dg-layer {
+  border: 1.5px solid color-mix(in srgb, var(--c) 55%, var(--border));
+  background: color-mix(in srgb, var(--c) 9%, var(--bg-elev));
+  border-radius: 12px;
+  padding: 10px 12px;
+  cursor: pointer;
+  transition: box-shadow 0.2s;
+}
+.dg-layer:hover {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, transparent);
+}
+.dg-layer.picked {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 40%, transparent);
+}
+.dg-layers.pyramid .dg-layer {
+  text-align: center;
+}
+.dg-layer-head b {
+  font-size: 0.88rem;
+}
+.dg-layer-head small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+.dg-layer-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+.dg-layers.pyramid .dg-layer-items {
+  justify-content: center;
+}
+.dg-item {
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elev);
+  border-radius: 7px;
+  padding: 3px 8px;
+  font-size: 0.76rem;
+  cursor: pointer;
+  text-align: left;
+}
+.dg-item small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+}
+.dg-item:hover {
+  border-color: var(--c);
+}
+.dg-item.picked {
+  border-color: var(--c);
+  background: color-mix(in srgb, var(--c) 20%, var(--bg-elev));
+}
+.dg-item.t-bad {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--expert) 60%, var(--border));
+}
+.dg-layer-arrow {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  text-align: center;
+  padding: 3px 0;
+  align-self: center;
+}
+.dg-layer-arrow span {
+  color: var(--text-faint);
+  font-size: 0.95rem;
+}
+
+/* segments */
+.dg-seg-bar {
+  display: flex;
+  height: 54px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  transition: width 0.35s ease;
+  min-width: 260px;
+}
+.dg-seg {
+  border: 0;
+  border-right: 1px solid rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  min-width: 34px;
+  padding: 0 4px;
+  color: #0f1720;
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-family: var(--mono);
+  transition: flex-grow 0.35s ease, filter 0.2s;
+  overflow: hidden;
+}
+.dg-seg span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dg-seg:hover {
+  filter: brightness(1.08);
+}
+.dg-seg.picked {
+  box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.45);
+}
+.dg-seg-total {
+  margin-top: 6px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+/* tree */
+.prose .dg-tree,
+.dg-tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.prose .dg-tree-li,
+.dg-tree-li {
+  margin: 0;
+}
+.dg-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 7px;
+}
+.dg-tree-row.picked {
+  background: color-mix(in srgb, var(--dg-accent) 14%, transparent);
+}
+.dg-twisty {
+  width: 20px;
+  height: 22px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.dg-twisty.leaf {
+  display: inline-grid;
+  place-items: center;
+  cursor: default;
+  color: var(--text-faint);
+}
+.dg-tree-label {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  padding: 3px 6px;
+  border-radius: 6px;
+  font-size: 0.84rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: baseline;
+}
+.dg-tree-label:hover {
+  background: var(--bg-soft);
+}
+.dg-tree-label b {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.dg-tree-label small {
+  color: var(--text-muted);
+  font-size: 0.74rem;
+}
+.dg-tree-row.t-ok .dg-tree-label b {
+  color: var(--ok);
+}
+.dg-tree-row.t-bad .dg-tree-label b {
+  color: var(--expert);
+}
+@media (max-width: 640px) {
+  .dg-transport {
+    margin-left: 0;
+  }
+  .dg-body {
+    padding: 10px;
+  }
+}

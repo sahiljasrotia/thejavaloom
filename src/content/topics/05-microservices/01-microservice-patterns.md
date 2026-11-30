@@ -21,15 +21,102 @@ No cross-service ACID transactions. 2PC/XA is fragile (blocking coordinator, poo
 
 A sequence of local transactions; each step publishes an event/command; failures trigger **compensating transactions**.
 
-```
-Choreography (events):
- Order(PENDING) ─OrderCreated→ Payment ─PaymentCharged→ Inventory ─StockReserved→ Order(CONFIRMED)
-                                  │                         │
-                                  └─PaymentFailed→ Order(CANCELLED)
-                                                            └─OutOfStock→ Payment(refund) → Order(CANCELLED)
-
-Orchestration (central coordinator):
- OrderSagaOrchestrator: charge() → reserve() → confirm()   | on failure: refund() → cancel()
+```diagram
+{
+ "type": "flow",
+ "title": "Order saga: local transactions + compensations",
+ "nodes": [
+  {
+   "id": "order",
+   "label": "order-svc: INSERT order (PENDING)",
+   "sub": "+ outbox row → OrderCreated",
+   "detail": "Local ACID transaction. The PENDING status is a semantic lock: other flows know this order is in progress."
+  },
+  {
+   "id": "stock",
+   "label": "inventory-svc: stock available?",
+   "kind": "decision",
+   "detail": "Choreography: reacts to `OrderCreated`. Orchestration: receives a `ReserveStock` command from the saga orchestrator."
+  },
+  {
+   "id": "reserved",
+   "label": "Reserve stock → StockReserved",
+   "detail": "Compensatable step: can be undone by releasing the reservation."
+  },
+  {
+   "id": "pay",
+   "label": "payment-svc: charge card succeeds?",
+   "kind": "decision",
+   "detail": "The pivot step: once money moves, later steps should be retryable rather than failing."
+  },
+  {
+   "id": "confirm",
+   "label": "order-svc: CONFIRMED",
+   "kind": "ok",
+   "detail": "Saga complete. Every step was a local transaction; the whole is eventually consistent."
+  },
+  {
+   "id": "release",
+   "label": "Compensate: release reservation",
+   "kind": "warn",
+   "detail": "Semantic undo, not a rollback. Must be idempotent — the triggering event may be delivered twice."
+  },
+  {
+   "id": "cancel",
+   "label": "order-svc: CANCELLED",
+   "kind": "bad",
+   "detail": "Customer notified. Nothing left half-done."
+  }
+ ],
+ "variants": [
+  {
+   "label": "happy path",
+   "path": [
+    "order",
+    "stock",
+    "reserved",
+    "pay",
+    "confirm"
+   ],
+   "answers": {
+    "stock": "yes",
+    "pay": "yes"
+   },
+   "tone": "ok",
+   "note": "Three services, three local transactions, no distributed lock or 2PC."
+  },
+  {
+   "label": "payment declined",
+   "path": [
+    "order",
+    "stock",
+    "reserved",
+    "pay",
+    "release",
+    "cancel"
+   ],
+   "answers": {
+    "stock": "yes",
+    "pay": "declined"
+   },
+   "tone": "warn",
+   "note": "Earlier completed steps are compensated in reverse order."
+  },
+  {
+   "label": "out of stock",
+   "path": [
+    "order",
+    "stock",
+    "cancel"
+   ],
+   "answers": {
+    "stock": "no"
+   },
+   "tone": "bad",
+   "note": "Fails before anything needs compensating — put cheap, likely-to-fail checks first."
+  }
+ ]
+}
 ```
 
 | | Choreography | Orchestration |

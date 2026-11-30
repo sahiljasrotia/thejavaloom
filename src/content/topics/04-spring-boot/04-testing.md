@@ -9,11 +9,50 @@ summary: A test pyramid that actually works for microservices — slices, Testco
 
 ## The shape of a healthy suite
 
-```
-           ▲  few   E2E / smoke in staging
-          ▲▲▲       Contract tests (Pact / Spring Cloud Contract)
-        ▲▲▲▲▲▲▲     Integration: @SpringBootTest + Testcontainers, slices
-   ▲▲▲▲▲▲▲▲▲▲▲▲▲▲   Unit: plain JUnit, domain logic, no Spring
+```diagram
+{
+ "type": "layers",
+ "title": "A healthy test suite for a Spring Boot service",
+ "layout": "pyramid",
+ "groups": [
+  {
+   "label": "E2E / smoke",
+   "sub": "a handful · minutes · staging",
+   "tone": "warn",
+   "detail": "Prove the deployed system works end to end. Slow and flaky by nature — keep them few and focused on critical journeys."
+  },
+  {
+   "label": "Contract tests",
+   "sub": "per API / event · seconds",
+   "detail": "Consumer-driven contracts (Pact, Spring Cloud Contract) catch breaking API and event changes in CI without spinning up the whole estate."
+  },
+  {
+   "label": "Integration & slices",
+   "sub": "tens–hundreds · seconds each",
+   "detail": "`@WebMvcTest`, `@DataJpaTest` and `@SpringBootTest` with Testcontainers (`@ServiceConnection`). In microservices this layer often deserves more weight than a classic pyramid suggests (the honeycomb).",
+   "items": [
+    {
+     "label": "@WebMvcTest",
+     "detail": "Mappings, validation, error JSON, security rules."
+    },
+    {
+     "label": "@DataJpaTest + Testcontainers",
+     "detail": "Real Postgres, real SQL dialect."
+    },
+    {
+     "label": "@SpringBootTest + Kafka",
+     "detail": "Critical flows inside one service."
+    }
+   ]
+  },
+  {
+   "label": "Unit tests",
+   "sub": "thousands · milliseconds",
+   "tone": "ok",
+   "detail": "Plain JUnit, no Spring: domain rules, pricing, mappers. Constructor injection + injected `Clock` make these trivial."
+  }
+ ]
+}
 ```
 
 Senior opinion: for microservices, the "testing honeycomb" (more integration tests around the service boundary, fewer brittle mocks) often beats a mock-heavy pyramid. Test **behaviour through public APIs**, not implementation details.

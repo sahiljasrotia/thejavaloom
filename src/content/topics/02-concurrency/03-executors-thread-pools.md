@@ -9,12 +9,124 @@ summary: How ThreadPoolExecutor really schedules work, sizing pools with Little'
 
 ## ThreadPoolExecutor's algorithm
 
-```
-submit(task):
-  if running < corePoolSize        → start new thread (even if others idle)
-  else if queue.offer(task)        → enqueue
-  else if running < maxPoolSize    → start non-core thread
-  else                              → RejectedExecutionHandler
+```diagram
+{
+ "type": "flow",
+ "title": "ThreadPoolExecutor.execute(task)",
+ "nodes": [
+  {
+   "id": "submit",
+   "label": "execute(task)",
+   "detail": "Called by the submitting thread (e.g. a Tomcat request thread)."
+  },
+  {
+   "id": "core",
+   "label": "running threads < corePoolSize?",
+   "kind": "decision",
+   "detail": "Core threads are created on demand — even if other core threads are idle."
+  },
+  {
+   "id": "newcore",
+   "label": "Start a new core thread with the task",
+   "kind": "ok",
+   "detail": "No queueing at all."
+  },
+  {
+   "id": "offer",
+   "label": "workQueue.offer(task) succeeds?",
+   "kind": "decision",
+   "detail": "Unbounded LinkedBlockingQueue: always yes. ArrayBlockingQueue(n): yes until full. SynchronousQueue: only if a thread is waiting."
+  },
+  {
+   "id": "queued",
+   "label": "Task waits in the queue",
+   "kind": "warn",
+   "detail": "Latency = queue wait + run time. With an unbounded queue this is where memory and latency grow without limit."
+  },
+  {
+   "id": "max",
+   "label": "running threads < maximumPoolSize?",
+   "kind": "decision",
+   "detail": "Only reached when the queue refused the task — the step people forget."
+  },
+  {
+   "id": "newmax",
+   "label": "Start a non-core thread",
+   "kind": "ok",
+   "detail": "Dies after keepAliveTime idle."
+  },
+  {
+   "id": "reject",
+   "label": "RejectedExecutionHandler",
+   "kind": "bad",
+   "detail": "Abort (exception → 429/503), CallerRuns (back-pressure on the caller), Discard, DiscardOldest."
+  }
+ ],
+ "variants": [
+  {
+   "label": "pool warming up",
+   "path": [
+    "submit",
+    "core",
+    "newcore"
+   ],
+   "answers": {
+    "core": "yes (2 < 8)"
+   },
+   "tone": "ok",
+   "note": "Below core size every task gets a fresh thread."
+  },
+  {
+   "label": "busy, queue has room",
+   "path": [
+    "submit",
+    "core",
+    "offer",
+    "queued"
+   ],
+   "answers": {
+    "core": "no",
+    "offer": "yes"
+   },
+   "tone": "warn",
+   "note": "With newFixedThreadPool the queue is unbounded, so this is the ONLY path once core is full: maximumPoolSize is never used."
+  },
+  {
+   "label": "queue full, below max",
+   "path": [
+    "submit",
+    "core",
+    "offer",
+    "max",
+    "newmax"
+   ],
+   "answers": {
+    "core": "no",
+    "offer": "no (full)",
+    "max": "yes"
+   },
+   "tone": "info",
+   "note": "Bounded queues are what make the pool actually grow to maximumPoolSize."
+  },
+  {
+   "label": "saturated",
+   "path": [
+    "submit",
+    "core",
+    "offer",
+    "max",
+    "reject"
+   ],
+   "answers": {
+    "core": "no",
+    "offer": "no (full)",
+    "max": "no"
+   },
+   "tone": "bad",
+   "note": "Decide deliberately what happens here — fail fast with a 503, or push back on the caller."
+  }
+ ]
+}
 ```
 
 ⚠️ The consequence most people miss: with an **unbounded queue** (`LinkedBlockingQueue()` — what `Executors.newFixedThreadPool` uses) the pool **never grows beyond core**, and the queue grows until OOM. `newCachedThreadPool` uses a `SynchronousQueue` + unbounded max → thread explosion under load.

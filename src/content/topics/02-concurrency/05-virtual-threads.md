@@ -11,10 +11,91 @@ summary: Project Loom from the inside — mounting, carrier threads, pinning, wh
 
 A **virtual thread** is a `java.lang.Thread` managed by the JVM rather than the OS. Many virtual threads are multiplexed onto a small pool of **carrier** (platform) threads — a `ForkJoinPool` sized to CPU count.
 
-```
- VT1  VT2  VT3 ... VT1_000_000        (cheap: ~KB stacks on the heap)
-   \   |   /
-  [carrier-1] [carrier-2] … [carrier-N]   (ForkJoinPool, N ≈ cores)
+```diagram
+{
+ "type": "states",
+ "title": "A virtual thread's life",
+ "width": 660,
+ "height": 250,
+ "start": "new",
+ "states": [
+  {
+   "id": "new",
+   "label": "NEW",
+   "x": 80,
+   "y": 60,
+   "detail": "`Thread.ofVirtual().start(task)` or one per task from `newVirtualThreadPerTaskExecutor()`. Costs a few hundred bytes."
+  },
+  {
+   "id": "run",
+   "label": "MOUNTED",
+   "x": 320,
+   "y": 60,
+   "tone": "ok",
+   "detail": "Running on a carrier thread from a ForkJoinPool sized to the CPU count."
+  },
+  {
+   "id": "park",
+   "label": "PARKED",
+   "x": 570,
+   "y": 60,
+   "detail": "Unmounted: its stack frames were copied to the heap and the carrier is free to run other virtual threads. Costs only heap memory."
+  },
+  {
+   "id": "pin",
+   "label": "PINNED",
+   "x": 320,
+   "y": 200,
+   "tone": "bad",
+   "detail": "Blocked but can't unmount, so it holds its carrier. JDK 21–23: blocking inside `synchronized`; any JDK: native frames. Detect with JFR `jdk.VirtualThreadPinned`."
+  },
+  {
+   "id": "done",
+   "label": "TERMINATED",
+   "x": 570,
+   "y": 200,
+   "detail": "Task finished. Never pool virtual threads — create one per task."
+  }
+ ],
+ "transitions": [
+  {
+   "from": "new",
+   "to": "run",
+   "label": "start()",
+   "detail": "Scheduled onto a free carrier."
+  },
+  {
+   "from": "run",
+   "to": "park",
+   "label": "blocking call",
+   "detail": "Socket reads, `Thread.sleep`, `ReentrantLock`, `BlockingQueue.take`: JDK blocking APIs are virtual-thread aware, so they park the VT and free the carrier."
+  },
+  {
+   "from": "park",
+   "to": "run",
+   "label": "I/O ready → remount",
+   "detail": "The poller (epoll/kqueue) wakes it; it may resume on a different carrier."
+  },
+  {
+   "from": "run",
+   "to": "pin",
+   "label": "synchronized + I/O",
+   "detail": "On JDK 21–23 the monitor pins the carrier. If all carriers pin, throughput collapses. Fixed by JEP 491 in JDK 24; before that use `ReentrantLock`."
+  },
+  {
+   "from": "pin",
+   "to": "run",
+   "label": "I/O done",
+   "detail": "The carrier was blocked the whole time — no other virtual thread could use it."
+  },
+  {
+   "from": "run",
+   "to": "done",
+   "label": "run() returns",
+   "detail": "Thread ends; nothing to return to a pool."
+  }
+ ]
+}
 ```
 
 When a virtual thread performs a **blocking operation** (socket read, `sleep`, `BlockingQueue.take`, `ReentrantLock.lock`), the JDK **unmounts** it: its stack frames are copied to the heap and the carrier is free to run another virtual thread. When the I/O completes, it's **remounted** (possibly on another carrier).

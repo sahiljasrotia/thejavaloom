@@ -45,12 +45,45 @@ Keep each story 2–3 minutes; have follow-up depth ready.
 
 ## Incident leadership template
 
-```
-Detect   → alert fired on SLO burn; I took incident commander role
-Mitigate → rolled back / feature-flag off / scaled / shed load (stop the bleeding first)
-Communicate → status page + stakeholder updates every 30 min
-Diagnose → traces showed connection pool exhaustion after a query regression
-Follow-up → postmortem: query-count test in CI, pool alerts, runbook, canary analysis
+```diagram
+{
+ "type": "flow",
+ "title": "Telling an incident story",
+ "dir": "row",
+ "nodes": [
+  {
+   "id": "detect",
+   "label": "Detect",
+   "sub": "SLO burn alert",
+   "detail": "How was it noticed — and how fast? \"An error-budget burn alert fired; I took the incident commander role.\""
+  },
+  {
+   "id": "mitigate",
+   "label": "Mitigate",
+   "sub": "stop the bleeding",
+   "detail": "Rollback, feature flag off, scale out, shed load. Mitigation before root cause — interviewers listen for this order."
+  },
+  {
+   "id": "comms",
+   "label": "Communicate",
+   "sub": "every 30 min",
+   "detail": "Status page, stakeholder channel, clear owner. Shows you can lead under pressure, not just debug."
+  },
+  {
+   "id": "diagnose",
+   "label": "Diagnose",
+   "sub": "technical depth",
+   "detail": "The evidence trail: traces showed Hikari pending connections, a query regression, a REQUIRES_NEW pool deadlock… Be specific."
+  },
+  {
+   "id": "follow",
+   "label": "Follow-up",
+   "sub": "systemic fixes",
+   "kind": "ok",
+   "detail": "Blameless postmortem with owners and dates: CI guard (query-count test), alert, runbook, canary analysis. Quantify the result: \"zero repeats in 12 months\"."
+  }
+ ]
+}
 ```
 
 ## Questions to expect

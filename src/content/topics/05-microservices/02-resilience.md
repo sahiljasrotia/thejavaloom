@@ -25,11 +25,67 @@ In a system of 50 services each 99.9% available, a request touching 10 of them i
 
 ## Circuit breaker
 
-```
-          failure rate ≥ threshold
- CLOSED ─────────────────────────► OPEN ── (wait duration) ──► HALF_OPEN
-   ▲                                 ▲                            │
-   └──────── trial calls succeed ────┼────── trial calls fail ────┘
+```diagram
+{
+ "type": "states",
+ "title": "Circuit breaker",
+ "width": 660,
+ "height": 230,
+ "start": "closed",
+ "states": [
+  {
+   "id": "closed",
+   "label": "CLOSED",
+   "x": 100,
+   "y": 90,
+   "tone": "ok",
+   "detail": "Calls flow through; outcomes are recorded in a sliding window (count- or time-based)."
+  },
+  {
+   "id": "open",
+   "label": "OPEN",
+   "x": 330,
+   "y": 90,
+   "tone": "bad",
+   "detail": "Calls fail immediately with `CallNotPermittedException` (or go to a fallback). Frees caller threads and gives the dependency room to recover."
+  },
+  {
+   "id": "half",
+   "label": "HALF_OPEN",
+   "x": 560,
+   "y": 90,
+   "tone": "warn",
+   "detail": "A few trial calls (`permitted-number-of-calls-in-half-open-state`) are let through to probe recovery."
+  }
+ ],
+ "transitions": [
+  {
+   "from": "closed",
+   "to": "open",
+   "label": "failures ≥ 50%",
+   "detail": "Only after `minimum-number-of-calls`, so a couple of errors at low traffic don't trip it."
+  },
+  {
+   "from": "open",
+   "to": "half",
+   "label": "wait 20s elapsed",
+   "detail": "`wait-duration-in-open-state`."
+  },
+  {
+   "from": "half",
+   "to": "closed",
+   "label": "trials succeed",
+   "bend": -95,
+   "detail": "Dependency is healthy again; the window resets."
+  },
+  {
+   "from": "half",
+   "to": "open",
+   "label": "a trial fails",
+   "detail": "Back to failing fast for another wait period."
+  }
+ ]
+}
 ```
 
 Stops hammering a failing dependency, fails fast (freeing threads), gives it time to recover.

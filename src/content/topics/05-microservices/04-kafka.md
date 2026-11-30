@@ -9,13 +9,77 @@ summary: Kafka internals that matter for design — partitions, ordering, consum
 
 ## Core model
 
-```
-Topic "orders" (replication.factor=3, partitions=6)
- P0: [0][1][2][3]…  leader broker 1, ISR {1,2,3}
- P1: [0][1][2]…     leader broker 2
- …
-Producer: partition = hash(key) % partitions  → same key ⇒ same partition ⇒ ordered
-Consumer group "billing": each partition assigned to exactly one consumer in the group
+```diagram
+{
+ "type": "layers",
+ "title": "Producer → partitions → consumer group",
+ "layout": "columns",
+ "groups": [
+  {
+   "label": "Producer",
+   "sub": "acks=all, idempotent",
+   "arrow": "hash(key) % 6",
+   "detail": "Batches records per partition (`linger.ms`, `batch.size`) and retries safely with idempotence on.",
+   "items": [
+    {
+     "label": "key = orderId",
+     "detail": "Same key → same partition → ordered. Choose the entity whose events must stay in order."
+    },
+    {
+     "label": "no key",
+     "tone": "bad",
+     "detail": "Sticky/round-robin partitioning: maximum spread, no ordering guarantee."
+    }
+   ]
+  },
+  {
+   "label": "Topic orders",
+   "sub": "6 partitions · RF=3 · minISR=2",
+   "arrow": "one partition → one consumer",
+   "detail": "Each partition is an append-only log with its own leader and in-sync replicas. Ordering exists only within a partition.",
+   "items": [
+    {
+     "label": "P0",
+     "sub": "leader B1 · ISR 1,2,3",
+     "detail": "Followers that are caught up form the ISR. With acks=all + minISR=2 a write survives one broker loss."
+    },
+    {
+     "label": "P1",
+     "sub": "leader B2",
+     "detail": "Leaders are spread across brokers."
+    },
+    {
+     "label": "P2",
+     "sub": "leader B3",
+     "detail": "High watermark = highest offset replicated to all ISR members; consumers only see up to it."
+    },
+    {
+     "label": "P3…P5",
+     "detail": "Partition count caps consumer-group parallelism. Adding partitions later remaps keys."
+    }
+   ]
+  },
+  {
+   "label": "Consumer group billing",
+   "sub": "3 consumers",
+   "detail": "Partitions are divided among members; each group tracks its own committed offsets, so groups read independently (pub/sub).",
+   "items": [
+    {
+     "label": "c1 ← P0, P1",
+     "detail": "Processes its partitions sequentially, commits offsets after processing (at-least-once)."
+    },
+    {
+     "label": "c2 ← P2, P3",
+     "detail": "If it crashes, a rebalance hands its partitions to others starting from the last committed offset → duplicates."
+    },
+    {
+     "label": "c3 ← P4, P5",
+     "detail": "A 7th consumer in this group would sit idle with 6 partitions."
+    }
+   ]
+  }
+ ]
+}
 ```
 
 - **Ordering is per partition only.** Choose the key = the entity whose events must be ordered (orderId, accountId).

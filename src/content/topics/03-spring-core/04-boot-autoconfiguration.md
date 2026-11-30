@@ -19,9 +19,54 @@ summary: What @SpringBootApplication expands to, how auto-configurations are dis
 
 `AutoConfigurationImportSelector` (a `DeferredImportSelector`, so it runs **after** your configuration) loads candidates from:
 
-```
-META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports   (Boot 2.7+/3)
-META-INF/spring.factories                                                          (legacy ≤ 2.x)
+```diagram
+{
+ "type": "flow",
+ "title": "How auto-configurations get picked",
+ "nodes": [
+  {
+   "id": "enable",
+   "label": "@EnableAutoConfiguration",
+   "sub": "inside @SpringBootApplication",
+   "detail": "Imports `AutoConfigurationImportSelector`."
+  },
+  {
+   "id": "sel",
+   "label": "AutoConfigurationImportSelector",
+   "sub": "a DeferredImportSelector",
+   "detail": "Deferred: runs **after** your own configuration has been parsed, so your beans can win."
+  },
+  {
+   "id": "files",
+   "label": "Read candidates from every jar",
+   "sub": "META-INF/spring/…AutoConfiguration.imports",
+   "detail": "Boot 2.7+/3.x format. Legacy Boot 2 used `META-INF/spring.factories` (no longer read for auto-config in Boot 3)."
+  },
+  {
+   "id": "filter",
+   "label": "Fast filter: @ConditionalOnClass",
+   "detail": "Checked from precomputed metadata / ASM without loading classes — most candidates are discarded here."
+  },
+  {
+   "id": "sort",
+   "label": "Sort",
+   "sub": "before / after / @AutoConfigureOrder",
+   "detail": "Ordering matters for `@ConditionalOnBean` checks."
+  },
+  {
+   "id": "eval",
+   "label": "Evaluate remaining conditions",
+   "sub": "OnBean, OnMissingBean, OnProperty…",
+   "detail": "Recorded in the Conditions Evaluation Report (`--debug`, `/actuator/conditions`)."
+  },
+  {
+   "id": "reg",
+   "label": "Register bean definitions",
+   "kind": "ok",
+   "detail": "Typically `@ConditionalOnMissingBean`, so defining your own bean makes the auto-config back off."
+  }
+ ]
+}
 ```
 
 Each class is an `@AutoConfiguration` guarded by **conditions**, so it backs off when you define your own beans.
@@ -77,13 +122,55 @@ Prefer this over scattered `@Value`: validation at startup, IDE metadata (`sprin
 
 ## Writing a starter (platform team staple)
 
-```
-acme-observability-spring-boot-starter        (deps only)
-acme-observability-spring-boot-autoconfigure
-   └─ AcmeObservabilityAutoConfiguration      (@AutoConfiguration + conditions)
-   └─ AcmeObservabilityProperties
-   └─ META-INF/spring/…AutoConfiguration.imports
-   └─ tests with ApplicationContextRunner
+```diagram
+{
+ "type": "tree",
+ "title": "Anatomy of an internal starter",
+ "root": {
+  "label": "acme-observability",
+  "sub": "two Maven/Gradle modules",
+  "detail": "Split the dependency-only starter from the code so consumers get one coordinate.",
+  "children": [
+   {
+    "label": "acme-observability-spring-boot-starter",
+    "sub": "deps only",
+    "detail": "A pom/gradle module with no code: depends on the autoconfigure module plus the libraries it needs (Micrometer, OTel bridge…)."
+   },
+   {
+    "label": "acme-observability-spring-boot-autoconfigure",
+    "sub": "the code",
+    "detail": "Contains auto-configurations, properties and tests.",
+    "children": [
+     {
+      "label": "AcmeObservabilityAutoConfiguration",
+      "sub": "@AutoConfiguration + conditions",
+      "tone": "ok",
+      "detail": "`@ConditionalOnClass` for optional libraries, `@ConditionalOnProperty(prefix=\"acme.observability\", name=\"enabled\", matchIfMissing=true)` for opt-out, `@ConditionalOnMissingBean` on every bean so teams can override."
+     },
+     {
+      "label": "AcmeObservabilityProperties",
+      "sub": "@ConfigurationProperties",
+      "detail": "Typed, validated, documented properties; add `spring-boot-configuration-processor` for IDE metadata."
+     },
+     {
+      "label": "META-INF/spring/…AutoConfiguration.imports",
+      "detail": "One fully-qualified class name per line. Never `@ComponentScan` from an auto-configuration."
+     },
+     {
+      "label": "AutoConfigurationTests",
+      "sub": "ApplicationContextRunner",
+      "detail": "Fast context tests across property combinations: `new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(…)).withPropertyValues(…).run(ctx -> assertThat(ctx).hasSingleBean(…))`."
+     }
+    ]
+   },
+   {
+    "label": "acme-platform-bom",
+    "sub": "optional",
+    "detail": "Pins the starter version to a Spring Boot version so 50 teams upgrade consistently."
+   }
+  ]
+ }
+}
 ```
 
 ```java

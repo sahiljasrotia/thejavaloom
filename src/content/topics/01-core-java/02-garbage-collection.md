@@ -11,11 +11,104 @@ summary: Generational theory, G1 vs ZGC vs Parallel, reading GC logs, choosing a
 
 The **weak generational hypothesis**: most objects die young. So the heap is split:
 
-```
-┌──────────── Young ────────────┐┌──────────── Old ────────────┐
-│ Eden │ Survivor S0 │ S1       ││  tenured objects            │
-└───────────────────────────────┘└─────────────────────────────┘
- minor GC: copy live Eden+S(from) → S(to); age++ ; promote at -XX:MaxTenuringThreshold
+```diagram
+{
+ "type": "flow",
+ "title": "Life of an object in a generational heap",
+ "nodes": [
+  {
+   "id": "alloc",
+   "label": "new Order() → Eden",
+   "sub": "bump-pointer allocation in a TLAB",
+   "detail": "Allocation is a pointer bump in the thread-local allocation buffer — nanoseconds, no locking."
+  },
+  {
+   "id": "minor",
+   "label": "Minor GC: still reachable?",
+   "kind": "decision",
+   "detail": "Young collections trace only from roots + the remembered set (old→young references). Cost is proportional to LIVE objects, not garbage."
+  },
+  {
+   "id": "dead",
+   "label": "Dies young — never copied",
+   "kind": "ok",
+   "detail": "The weak generational hypothesis: most objects die young, so they cost nothing to collect. Eden is simply reset."
+  },
+  {
+   "id": "surv",
+   "label": "Copied to survivor space, age++",
+   "detail": "Live objects are copied (and compacted) from Eden + S(from) to S(to)."
+  },
+  {
+   "id": "age",
+   "label": "Age ≥ MaxTenuringThreshold or survivor full?",
+   "kind": "decision",
+   "detail": "Objects that survive enough young GCs are promoted. If the survivor space overflows, objects are promoted early — premature promotion."
+  },
+  {
+   "id": "promote",
+   "label": "Promoted (tenured) to old gen",
+   "kind": "warn",
+   "detail": "Copying into old gen is expensive, and garbage there is only reclaimed by concurrent marking + mixed/full collections."
+  },
+  {
+   "id": "old",
+   "label": "Old gen: reclaimed by mixed / full GC",
+   "detail": "G1 marks concurrently above InitiatingHeapOccupancyPercent, then evacuates the old regions with the most garbage."
+  }
+ ],
+ "variants": [
+  {
+   "label": "request-scoped DTO",
+   "path": [
+    "alloc",
+    "minor",
+    "dead"
+   ],
+   "answers": {
+    "minor": "unreachable"
+   },
+   "tone": "ok",
+   "note": "The common case: allocated, used for one request, gone at the next young GC for free."
+  },
+  {
+   "label": "cache entry (long-lived)",
+   "path": [
+    "alloc",
+    "minor",
+    "surv",
+    "minor",
+    "surv",
+    "age",
+    "promote",
+    "old"
+   ],
+   "answers": {
+    "minor": "reachable",
+    "age": "age 15"
+   },
+   "tone": "info",
+   "note": "Long-lived objects belong in old gen; copying them a few times first is the price of generational GC."
+  },
+  {
+   "label": "allocation spike",
+   "path": [
+    "alloc",
+    "minor",
+    "surv",
+    "age",
+    "promote",
+    "old"
+   ],
+   "answers": {
+    "minor": "reachable",
+    "age": "survivor full"
+   },
+   "tone": "bad",
+   "note": "Medium-lived objects overflow survivor space and are promoted early. Old gen fills with garbage → frequent mixed GCs or even Full GC."
+  }
+ ]
+}
 ```
 
 Young collections are cheap because cost ∝ **live** objects, not garbage. Cross-generation references (old → young) are tracked with **card tables / remembered sets** so a minor GC doesn't scan the whole old gen.
@@ -59,12 +152,49 @@ Uses **coloured pointers** (metadata bits in the reference) and **load barriers*
 
 ## Diagnosing a memory leak
 
-```
-symptom: old-gen after-GC baseline rises steadily (sawtooth with rising floor)
-1. jcmd <pid> GC.class_histogram     # quick: which classes grow?
-2. jcmd <pid> GC.heap_dump /tmp/h.hprof (or HeapDumpOnOutOfMemoryError)
-3. Eclipse MAT → Leak Suspects → Dominator tree → Path to GC roots (excl. weak)
-4. JFR "Old Object Sample" event → allocation stack traces of long-lived objects
+```diagram
+{
+ "type": "flow",
+ "title": "Hunting a memory leak in production",
+ "nodes": [
+  {
+   "id": "sym",
+   "label": "Symptom: rising floor after each GC",
+   "sub": "sawtooth whose minimum keeps climbing",
+   "detail": "High heap usage alone is not a leak. A leak is when old-gen usage **after** GC keeps growing (Micrometer `jvm.memory.used` per area, GC logs)."
+  },
+  {
+   "id": "hist",
+   "label": "Class histogram, twice",
+   "sub": "`jcmd <pid> GC.class_histogram`",
+   "detail": "Cheap, no dump. Diff two snapshots minutes apart to see which classes grow."
+  },
+  {
+   "id": "dump",
+   "label": "Heap dump",
+   "sub": "`jcmd <pid> GC.heap_dump /tmp/h.hprof`",
+   "detail": "Stop-the-world and roughly heap-sized on disk: take it from a drained/canary pod. Or rely on `-XX:+HeapDumpOnOutOfMemoryError`."
+  },
+  {
+   "id": "mat",
+   "label": "Eclipse MAT: dominator tree",
+   "sub": "Leak Suspects → path to GC roots",
+   "detail": "Find the object retaining the most memory and the reference chain keeping it alive (exclude weak/soft refs)."
+  },
+  {
+   "id": "jfr",
+   "label": "JFR Old Object Sample",
+   "sub": "who allocated the survivors?",
+   "detail": "Gives allocation stack traces for long-lived objects with ~1% overhead — safe to leave on in production."
+  },
+  {
+   "id": "fix",
+   "label": "Fix + guard rail",
+   "kind": "ok",
+   "detail": "Typical culprits: unbounded static maps, listeners never removed, ThreadLocals on pooled threads, high-cardinality metric tags. Add bounds (Caffeine maximumSize, `MeterFilter.maximumAllowableTags`) and an alert on post-GC old-gen."
+  }
+ ]
+}
 ```
 
 Usual suspects: unbounded caches/maps (`static Map`), listeners never removed, `ThreadLocal` on pooled threads, Hibernate first-level cache in long sessions/batch jobs, metrics with unbounded tag cardinality (user IDs as tags!), `String.substring` pre-7u6 (historical).

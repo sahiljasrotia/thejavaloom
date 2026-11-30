@@ -17,11 +17,175 @@ static final int hash(Object key) {
 // index = (n - 1) & hash   — n is always a power of two
 ```
 
-```
-table[] (default 16, load factor 0.75 → resize at 12)
- [0] → null
- [1] → Node(k1) → Node(k7) → …          linked list on collision
- [5] → TreeNode (red-black)             once a bin has ≥ 8 nodes AND table ≥ 64
+```diagram
+{
+ "type": "flow",
+ "title": "What HashMap.put(key, value) does",
+ "nodes": [
+  {
+   "id": "hash",
+   "label": "hash = h ^ (h >>> 16)",
+   "detail": "Spreads the high bits into the low bits, because only the low bits pick the bucket."
+  },
+  {
+   "id": "index",
+   "label": "index = (n − 1) & hash",
+   "detail": "Table size is always a power of two, so a mask replaces the modulo."
+  },
+  {
+   "id": "empty",
+   "label": "Bucket empty?",
+   "kind": "decision",
+   "detail": "A null slot means no collision."
+  },
+  {
+   "id": "place",
+   "label": "Place new Node in the slot",
+   "kind": "ok",
+   "detail": "O(1)."
+  },
+  {
+   "id": "walk",
+   "label": "Walk the bin: equal key found?",
+   "kind": "decision",
+   "detail": "Compares stored hash first, then `==`, then `equals()`."
+  },
+  {
+   "id": "replace",
+   "label": "Replace the value",
+   "kind": "ok",
+   "detail": "Size doesn't change; the old value is returned."
+  },
+  {
+   "id": "append",
+   "label": "Append Node to the bin's tail",
+   "detail": "Java 8+ appends at the tail (Java 7 inserted at the head, which could form cycles during concurrent resize)."
+  },
+  {
+   "id": "count",
+   "label": "Bin now has ≥ 8 nodes?",
+   "kind": "decision",
+   "detail": "TREEIFY_THRESHOLD = 8."
+  },
+  {
+   "id": "cap",
+   "label": "Table capacity ≥ 64?",
+   "kind": "decision",
+   "detail": "MIN_TREEIFY_CAPACITY = 64. Small tables resize instead of building trees."
+  },
+  {
+   "id": "tree",
+   "label": "treeifyBin → red-black tree",
+   "kind": "warn",
+   "detail": "Worst-case lookups become O(log n) — a defence against hash flooding."
+  },
+  {
+   "id": "resize1",
+   "label": "resize() instead of treeifying",
+   "kind": "warn",
+   "detail": "Doubling the table usually splits the long bin."
+  },
+  {
+   "id": "thresh",
+   "label": "++size > capacity × 0.75 → resize()",
+   "detail": "Each node moves to index i or i + oldCap, decided by one bit of its hash: no rehashing."
+  }
+ ],
+ "variants": [
+  {
+   "label": "empty bucket",
+   "path": [
+    "hash",
+    "index",
+    "empty",
+    "place",
+    "thresh"
+   ],
+   "answers": {
+    "empty": "yes"
+   },
+   "tone": "ok",
+   "note": "The fast path: one array write."
+  },
+  {
+   "label": "same key again",
+   "path": [
+    "hash",
+    "index",
+    "empty",
+    "walk",
+    "replace"
+   ],
+   "answers": {
+    "empty": "no",
+    "walk": "found"
+   },
+   "tone": "ok",
+   "note": "Keys must have consistent equals/hashCode or this lookup misses and you get duplicates."
+  },
+  {
+   "label": "collision",
+   "path": [
+    "hash",
+    "index",
+    "empty",
+    "walk",
+    "append",
+    "count",
+    "thresh"
+   ],
+   "answers": {
+    "empty": "no",
+    "walk": "not found",
+    "count": "no (3 nodes)"
+   },
+   "tone": "info",
+   "note": "Collisions are normal; short lists are cheap."
+  },
+  {
+   "label": "8th collision, large table",
+   "path": [
+    "hash",
+    "index",
+    "empty",
+    "walk",
+    "append",
+    "count",
+    "cap",
+    "tree"
+   ],
+   "answers": {
+    "empty": "no",
+    "walk": "not found",
+    "count": "yes",
+    "cap": "yes (128)"
+   },
+   "tone": "warn",
+   "note": "A bad hashCode() or an attack: the bin becomes a tree to keep lookups O(log n)."
+  },
+  {
+   "label": "8th collision, small table",
+   "path": [
+    "hash",
+    "index",
+    "empty",
+    "walk",
+    "append",
+    "count",
+    "cap",
+    "resize1"
+   ],
+   "answers": {
+    "empty": "no",
+    "walk": "not found",
+    "count": "yes",
+    "cap": "no (16)"
+   },
+   "tone": "warn",
+   "note": "Below 64 buckets HashMap prefers to grow the table."
+  }
+ ]
+}
 ```
 
 - **Treeification** (Java 8): bins with ≥ `TREEIFY_THRESHOLD` (8) become red-black trees, giving O(log n) worst case — a defence against hash-flooding. Untreeify at ≤ 6. If the table is < 64, it **resizes** instead.

@@ -2,11 +2,14 @@ import { useEffect, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { Level, QuestionRef } from '../content';
 import { renderInline, renderMarkdown } from '../markdown';
+import { Diagram } from '../viz/diagrams';
 import { progress, useProgress } from '../store';
 
 export function LevelBadge({ level }: { level: Level }) {
   return <span className={`badge level-${level.toLowerCase()}`}>{level}</span>;
 }
+
+const DIAGRAM_RE = /^```diagram[ \t]*\r?\n([\s\S]*?)^```[ \t]*$/gm;
 
 export function Markdown({ src, className = '' }: { src: string; className?: string }) {
   const onClick = (e: MouseEvent<HTMLDivElement>) => {
@@ -21,12 +24,25 @@ export function Markdown({ src, className = '' }: { src: string; className?: str
       () => undefined,
     );
   };
+  // split out ```diagram blocks and render them as interactive React diagrams
+  const parts: { md?: string; diagram?: string }[] = [];
+  let last = 0;
+  for (const m of src.matchAll(DIAGRAM_RE)) {
+    if (m.index! > last) parts.push({ md: src.slice(last, m.index) });
+    parts.push({ diagram: m[1] });
+    last = m.index! + m[0].length;
+  }
+  if (last < src.length) parts.push({ md: src.slice(last) });
   return (
-    <div
-      className={`prose ${className}`}
-      onClick={onClick}
-      dangerouslySetInnerHTML={{ __html: renderMarkdown(src) }}
-    />
+    <div className={`prose ${className}`} onClick={onClick}>
+      {parts.map((p, i) =>
+        p.diagram !== undefined ? (
+          <Diagram key={i} source={p.diagram} />
+        ) : p.md!.trim() ? (
+          <div key={i} dangerouslySetInnerHTML={{ __html: renderMarkdown(p.md!) }} />
+        ) : null,
+      )}
+    </div>
   );
 }
 

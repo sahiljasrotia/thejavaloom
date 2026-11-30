@@ -9,14 +9,88 @@ summary: The filter chain architecture, authentication flow, stateless JWT resou
 
 ## Architecture
 
-```
-Servlet container
- └─ DelegatingFilterProxy ("springSecurityFilterChain")
-     └─ FilterChainProxy
-         └─ SecurityFilterChain #1 (securityMatcher /api/**)   ← first match wins
-             CorsFilter → CsrfFilter → BearerTokenAuthenticationFilter
-             → … → AuthorizationFilter (authorizeHttpRequests) → ExceptionTranslationFilter
-         └─ SecurityFilterChain #2 (/**, form login)
+```diagram
+{
+ "type": "flow",
+ "title": "Which SecurityFilterChain handles a request?",
+ "nodes": [
+  {
+   "id": "container",
+   "label": "Servlet container",
+   "detail": "Tomcat runs the registered servlet filters."
+  },
+  {
+   "id": "dfp",
+   "label": "DelegatingFilterProxy",
+   "sub": "\"springSecurityFilterChain\"",
+   "detail": "A plain servlet filter that delegates to a Spring bean — bridges the servlet world and the ApplicationContext."
+  },
+  {
+   "id": "fcp",
+   "label": "FilterChainProxy",
+   "sub": "first matching chain wins",
+   "detail": "Holds an ordered list of `SecurityFilterChain` beans and picks the first whose `securityMatcher` matches. Order them with `@Order`."
+  },
+  {
+   "id": "c1",
+   "label": "Chain #1 securityMatcher(\"/api/**\")?",
+   "kind": "decision",
+   "detail": "Stateless API chain."
+  },
+  {
+   "id": "api",
+   "label": "Cors → BearerToken → Authorization → ExceptionTranslation",
+   "kind": "ok",
+   "detail": "JWT resource server, STATELESS sessions, CSRF disabled (no cookies)."
+  },
+  {
+   "id": "c2",
+   "label": "Chain #2 (catch-all /**)?",
+   "kind": "decision",
+   "detail": "Browser chain, ordered last."
+  },
+  {
+   "id": "web",
+   "label": "Csrf → Session → OAuth2Login/FormLogin → Authorization",
+   "kind": "ok",
+   "detail": "Cookie sessions, so CSRF protection must stay on."
+  }
+ ],
+ "variants": [
+  {
+   "label": "GET /api/orders",
+   "path": [
+    "container",
+    "dfp",
+    "fcp",
+    "c1",
+    "api"
+   ],
+   "answers": {
+    "c1": "match"
+   },
+   "tone": "ok",
+   "note": "Only the API chain's filters run; the browser chain is never consulted."
+  },
+  {
+   "label": "GET /login",
+   "path": [
+    "container",
+    "dfp",
+    "fcp",
+    "c1",
+    "c2",
+    "web"
+   ],
+   "answers": {
+    "c1": "no match",
+    "c2": "match"
+   },
+   "tone": "ok",
+   "note": "Two chains let you mix a stateless API and a session-based UI in one app without compromising either."
+  }
+ ]
+}
 ```
 
 Authentication flow: a filter extracts credentials → `AuthenticationManager` (`ProviderManager`) → `AuthenticationProvider` (`DaoAuthenticationProvider` + `UserDetailsService` + `PasswordEncoder`, or `JwtAuthenticationProvider`) → authenticated `Authentication` stored in `SecurityContextHolder` (ThreadLocal by default).

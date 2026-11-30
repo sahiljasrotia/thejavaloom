@@ -55,9 +55,100 @@ Often both: L1 Caffeine with short TTL + L2 Redis.
 
 ## Graceful shutdown on Kubernetes
 
-```
-SIGTERM → Boot: readiness → REFUSING_TRAFFIC, stop accepting new requests,
-         finish in-flight (≤ timeout-per-shutdown-phase), close pools, consumers commit offsets
+```diagram
+{
+ "type": "flow",
+ "title": "Pod shutdown during a rolling deploy",
+ "nodes": [
+  {
+   "id": "delete",
+   "label": "Pod marked Terminating",
+   "detail": "Kubernetes starts two things IN PARALLEL: removing the pod from Service endpoints, and running preStop + SIGTERM."
+  },
+  {
+   "id": "prestop",
+   "label": "preStop hook: sleep 10",
+   "detail": "Buys time for kube-proxy, ingress controllers and load balancers to stop routing new requests to this pod."
+  },
+  {
+   "id": "endpoints",
+   "label": "Endpoints removed from Service / LB",
+   "detail": "Asynchronous and eventually consistent across nodes and ingress controllers."
+  },
+  {
+   "id": "sigterm",
+   "label": "SIGTERM → Spring Boot",
+   "detail": "Triggers the shutdown hook and graceful shutdown phases."
+  },
+  {
+   "id": "ready",
+   "label": "Readiness → REFUSING_TRAFFIC",
+   "detail": "Boot flips the readiness state so probes fail."
+  },
+  {
+   "id": "stop",
+   "label": "Web server stops accepting connections",
+   "detail": "`server.shutdown=graceful`."
+  },
+  {
+   "id": "err",
+   "label": "New requests still routed here → 502 / connection refused",
+   "kind": "bad",
+   "detail": "The race you get without preStop: the app stopped accepting before the load balancer stopped sending."
+  },
+  {
+   "id": "drain",
+   "label": "Drain in-flight requests",
+   "sub": "≤ spring.lifecycle.timeout-per-shutdown-phase",
+   "detail": "Requests already being processed are allowed to finish."
+  },
+  {
+   "id": "close",
+   "label": "Close pools, Kafka consumers commit offsets",
+   "detail": "Beans destroyed in reverse dependency order."
+  },
+  {
+   "id": "exit",
+   "label": "Process exits 0",
+   "kind": "ok",
+   "detail": "Must happen before `terminationGracePeriodSeconds` (> preStop + shutdown timeout), or the kubelet sends SIGKILL."
+  }
+ ],
+ "variants": [
+  {
+   "label": "preStop + graceful",
+   "path": [
+    "delete",
+    "prestop",
+    "endpoints",
+    "sigterm",
+    "ready",
+    "stop",
+    "drain",
+    "close",
+    "exit"
+   ],
+   "tone": "ok",
+   "note": "Traffic is already gone when the server stops accepting: zero failed requests."
+  },
+  {
+   "label": "no preStop",
+   "path": [
+    "delete",
+    "sigterm",
+    "ready",
+    "stop",
+    "err",
+    "endpoints",
+    "drain",
+    "close",
+    "exit"
+   ],
+   "tone": "bad",
+   "note": "Every deploy produces a burst of 502s — graceful shutdown alone doesn't fix the routing race."
+  }
+ ]
+}
 ```
 
 Kubernetes removes the pod from endpoints **asynchronously**, so add a short `preStop` sleep (5–10 s) so the LB stops routing before the app stops accepting. `terminationGracePeriodSeconds` must exceed preStop + shutdown timeout.

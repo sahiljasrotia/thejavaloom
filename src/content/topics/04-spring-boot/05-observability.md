@@ -56,8 +56,82 @@ Percentiles: client-side percentiles can't be aggregated across instances — pu
 
 ## Distributed tracing
 
-```
-traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01   (W3C)
+```diagram
+{
+ "type": "segments",
+ "title": "W3C traceparent header",
+ "unit": "hex chars",
+ "variants": [
+  {
+   "label": "sampled",
+   "note": "`traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01`",
+   "segments": [
+    {
+     "label": "version",
+     "size": 2,
+     "text": "00",
+     "color": "#8a94a3",
+     "detail": "Always `00` today."
+    },
+    {
+     "label": "trace-id",
+     "size": 32,
+     "text": "4bf92f3577b34da6a3ce929d0e0e4736",
+     "color": "#3e9bff",
+     "detail": "128-bit id shared by every span of the request across all services. Put it in logs (MDC `traceId`) and error responses."
+    },
+    {
+     "label": "parent-id",
+     "size": 16,
+     "text": "00f067aa0ba902b7",
+     "color": "#6db33f",
+     "detail": "Span id of the caller. The receiver creates a child span with this as parent."
+    },
+    {
+     "label": "flags",
+     "size": 2,
+     "text": "01",
+     "color": "#f89820",
+     "detail": "`01` = sampled: downstream services should record spans too."
+    }
+   ]
+  },
+  {
+   "label": "not sampled",
+   "note": "Flags `00`: the trace context still propagates (logs correlate) but spans aren't exported. Tail-based sampling in the OTel Collector can keep all errors anyway.",
+   "segments": [
+    {
+     "label": "version",
+     "size": 2,
+     "text": "00",
+     "color": "#8a94a3",
+     "detail": "Always `00` today."
+    },
+    {
+     "label": "trace-id",
+     "size": 32,
+     "text": "4bf92f3577b34da6a3ce929d0e0e4736",
+     "color": "#3e9bff",
+     "detail": "Still propagated for log correlation."
+    },
+    {
+     "label": "parent-id",
+     "size": 16,
+     "text": "00f067aa0ba902b7",
+     "color": "#6db33f",
+     "detail": "Caller span id."
+    },
+    {
+     "label": "flags",
+     "size": 2,
+     "text": "00",
+     "color": "#e5484d",
+     "detail": "Not sampled (e.g. `management.tracing.sampling.probability=0.1`)."
+    }
+   ]
+  }
+ ]
+}
 ```
 
 Micrometer Tracing propagates context over `RestClient`/`WebClient` (built via the auto-configured builders!), Kafka, `@Async` (with context propagation), and puts `traceId`/`spanId` into the **MDC** so logs correlate. Sample intelligently (`management.tracing.sampling.probability=0.1`, or tail-based sampling in the OTel Collector to keep all errors/slow traces).
