@@ -1,1 +1,71 @@
-# thejavaloom
+# The Java Loom
+
+Interview prep for **senior Java & Spring Boot engineers (9+ years)**. Instead of "what is a HashMap?" trivia, it goes deep on internals, production experience and design judgement: JVM, concurrency, Spring internals, production Spring Boot, distributed systems, system design and leadership.
+
+## Features
+
+- **28 deep-dive topics** in 6 tracks, each with diagrams, production-grade code, a *"what interviewers expect at 9+ years"* section and common pitfalls
+- **133 senior-level interview questions** with model answers, tagged Core / Advanced / Expert
+- **Question bank** with search, filters by track and level, and bookmarks
+- **Practice mode**: flashcards you rate *Got it* or *Review again*, with keyboard shortcuts
+- **6-week roadmap** with a hands-on drill each weekend
+- Progress tracking (saved in the browser), `⌘K` / `Ctrl+K` search, light and dark themes, works on phones
+
+| Track | Topics |
+|---|---|
+| ☕ Core Java & JVM | JVM architecture & memory, GC tuning, collections internals, modern Java 8→25, object contracts/generics/exceptions |
+| 🧵 Concurrency | Java Memory Model, locks & synchronizers, executors & pool sizing, CompletableFuture, virtual threads |
+| 🌱 Spring Internals | IoC & bean lifecycle, AOP & proxies, transactions, Boot auto-configuration |
+| 🚀 Spring Boot in Production | REST API design, JPA/Hibernate performance, Security/OAuth2/JWT, testing, observability, performance tuning |
+| 🕸️ Microservices & Distributed | Saga/outbox/CQRS, resilience, Spring Cloud & platform, Kafka, caching & Redis |
+| 🧭 Design & Leadership | Design patterns, system design rounds, leadership & behavioral |
+
+## Run locally
+
+```bash
+npm install
+npm run dev       # http://localhost:5173
+npm run build     # type-check + production build into dist/
+npm run preview
+```
+
+## Deploy
+
+This is a static Vite + React app. On Vercel, import the repo and keep the defaults (framework **Vite**, build `npm run build`, output `dist`). `vercel.json` rewrites every route to `index.html` so client-side routes like `/topic/transactions` work on refresh.
+
+## Adding or editing content
+
+Each topic is a Markdown file in `src/content/topics/<NN-track>/`. Files are picked up automatically and sorted by filename.
+
+```markdown
+---
+slug: my-topic
+title: My Topic
+level: Advanced            # Core | Advanced | Expert
+readTime: 10
+tags: tag one, tag two
+summary: One-sentence summary shown on cards and in the header.
+---
+
+## Deep-dive body (normal Markdown, fenced code with a language is highlighted;
+## fences with no language are shown as diagrams)
+
+<!-- signals -->
+- What a 9+ yr candidate should demonstrate
+
+<!-- pitfalls -->
+- Common mistakes
+
+<!-- questions -->
+### Q: A question (defaults to the topic's level)
+Markdown answer…
+
+### Q: [Expert] A question with its own level
+Markdown answer…
+```
+
+Track names, icons and colors are set in `src/content/index.ts`.
+
+## Tech stack
+
+React 19, React Router 7, Vite 6, TypeScript, `marked` + `highlight.js`. No backend: progress lives in `localStorage`.

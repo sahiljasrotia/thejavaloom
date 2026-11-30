@@ -1,0 +1,28 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { Layout } from './components/Layout';
+import { Home } from './pages/Home';
+import { TopicPage } from './pages/TopicPage';
+import { Questions } from './pages/Questions';
+import { Practice } from './pages/Practice';
+import { Roadmap } from './pages/Roadmap';
+import { NotFound } from './pages/NotFound';
+import './styles.css';
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <BrowserRouter>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route index element={<Home />} />
+          <Route path="topic/:slug" element={<TopicPage />} />
+          <Route path="questions" element={<Questions />} />
+          <Route path="practice" element={<Practice />} />
+          <Route path="roadmap" element={<Roadmap />} />
+          <Route path="*" element={<NotFound />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  </StrictMode>,
+);
