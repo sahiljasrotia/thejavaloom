@@ -12,6 +12,7 @@ Interview prep for **senior Java & Spring Boot engineers (9+ years)**. Instead o
 - **Practice mode**: flashcards you rate *Got it* or *Review again*, with keyboard shortcuts
 - **6-week roadmap** with a hands-on drill each weekend
 - Progress tracking (saved in the browser), `⌘K` / `Ctrl+K` search, light and dark themes, works on phones
+- **Installable PWA**: install from the browser ("Install app" button or the browser menu), works fully offline once loaded, and prompts you when a new version is deployed
 
 | Track | Topics |
 |---|---|
@@ -74,4 +75,4 @@ Track names, icons and colors are set in `src/content/index.ts`.
 
 ## Tech stack
 
-React 19, React Router 7, Vite 6, TypeScript, `marked` + `highlight.js`. No backend: progress lives in `localStorage`.
+React 19, React Router 7, Vite 6, TypeScript, `marked` + `highlight.js`, `vite-plugin-pwa` (Workbox service worker precaching every route and playground chunk). No backend: progress lives in `localStorage`.

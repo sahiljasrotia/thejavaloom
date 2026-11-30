@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { categories } from '../content';
 import { useProgress } from '../store';
 import { SearchModal } from './SearchModal';
+import { InstallButton, PwaToasts } from './PwaPrompts';
 import { SearchIcon } from './ui';
 
 type Theme = 'light' | 'dark';
@@ -203,6 +204,7 @@ export function Layout() {
             <span className="search-label">Search</span>
             <kbd>⌘K</kbd>
           </button>
+          <InstallButton />
           <ThemeToggle />
         </div>
       </header>
@@ -225,6 +227,7 @@ export function Layout() {
       </div>
 
       <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <PwaToasts />
     </div>
   );
 }
