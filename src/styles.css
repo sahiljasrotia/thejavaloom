@@ -1521,3 +1521,33 @@ button {
     padding: 16px;
   }
 }
+
+/* ---------- lesson header ---------- */
+.lesson-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+}
+.lesson-head .lede {
+  margin-bottom: 8px;
+}
+.lesson-head .tags {
+  margin-bottom: 0;
+}
+.lesson-head > .btn {
+  flex-shrink: 0;
+}
+.lesson .topic-header {
+  margin-bottom: 20px;
+  padding-bottom: 18px;
+}
+.step-card h3 {
+  margin: 0 0 10px;
+  font-size: 1.1rem;
+}
+@media (max-width: 760px) {
+  .lesson-head {
+    flex-direction: column;
+  }
+}

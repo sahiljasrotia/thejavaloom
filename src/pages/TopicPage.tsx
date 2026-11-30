@@ -1,167 +1,295 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Component, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { allQuestions, allTopics, topicBySlug } from '../content';
 import { Inline, LevelBadge, Markdown, QuestionItem } from '../components/ui';
-import { extractToc } from '../markdown';
 import { progress, useProgress } from '../store';
+import { VIZ } from '../viz/registry';
 import { NotFound } from './NotFound';
+
+class VizBoundary extends Component<{ children: ReactNode }, { err: boolean }> {
+  state = { err: false };
+  static getDerivedStateFromError() {
+    return { err: true };
+  }
+  render() {
+    return this.state.err ? <p className="muted">This visual failed to load. Refresh to try again.</p> : this.props.children;
+  }
+}
+
+interface Step {
+  id: string;
+  title: string;
+  render: () => ReactNode;
+}
 
 export function TopicPage() {
   const { slug = '' } = useParams();
+  const location = useLocation();
   const ref = topicBySlug.get(slug);
   const { done } = useProgress();
+  const [step, setStep] = useState(0);
+  const [visited, setVisited] = useState<Set<number>>(new Set([0]));
+  const [showAll, setShowAll] = useState(false);
+  const [tab, setTab] = useState<'viz' | 'map'>('viz');
   const [allOpen, setAllOpen] = useState<boolean | undefined>(undefined);
 
+  const questions = ref ? allQuestions.filter((q) => q.topic.slug === ref.topic.slug) : [];
+
+  const steps: Step[] = ref
+    ? [
+        ...ref.topic.sections.map((s, i) => ({
+          id: `s${i}`,
+          title: s.title,
+          render: () => <Markdown src={s.md} />,
+        })),
+        {
+          id: 'senior-signals',
+          title: 'Senior signals',
+          render: () => (
+            <>
+              <section className="callout signals">
+                <h3>🎯 What interviewers expect at 9+ years</h3>
+                <ul>
+                  {ref.topic.seniorSignals.map((s) => (
+                    <li key={s}>
+                      <Inline src={s} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+              <section className="callout pitfalls">
+                <h3>⚠️ Pitfalls that sink senior candidates</h3>
+                <ul>
+                  {ref.topic.pitfalls.map((s) => (
+                    <li key={s}>
+                      <Inline src={s} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </>
+          ),
+        },
+        {
+          id: 'questions',
+          title: 'Check yourself',
+          render: () => (
+            <>
+              <div className="section-head">
+                <p className="muted small" style={{ margin: 0 }}>
+                  Answer out loud first, then compare with the model answer.
+                </p>
+                <button type="button" className="btn small" onClick={() => setAllOpen((o) => !o)}>
+                  {allOpen ? 'Collapse all' : 'Reveal all answers'}
+                </button>
+              </div>
+              <div className="qa-list">
+                {questions.map((q) => (
+                  <QuestionItem key={q.id} q={q} forceOpen={allOpen} />
+                ))}
+              </div>
+            </>
+          ),
+        },
+      ]
+    : [];
+
+  // reset per topic
   useEffect(() => {
-    if (ref) {
-      progress.visit(ref.topic.slug);
-      document.title = `${ref.topic.title} · The Java Loom`;
-    }
+    if (!ref) return;
+    progress.visit(ref.topic.slug);
+    document.title = `${ref.topic.title} · The Java Loom`;
+    const start = location.hash === '#questions' ? ref.topic.sections.length + 1 : 0;
+    setStep(start);
+    setVisited(new Set([start]));
+    setTab('viz');
     setAllOpen(undefined);
     return () => {
       document.title = 'The Java Loom — Senior Java & Spring Boot Prep';
     };
-  }, [ref]);
+  }, [ref, location.hash]);
 
-  const toc = useMemo(() => (ref ? extractToc(ref.topic.body).filter((t) => t.depth === 2) : []), [ref]);
+  const go = (i: number, scroll = true) => {
+    const n = Math.max(0, Math.min(steps.length - 1, i));
+    setStep(n);
+    setVisited((v) => new Set(v).add(n));
+    if (scroll) document.getElementById('lesson-steps')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.closest('input, textarea, select, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'ArrowRight') go(step + 1, false);
+      if (e.key === 'ArrowLeft') go(step - 1, false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   if (!ref) return <NotFound />;
   const { topic, category, index } = ref;
   const prev = allTopics[index - 1];
   const next = allTopics[index + 1];
-  const questions = allQuestions.filter((q) => q.topic.slug === topic.slug);
   const isDone = done.includes(topic.slug);
+  const viz = VIZ[topic.slug];
+  const safeStep = Math.min(step, steps.length - 1);
+  const current = steps[safeStep];
 
   return (
-    <div className="page topic-page" style={{ ['--accent' as string]: category.accent }}>
-      <div className="topic-layout">
-        <article className="topic-main">
-          <nav className="crumbs" aria-label="Breadcrumb">
-            <Link to="/">Topics</Link>
-            <span>/</span>
-            <span>
-              {category.icon} {category.title}
-            </span>
-          </nav>
-          <header className="topic-header">
-            <h1>{topic.title}</h1>
-            <div className="topic-meta">
-              <LevelBadge level={topic.level} />
-              <span className="muted">⏱ {topic.readTime} min read</span>
-              <span className="muted">❓ {questions.length} questions</span>
-            </div>
-            <p className="lede">{topic.summary}</p>
-            <div className="tags">
-              {topic.tags.map((t) => (
-                <span key={t} className="tag">
-                  {t}
-                </span>
-              ))}
-            </div>
-            <button
-              type="button"
-              className={`btn ${isDone ? 'done' : 'primary'}`}
-              onClick={() => progress.toggleDone(topic.slug)}
-            >
-              {isDone ? '✓ Completed' : 'Mark as complete'}
-            </button>
-          </header>
-
-          <Markdown src={topic.body} />
-
-          {topic.seniorSignals.length > 0 && (
-            <section className="callout signals" id="senior-signals">
-              <h2>🎯 What interviewers expect at 9+ years</h2>
-              <ul>
-                {topic.seniorSignals.map((s) => (
-                  <li key={s}>
-                    <Inline src={s} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {topic.pitfalls.length > 0 && (
-            <section className="callout pitfalls" id="pitfalls">
-              <h2>⚠️ Pitfalls that sink senior candidates</h2>
-              <ul>
-                {topic.pitfalls.map((s) => (
-                  <li key={s}>
-                    <Inline src={s} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          <section id="questions" className="questions-section">
-            <div className="section-head">
-              <h2>Interview questions</h2>
-              <button type="button" className="btn small" onClick={() => setAllOpen((o) => !o)}>
-                {allOpen ? 'Collapse all' : 'Reveal all answers'}
-              </button>
-            </div>
-            <p className="muted small">Answer out loud first, then compare with the model answer.</p>
-            <div className="qa-list">
-              {questions.map((q) => (
-                <QuestionItem key={q.id} q={q} forceOpen={allOpen} />
-              ))}
-            </div>
-          </section>
-
-          <div className="topic-footer-actions">
-            <button
-              type="button"
-              className={`btn ${isDone ? 'done' : 'primary'}`}
-              onClick={() => progress.toggleDone(topic.slug)}
-            >
-              {isDone ? '✓ Completed' : 'Mark as complete'}
-            </button>
+    <div className="page topic-page lesson" style={{ ['--accent' as string]: category.accent }}>
+      <nav className="crumbs" aria-label="Breadcrumb">
+        <Link to="/">Topics</Link>
+        <span>/</span>
+        <span>
+          {category.icon} {category.title}
+        </span>
+      </nav>
+      <header className="topic-header lesson-head">
+        <div>
+          <h1>{topic.title}</h1>
+          <div className="topic-meta">
+            <LevelBadge level={topic.level} />
+            <span className="muted">⏱ {topic.readTime} min</span>
+            <span className="muted">❓ {questions.length} questions</span>
+            {viz && <span className="muted">🎛 {viz.label}</span>}
           </div>
+          <p className="lede">{topic.summary}</p>
+          <div className="tags">
+            {topic.tags.map((t) => (
+              <span key={t} className="tag">
+                {t}
+              </span>
+            ))}
+          </div>
+        </div>
+        <button type="button" className={`btn ${isDone ? 'done' : 'primary'}`} onClick={() => progress.toggleDone(topic.slug)}>
+          {isDone ? '✓ Completed' : 'Mark as complete'}
+        </button>
+      </header>
 
-          <nav className="pager" aria-label="Topic navigation">
-            {prev ? (
-              <Link to={`/topic/${prev.topic.slug}`} className="pager-link">
-                <span className="muted small">← Previous</span>
-                <span>{prev.topic.title}</span>
-              </Link>
-            ) : (
-              <span />
-            )}
-            {next ? (
-              <Link to={`/topic/${next.topic.slug}`} className="pager-link next">
-                <span className="muted small">Next →</span>
-                <span>{next.topic.title}</span>
-              </Link>
-            ) : (
-              <span />
-            )}
-          </nav>
-        </article>
+      <section className="lesson-visual" aria-label="Interactive visual">
+        <div className="vis-tabs" role="tablist">
+          {viz && (
+            <button type="button" role="tab" aria-selected={tab === 'viz'} className={`vis-tab ${tab === 'viz' ? 'is-active' : ''}`} onClick={() => setTab('viz')}>
+              🎛 {viz.label}
+            </button>
+          )}
+          <button type="button" role="tab" aria-selected={tab === 'map'} className={`vis-tab ${tab === 'map' || !viz ? 'is-active' : ''}`} onClick={() => setTab('map')}>
+            ☰ Lesson map
+          </button>
+        </div>
+        {viz && tab === 'viz' ? (
+          <VizBoundary key={topic.slug}>
+            <Suspense fallback={<p className="muted">Loading playground…</p>}>
+              <viz.Component />
+            </Suspense>
+          </VizBoundary>
+        ) : (
+          <div className="lesson-map">
+            {steps.map((s, i) => (
+              <button key={s.id} type="button" className={i === step ? 'is-current' : ''} onClick={() => go(i)}>
+                <span className="num">{i + 1}</span>
+                <span>{s.title}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
 
-        <aside className="toc" aria-label="On this page">
-          <div className="toc-inner">
-            <span className="toc-title">On this page</span>
-            <ul>
-              {toc.map((t) => (
-                <li key={t.id}>
-                  <a href={`#${t.id}`}>{t.text}</a>
+      <div id="lesson-steps" className="stepper">
+        <div className="section-head">
+          <span className="eyebrow" style={{ margin: 0 }}>
+            In this lesson
+          </span>
+          <span className="row">
+            <span className="muted small">
+              Step {step + 1} of {steps.length} · use ← → keys
+            </span>
+            <button type="button" className="btn small" onClick={() => setShowAll((s) => !s)}>
+              {showAll ? 'One step at a time' : 'Show all steps'}
+            </button>
+          </span>
+        </div>
+        {!showAll && (
+          <div className="stepper-row">
+            <button type="button" className="round" disabled={step === 0} aria-label="Previous step" onClick={() => go(step - 1, false)}>
+              ‹
+            </button>
+            <ol className="stepper-dots">
+              {steps.map((s, i) => (
+                <li key={s.id} className={`${i === step ? 'is-active' : ''} ${visited.has(i) && i !== step ? 'is-done' : ''}`}>
+                  <button type="button" onClick={() => go(i, false)}>
+                    <span className="dot">{visited.has(i) && i !== step ? '✓' : i + 1}</span>
+                    <span>{s.title}</span>
+                  </button>
                 </li>
               ))}
-              <li>
-                <a href="#senior-signals">Senior signals</a>
-              </li>
-              <li>
-                <a href="#pitfalls">Pitfalls</a>
-              </li>
-              <li>
-                <a href="#questions">Interview questions</a>
-              </li>
-            </ul>
+            </ol>
+            <button type="button" className="round" disabled={step === steps.length - 1} aria-label="Next step" onClick={() => go(step + 1, false)}>
+              ›
+            </button>
           </div>
-        </aside>
+        )}
       </div>
+
+      {showAll ? (
+        steps.map((s, i) => (
+          <section key={s.id} id={s.id} className="step-card" style={{ marginBottom: 16 }}>
+            <div className="step-top">
+              <span>
+                Step {i + 1} / {steps.length}
+              </span>
+            </div>
+            <h2>{s.title}</h2>
+            {s.render()}
+          </section>
+        ))
+      ) : (
+        <section className="step-card" id={current.id}>
+          <div className="step-top">
+            <span>
+              Step {step + 1} / {steps.length}
+            </span>
+            <span className="tag">{current.title}</span>
+          </div>
+          <h2>{current.title}</h2>
+          {current.render()}
+          <div className="step-nav">
+            <button type="button" className="btn" disabled={step === 0} onClick={() => go(step - 1)}>
+              ← Back
+            </button>
+            {step < steps.length - 1 ? (
+              <button type="button" className="btn primary" onClick={() => go(step + 1)}>
+                Next: {steps[step + 1].title} →
+              </button>
+            ) : (
+              <button type="button" className={`btn ${isDone ? 'done' : 'primary'}`} onClick={() => progress.toggleDone(topic.slug)}>
+                {isDone ? '✓ Completed' : 'Mark lesson complete'}
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
+      <nav className="pager" aria-label="Topic navigation" style={{ marginTop: 28 }}>
+        {prev ? (
+          <Link to={`/topic/${prev.topic.slug}`} className="pager-link">
+            <span className="muted small">← Previous</span>
+            <span>{prev.topic.title}</span>
+          </Link>
+        ) : (
+          <span />
+        )}
+        {next ? (
+          <Link to={`/topic/${next.topic.slug}`} className="pager-link next">
+            <span className="muted small">Next →</span>
+            <span>{next.topic.title}</span>
+          </Link>
+        ) : (
+          <span />
+        )}
+      </nav>
     </div>
   );
 }

@@ -17,6 +17,8 @@ export interface Topic {
   tags: string[];
   /** Markdown body: the deep dive */
   body: string;
+  /** Body split on level-2 headings, for the lesson stepper */
+  sections: { title: string; md: string }[];
   /** What a 9+ yr candidate is expected to demonstrate */
   seniorSignals: string[];
   pitfalls: string[];

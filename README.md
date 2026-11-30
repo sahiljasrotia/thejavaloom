@@ -4,6 +4,8 @@ Interview prep for **senior Java & Spring Boot engineers (9+ years)**. Instead o
 
 ## Features
 
+- **28 interactive playgrounds, one per lesson.** Learn by breaking things: leak memory until G1 gives up, race threads on `count++`, deadlock a transfer, starve a `ThreadPoolExecutor`, pin virtual threads, lose an update between two transactions, trigger N+1 queries, kill a Kafka consumer mid-batch, start a retry storm, stampede a cache. Each has Run/Step/Reset, live metrics, an event log, controls, and preset *break-it scenarios* that explain what to watch for.
+- **Lessons as steppers**: each topic walks section by section (← → keys), ending with senior signals and *Check yourself* questions
 - **28 deep-dive topics** in 6 tracks, each with diagrams, production-grade code, a *"what interviewers expect at 9+ years"* section and common pitfalls
 - **133 senior-level interview questions** with model answers, tagged Core / Advanced / Expert
 - **Question bank** with search, filters by track and level, and bookmarks
@@ -32,6 +34,10 @@ npm run preview
 ## Deploy
 
 This is a static Vite + React app. On Vercel, import the repo and keep the defaults (framework **Vite**, build `npm run build`, output `dist`). `vercel.json` rewrites every route to `index.html` so client-side routes like `/topic/transactions` work on refresh.
+
+## Playgrounds
+
+Each widget lives in `src/viz/widgets/` and is registered per topic slug in `src/viz/registry.ts` (lazy-loaded, so a page only downloads its own simulator). They share a small kit in `src/viz/kit.tsx`: `useSim` (tick loop with run/step/reset/speed), the `Playground` shell (metrics, stage, scenarios, controls, event log) and controls (`Seg`, `Slider`, `Toggle`, `Spark`). Which scenarios you've tried is remembered in the browser.
 
 ## Adding or editing content
 

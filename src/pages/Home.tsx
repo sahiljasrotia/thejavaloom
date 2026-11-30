@@ -12,22 +12,22 @@ export function Home() {
   return (
     <div className="page home">
       <section className="hero">
-        <p className="eyebrow">For engineers with 9+ years of experience</p>
+        <p className="eyebrow">{stats.playgrounds} interactive playgrounds · for engineers with 9+ years of experience</p>
         <h1>
           Senior <span className="java">Java</span> &amp; <span className="spring">Spring Boot</span> interview prep,
           made easy.
         </h1>
         <p className="lede">
-          Not another list of “what is a HashMap?”. Deep dives into the JVM, concurrency, Spring internals,
-          production Spring Boot, distributed systems and leadership — with the answers interviewers expect from
-          a senior or staff engineer.
+          Learn it by breaking it: leak memory until the GC gives up, race two threads on a counter, deadlock a
+          transfer, starve a thread pool, trigger N+1 queries, kill a Kafka consumer, start a retry storm — then
+          read the deep dive and answer the questions interviewers ask senior and staff engineers.
         </p>
         <div className="hero-cta">
           <Link className="btn primary" to={`/topic/${cta.topic.slug}`}>
             {done.length ? 'Continue' : 'Start'}: {cta.topic.title} →
           </Link>
-          <Link className="btn" to="/practice">
-            Practice flashcards
+          <Link className="btn" to="/topic/kafka-messaging">
+            Open the Kafka playground
           </Link>
         </div>
         <div className="hero-stats">
@@ -44,8 +44,8 @@ export function Home() {
             <span>of focused reading</span>
           </div>
           <div>
-            <b>6</b>
-            <span>learning tracks</span>
+            <b>{stats.playgrounds}</b>
+            <span>interactive playgrounds</span>
           </div>
         </div>
       </section>
@@ -114,13 +114,13 @@ export function Home() {
         <div className="how-grid">
           <div className="how-step">
             <span>1</span>
-            <h3>Read the deep dive</h3>
-            <p>Each topic explains internals with diagrams and production-grade code — the “why”, not just the “what”.</p>
+            <h3>Break it in the playground</h3>
+            <p>Every lesson opens with a simulator. Pick a break-it scenario, press Run, and watch exactly what fails and why.</p>
           </div>
           <div className="how-step">
             <span>2</span>
-            <h3>Check the senior signals</h3>
-            <p>What a 9+ year candidate is expected to demonstrate, plus the pitfalls that quietly sink interviews.</p>
+            <h3>Step through the lesson</h3>
+            <p>Internals with production-grade code, then what a 9+ year candidate is expected to show and the pitfalls that sink interviews.</p>
           </div>
           <div className="how-step">
             <span>3</span>

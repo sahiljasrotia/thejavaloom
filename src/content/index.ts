@@ -95,6 +95,24 @@ function parseQuestions(section: string, fallback: Level): QA[] {
     });
 }
 
+function splitSections(body: string): { title: string; md: string }[] {
+  const out: { title: string; md: string }[] = [];
+  let inFence = false;
+  let cur: { title: string; lines: string[] } | null = null;
+  for (const line of body.split(/\r?\n/)) {
+    if (line.startsWith('```')) inFence = !inFence;
+    const m = !inFence && /^## (.+)$/.exec(line);
+    if (m) {
+      if (cur) out.push({ title: cur.title, md: cur.lines.join('\n').trim() });
+      cur = { title: m[1].trim(), lines: [] };
+    } else if (cur) {
+      cur.lines.push(line);
+    }
+  }
+  if (cur) out.push({ title: cur.title, md: cur.lines.join('\n').trim() });
+  return out;
+}
+
 function parseTopic(src: string): Topic {
   const { meta, rest } = parseFrontmatter(src);
   const [body, afterSignals = ''] = rest.split('<!-- signals -->');
@@ -112,6 +130,7 @@ function parseTopic(src: string): Topic {
       .map((t) => t.trim().replace(/^"|"$/g, ''))
       .filter(Boolean),
     body: body.trim(),
+    sections: splitSections(body.trim()),
     seniorSignals: listItems(signals),
     pitfalls: listItems(pitfalls),
     questions: parseQuestions(questions, level),
@@ -157,6 +176,7 @@ export const allQuestions: QuestionRef[] = allTopics.flatMap(({ topic, category 
 );
 
 export const stats = {
+  playgrounds: allTopics.length,
   topics: allTopics.length,
   questions: allQuestions.length,
   hours: Math.round(allTopics.reduce((s, r) => s + r.topic.readTime, 0) / 60),

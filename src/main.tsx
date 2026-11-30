@@ -9,6 +9,7 @@ import { Practice } from './pages/Practice';
 import { Roadmap } from './pages/Roadmap';
 import { NotFound } from './pages/NotFound';
 import './styles.css';
+import './viz/viz.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
