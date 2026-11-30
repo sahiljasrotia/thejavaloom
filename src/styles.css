@@ -333,12 +333,79 @@ button {
 .footer {
   display: flex;
   justify-content: space-between;
+  align-items: flex-start;
   flex-wrap: wrap;
-  gap: 8px;
-  padding: 20px 40px;
+  gap: 20px 32px;
+  padding: 28px 40px 32px;
   border-top: 1px solid var(--border);
-  color: var(--text-faint);
+  background: var(--bg-elev);
+  color: var(--text-muted);
   font-size: 0.85rem;
+}
+.footer-brand {
+  max-width: 420px;
+}
+.footer-brand p {
+  margin: 8px 0 0;
+  line-height: 1.5;
+}
+.footer-brand b {
+  color: var(--text);
+}
+.footer-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 220px));
+  gap: 8px;
+}
+.footer-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--bg);
+  transition: border-color 0.15s, transform 0.15s;
+}
+.footer-link:hover {
+  text-decoration: none;
+  border-color: var(--brand);
+  transform: translateY(-1px);
+}
+.footer-link b {
+  display: block;
+  font-size: 0.86rem;
+}
+.footer-link small {
+  display: block;
+  color: var(--text-faint);
+  font-size: 0.74rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.footer-link > span:last-child {
+  min-width: 0;
+}
+.footer-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: var(--bg-soft);
+  color: var(--text-muted);
+}
+.footer-link:nth-child(1) .footer-icon {
+  color: #ff3d3d;
+}
+.footer-link:nth-child(2) .footer-icon {
+  color: #2f8fdd;
+}
+.footer-link:nth-child(3) .footer-icon {
+  color: var(--brand);
 }
 .scrim {
   display: none;
@@ -1476,7 +1543,11 @@ button {
     padding: 22px 16px 40px;
   }
   .footer {
-    padding: 16px;
+    padding: 20px 16px 24px;
+  }
+  .footer-links {
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
   }
   .hero-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1550,4 +1621,7 @@ button {
   .lesson-head {
     flex-direction: column;
   }
+}
+.footer-brand .brand b {
+  color: var(--brand);
 }
