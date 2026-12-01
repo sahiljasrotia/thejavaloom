@@ -2,10 +2,40 @@
 slug: spring-security
 title: Spring Security, OAuth2 & JWT
 level: Advanced
-readTime: 14
+readTime: 18
 tags: Security, filter chain, OAuth2, JWT, resource server, method security
 summary: The filter chain architecture, authentication flow, stateless JWT resource servers, OAuth2/OIDC flows, method security and secure-by-default configuration in Spring Security 6.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** Spring Security is a chain of servlet filters in front of your controllers that first works out *who* is calling (authentication) and then decides *whether they're allowed* (authorization) — URL by URL, and method by method.
+
+**An analogy: airport security.**
+
+- **Check-in (authentication):** you show your passport or boarding pass (password, JWT). If it's fake or expired, you're stopped with **401 Unauthorized** — "we don't know who you are".
+- **Gate (authorization):** your boarding pass is real but it's for another flight or not business class — **403 Forbidden** — "we know who you are, but you can't go here".
+- **The filter chain** is the line of checkpoints, in order. Different terminals can have different checkpoint lines (multiple `SecurityFilterChain`s: one for `/api/**` with tokens, one for the website with login pages and cookies).
+- **Object-level checks** are the flight attendant checking your seat number: even with a valid boarding pass, you can't sit in someone else's seat (you can't read someone else's order).
+
+**Why seniors get asked about it.** Security bugs are expensive. Interviewers check you can explain the flow of a request, choose the right OAuth2 flow, validate JWTs properly (issuer, audience, expiry), handle token revocation, and prevent users from accessing other users' data.
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| Authentication | Proving who the caller is |
+| Authorization | Deciding what the caller may do |
+| Principal / authorities | The authenticated identity / its permissions (roles, scopes) |
+| `SecurityContext` | Holds the current `Authentication`, usually per thread |
+| Filter chain | Ordered servlet filters that process every request |
+| JWT | Signed token containing claims (subject, expiry, issuer, audience, scopes) |
+| Resource server | An API that accepts and validates access tokens |
+| OAuth2 / OIDC | Standards for delegated access / login on top of OAuth2 |
+| Authorization Code + PKCE | The secure OAuth2 flow for apps with users |
+| Client Credentials | OAuth2 flow for service-to-service calls (no user) |
+| CSRF | Attack that abuses a logged-in browser's cookies |
+| IDOR | Insecure Direct Object Reference: accessing another user's data by changing an id |
 
 ## Architecture
 
@@ -166,6 +196,62 @@ Proxy-based (same self-invocation caveat). Prevents **IDOR** / broken object-lev
 ## Passwords & secrets
 
 `DelegatingPasswordEncoder` (`{bcrypt}` / `{argon2}` prefixes) allows hash upgrades. Secrets from Vault / cloud secret managers, rotated; never in git. mTLS or signed tokens between services (or a service mesh).
+
+## Worked example: securing an orders API with JWTs
+
+**Requirement.** `/api/**` is called by a SPA and by other services with OAuth2 access tokens from Keycloak. Customers may only see their own orders; admins can see all.
+
+**Step 1 — the filter chain.**
+
+```java
+@Bean
+SecurityFilterChain api(HttpSecurity http) throws Exception {
+    return http.securityMatcher("/api/**")
+        .csrf(c -> c.disable())                                   // bearer tokens, no cookies
+        .sessionManagement(s -> s.sessionCreationPolicy(STATELESS))
+        .authorizeHttpRequests(a -> a
+            .requestMatchers(HttpMethod.GET, "/api/products/**").permitAll()
+            .requestMatchers("/api/admin/**").hasRole("ADMIN")
+            .anyRequest().authenticated())
+        .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()))
+        .build();
+}
+```
+
+**Step 2 — validate the audience.** By default Spring checks signature, expiry and issuer, but not that the token was meant for *this* API. A token issued for `billing-api` would be accepted. Add an audience validator:
+
+```java
+@Bean JwtDecoder jwtDecoder(OAuth2ResourceServerProperties props) {
+    NimbusJwtDecoder d = NimbusJwtDecoder.withIssuerLocation(props.getJwt().getIssuerUri()).build();
+    d.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+        JwtValidators.createDefaultWithIssuer(props.getJwt().getIssuerUri()),
+        new JwtClaimValidator<List<String>>("aud", aud -> aud != null && aud.contains("orders-api"))));
+    return d;
+}
+```
+
+**Step 3 — check ownership, not just login.** `authenticated()` lets any customer call `GET /api/orders/42`. Add an object-level check:
+
+```java
+@PreAuthorize("hasRole('ADMIN') or @orderGuard.isOwner(#id, authentication)")
+@GetMapping("/api/orders/{id}")
+OrderView get(@PathVariable long id) { … }
+```
+
+…and write a test where customer A requests customer B's order and expects `403`.
+
+**How to tell it in an interview.** "Stateless chain for `/api/**`, JWT validation including audience, role rules at the URL level, and ownership checks with method security, because URL rules alone leave IDOR holes."
+
+## Cheat sheet
+
+- **401 = not authenticated, 403 = authenticated but not allowed.**
+- **Expose `SecurityFilterChain` beans** (Security 6); several chains with `securityMatcher`, first match wins.
+- **CSRF protection is required with cookie sessions;** it can be off for pure bearer-token APIs.
+- **Validate JWT signature, `exp`, `iss` and `aud`;** pin algorithms; keep access tokens short-lived.
+- **Revocation:** short access tokens + rotating refresh tokens; introspection or deny-lists for high-risk APIs.
+- **Flows:** Authorization Code + PKCE for users, Client Credentials for services, Token Exchange for on-behalf-of.
+- **SPAs:** prefer a BFF with HttpOnly cookies over tokens in `localStorage`.
+- **Always check object ownership** (`@PreAuthorize` with a guard bean, or filter by owner in the query).
 
 <!-- signals -->
 - Can explain the filter chain, multiple chains with `securityMatcher`, and where authentication vs authorization happens.

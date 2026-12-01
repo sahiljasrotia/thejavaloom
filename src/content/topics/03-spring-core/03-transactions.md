@@ -2,10 +2,43 @@
 slug: transactions
 title: Transactions Deep Dive
 level: Expert
-readTime: 14
+readTime: 19
 tags: "@Transactional", propagation, isolation, locking, rollback
 summary: How @Transactional actually works, propagation and isolation levels, rollback rules, optimistic vs pessimistic locking and the traps that cause data bugs in production.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** a transaction groups several database changes so they either all happen or none do, and `@Transactional` asks Spring to start, commit or roll back that group around your method — on the current thread, through a proxy.
+
+**An analogy: a bank transfer form.** Moving €100 from savings to current is two steps: debit savings, credit current. A transaction is the clerk who refuses to file only half the form. If anything goes wrong between the two steps, both are undone (rollback).
+
+**But transactions alone don't stop two clerks working on the same account.** If Alice and Bob both read "balance 100" at the same time, both subtract, and both write back, one change is lost. Avoiding that needs either *locking* (Bob waits for Alice) or *versioning* (Bob's write is rejected because the row changed).
+
+**The four questions behind every `@Transactional` design:**
+
+1. **Boundary** — which method starts and ends the transaction? (Usually the service method.)
+2. **Propagation** — if a transaction already exists, join it or start a new one?
+3. **Isolation & locking** — what can concurrent transactions see, and how do I prevent lost updates?
+4. **Rollback** — which exceptions undo the work? (By default only unchecked ones.)
+
+**Why seniors get asked about it.** Data-corruption bugs in Spring apps almost always come from transactions: lost updates, a rollback that didn't happen, a remote call inside a transaction, or `REQUIRES_NEW` starving the connection pool.
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| ACID | Atomic, Consistent, Isolated, Durable — the guarantees of a transaction |
+| Commit / rollback | Make changes permanent / undo them |
+| Propagation | What happens when a transactional method is called inside an existing transaction |
+| `REQUIRED` | Join the current transaction or start one (default) |
+| `REQUIRES_NEW` | Suspend the current one and start an independent one (needs a second connection) |
+| Isolation level | How much concurrent transactions can see of each other's work |
+| Lost update | Two transactions read the same value and one overwrites the other's change |
+| Optimistic locking | Detect conflicts at write time with a `@Version` column |
+| Pessimistic locking | Lock the row when reading (`SELECT … FOR UPDATE`) |
+| Rollback-only | A transaction marked so it can only roll back, even if you try to commit |
+| Open Session in View | Keeps the DB session open for the whole web request (disable it) |
 
 ## How it works
 
@@ -79,6 +112,55 @@ Best for high-contention hot rows (inventory counters, seat booking); keep trans
 - Set **timeouts** (`timeout = 5`) and Hikari `connectionTimeout`.
 - Spring Boot's `spring.jpa.open-in-view` is **true** by default — disable it (lazy loading in views holds connections for the whole request).
 - For "DB write + send message" use the **transactional outbox**, or at least `@TransactionalEventListener(AFTER_COMMIT)`.
+
+## Worked example: inventory that went negative
+
+**Symptom.** During a flash sale, a product with 5 units in stock sold 9 units — yet the stock table still shows `4`.
+
+```java
+@Transactional
+public void reserve(long productId, int qty) {
+    Product p = products.findById(productId).orElseThrow();   // SELECT stock = 5
+    if (p.getStock() < qty) throw new OutOfStock();
+    p.setStock(p.getStock() - qty);                            // UPDATE at commit
+}
+```
+
+**Step 1 — replay the race.** Under PostgreSQL's default READ COMMITTED isolation, nine requests read `stock = 5` at almost the same moment. Each passes the check, and dirty checking writes the absolute value it computed: `UPDATE product SET stock = 4`. Nine sales, stock 4 — eight updates were lost and four units were oversold. Every transaction is individually fine; together they lose updates. Transactions give atomicity, not protection from this race.
+
+**Step 2 — choose a fix by contention.**
+
+| Option | Code | Behaviour |
+|---|---|---|
+| Atomic SQL (best here) | `UPDATE product SET stock = stock - :q WHERE id = :id AND stock >= :q` | DB does the maths; 0 rows updated means out of stock |
+| Optimistic | `@Version long version;` on the entity | Conflicting writers get an exception → retry or 409 |
+| Pessimistic | `@Lock(PESSIMISTIC_WRITE)` on the finder | Buyers queue on the row lock; keep the transaction short |
+
+**Step 3 — implement the atomic version.**
+
+```java
+@Modifying
+@Query("update Product p set p.stock = p.stock - :qty where p.id = :id and p.stock >= :qty")
+int reserve(long id, int qty);
+
+@Transactional
+public void reserve(long productId, int qty) {
+    if (products.reserve(productId, qty) == 0) throw new OutOfStock();
+}
+```
+
+**How to tell it in an interview.** "Read-check-write under READ COMMITTED lost updates during a spike. For a hot counter we let the database do it with a conditional UPDATE and checked the affected row count; for user-edited entities we use `@Version` and return 409 on conflict."
+
+## Cheat sheet
+
+- **Transactions are bound to the current thread** — new threads (`@Async`, parallel streams) don't see them.
+- **Default rollback:** unchecked exceptions and errors only; add `rollbackFor = Exception.class` if needed.
+- **`REQUIRED`** joins; **`REQUIRES_NEW`** suspends and takes a second connection (pool-deadlock risk); **`NESTED`** uses a savepoint (JDBC only).
+- **Swallowing an exception from a joined method** → `UnexpectedRollbackException` at commit.
+- **Lost updates** need locking or versioning, not just `@Transactional`.
+- **Hot counters:** atomic `UPDATE … WHERE`; **user edits:** `@Version`; **queues:** `FOR UPDATE SKIP LOCKED`.
+- **Keep transactions short:** no HTTP calls or message sends inside; use the outbox pattern.
+- **`readOnly = true`** for queries; **disable `spring.jpa.open-in-view`**.
 
 <!-- signals -->
 - Explains the thread-bound nature of transactions and its consequences for async code.

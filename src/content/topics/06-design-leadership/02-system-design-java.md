@@ -2,10 +2,42 @@
 slug: system-design-java
 title: System Design Rounds for Java Engineers
 level: Expert
-readTime: 16
+readTime: 20
 tags: system design, LLD, HLD, rate limiter, URL shortener, scalability
 summary: A repeatable framework for HLD and LLD rounds, back-of-the-envelope maths, and worked designs (rate limiter, URL shortener, notification service) with Spring/Java implementation choices.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** a system design interview tests whether you can turn a vague product idea into a working architecture by asking the right questions, estimating the scale, sketching the main components, and then going deep on the one or two parts that are genuinely hard — while explaining your trade-offs.
+
+**An analogy: an architect designing a house.** A good architect doesn't start drawing walls. They ask: how many people live here, what's the budget, which rooms matter most, what's the climate? Then a rough floor plan, then detailed plans for the tricky parts (the staircase, the load-bearing wall), and they explain why they chose them. A system design round works the same way:
+
+1. **Requirements** — what must it do, and how well (scale, latency, availability, consistency)?
+2. **Estimates** — requests per second, storage per year, read/write ratio.
+3. **API and data model** — what are the operations and the main entities?
+4. **High-level design** — the boxes and arrows.
+5. **Deep dives** — the hardest 1–2 parts, failure modes, and how you'd operate it.
+6. **Wrap-up** — trade-offs, monitoring, how it evolves.
+
+**What changes at 9+ years.** You're expected to *drive* the conversation, state assumptions out loud, quantify, and talk about operability and cost — not just draw more boxes.
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| Functional requirements | What the system does (shorten URLs, send notifications) |
+| Non-functional requirements | How well: scale, latency, availability, consistency, cost |
+| QPS / RPS | Queries / requests per second |
+| Back-of-the-envelope | Quick order-of-magnitude estimates |
+| Horizontal scaling | Adding more machines instead of bigger ones |
+| Sharding / partitioning | Splitting data across nodes by a key |
+| Replication | Keeping copies of data on several nodes |
+| CAP / PACELC | Trade-offs between consistency, availability and latency under partitions |
+| Read-your-writes | A user always sees their own latest changes |
+| Idempotency | Safe to repeat an operation |
+| Token bucket | Rate-limiting algorithm that allows bursts up to a bucket size |
+| Hot key / hot partition | One key or shard receiving a disproportionate share of traffic |
 
 ## The framework (45–60 min)
 
@@ -67,6 +99,50 @@ Ingest API → validate & dedupe (idempotency key) → persist request → Kafka
 ## Topics to have opinions on
 
 SQL vs NoSQL by access pattern · sharding keys and hot partitions · replication & read replicas (replication lag → read-your-writes) · CAP/PACELC · consistent hashing · idempotency everywhere · sync vs async · multi-region active-passive vs active-active · cost.
+
+## Worked example: a 45-minute "design a notification service" round
+
+**1 · Requirements (5 min).** Ask, then confirm:
+
+- Channels: email, SMS, push. Triggered by other services (order shipped, password reset).
+- Scale: 50M notifications/day, peaks of 5× during sales.
+- OTPs must arrive in < 10 s; marketing can wait minutes.
+- No duplicates for transactional messages; respect user preferences and quiet hours.
+
+**2 · Estimates (3 min).** 50M / 86,400 ≈ 600/s average, ~3,000/s at peak. Each record ~1 KB → 50 GB/day of history → keep 90 days hot (~4.5 TB), archive the rest.
+
+**3 · API (3 min).**
+
+```http
+POST /v1/notifications
+Idempotency-Key: …
+{ "userId": "u1", "template": "ORDER_SHIPPED", "channel": "EMAIL", "priority": "HIGH", "data": {…} }
+→ 202 Accepted { "id": "n-123" }
+```
+
+**4 · High-level design (10 min).** API validates, deduplicates by idempotency key and stores the request → Kafka topics per priority (`otp`, `transactional`, `marketing`), partitioned by userId → channel workers apply preferences and templates → provider adapters (SES, Twilio, FCM) with per-provider rate limits and circuit breakers → delivery status events update a status store and fire webhooks.
+
+**5 · Deep dives (15 min).**
+
+- **Priority:** separate topics and consumer groups so a marketing blast can't delay OTPs.
+- **Provider outage:** circuit breaker per provider, failover to a secondary SMS provider, retry with back-off, DLT after N attempts.
+- **Duplicates:** idempotency key at the API; workers record `(notificationId, channel)` before sending; provider idempotency where supported.
+- **Rate limits:** token bucket per provider and per user (no more than 5 marketing messages/day).
+
+**6 · Wrap-up (3 min).** SLOs (p99 OTP latency, delivery success rate), dashboards on consumer lag per topic, cost (SMS is the expensive channel — prefer push), and what you'd build next (scheduling, A/B templates).
+
+**How to tell it.** Narrate your choices: "I'm splitting topics by priority because the real risk is a marketing blast delaying OTPs."
+
+## Cheat sheet
+
+- **Clarify before drawing:** functional scope, scale, latency, availability, consistency, out of scope.
+- **Quick maths:** 1M/day ≈ 12/s; peak ≈ 2–5× average; 1 KB × 100M/day ≈ 100 GB/day.
+- **Default building blocks:** load balancer → stateless services → cache → database (+ replicas) → queue for async work.
+- **Spend your time on the hard part,** not the CRUD.
+- **Always cover failure modes:** timeouts, retries, idempotency, DLTs, back-pressure.
+- **Data choice by access pattern:** relational for transactions, key-value for hot lookups, search engines for text.
+- **Name trade-offs explicitly** ("I'm choosing availability over strict consistency here because…").
+- **Finish with SLOs, monitoring and evolution.**
 
 <!-- signals -->
 - Drives the interview with a clear structure and quantifies with estimates.

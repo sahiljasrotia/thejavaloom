@@ -2,10 +2,46 @@
 slug: collections-internals
 title: Collections Internals
 level: Advanced
-readTime: 13
+readTime: 18
 tags: HashMap, ConcurrentHashMap, ArrayList, TreeMap, fail-fast
 summary: HashMap treeification, ConcurrentHashMap's lock-free reads, ArrayList growth, ordering guarantees and picking the right structure for performance.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** Java collections are a handful of data structures — arrays, linked nodes, hash tables, trees and skip lists — and choosing well means knowing which one sits underneath and what each operation really costs.
+
+**An analogy for a hash map.** Picture a cloakroom with numbered hooks:
+
+- You hand over a coat (a value) with a name tag (the key).
+- The attendant turns the name into a hook number (the **hash**, reduced to an index).
+- If two names land on the same hook, the coats hang one behind the other (a **collision chain**). Finding your coat means checking each tag on that hook with `equals()`.
+- When the room gets ~75% full, the attendant moves to a room with twice as many hooks and re-hangs everything (**resize**).
+- If one hook ever gets absurdly crowded, the coats on it are arranged in sorted order so finding one stays fast (**treeification**).
+
+**Why it matters.** Collections sit on every hot path. A badly chosen structure turns O(1) into O(n), a missing `equals`/`hashCode` creates duplicates, and an unsynchronised `HashMap` shared between threads silently loses updates. Senior interviews probe *why* the implementation works the way it does.
+
+**How to choose, quickly:**
+
+1. Need key → value lookup? `HashMap` (or `ConcurrentHashMap` if shared between threads).
+2. Need sorted keys or range queries? `TreeMap`.
+3. Need a list you index into? `ArrayList`. Need a queue or stack? `ArrayDeque`.
+4. Read-mostly, rarely modified, shared between threads? `CopyOnWriteArrayList` or an immutable `List.of`.
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| Bucket / bin | One slot of the hash table array |
+| Hash spreading | `h ^ (h >>> 16)`: mixes high bits into the low bits used for the index |
+| Load factor | How full the table may get (0.75) before it doubles |
+| Threshold | capacity × load factor — the size that triggers a resize |
+| Collision | Two keys landing in the same bucket |
+| Treeification | Turning a long bucket chain (≥ 8) into a red-black tree |
+| CAS | Compare-and-swap: atomic CPU instruction used by lock-free code |
+| Fail-fast iterator | Throws `ConcurrentModificationException` if the collection changes underneath it |
+| Weakly consistent iterator | Never throws, may or may not see concurrent changes (concurrent collections) |
+| Amortised O(1) | Usually constant time, with occasional expensive operations (like resize) spread out |
 
 ## HashMap — what really happens on `put`
 
@@ -245,6 +281,52 @@ Fail-fast iterators (`ArrayList`, `HashMap`) check `modCount` and throw `Concurr
 ## Immutable collections
 
 `List.of`, `Map.of`, `Set.copyOf` — truly immutable, null-hostile, compact field-based implementations for small sizes, randomized iteration order for `Set.of`/`Map.of`. `Collections.unmodifiableList` is only a **view** — the backing list can still change.
+
+## Worked example: a cache that slowly ate the CPU
+
+**Symptom.** An internal permissions service gets slower each week; profiling shows 60% of CPU inside `HashMap.get`.
+
+**Step 1 — look at the key.** The map is `Map<PermissionKey, Boolean>` where:
+
+```java
+class PermissionKey {
+    String userId; String resource;
+    @Override public int hashCode() { return resource.length(); }   // ← the bug
+    @Override public boolean equals(Object o) { /* compares both fields */ }
+}
+```
+
+`hashCode()` only uses the resource name's length, so thousands of keys share a handful of hash values. Every lookup walks a long chain (or a tree) comparing with `equals`.
+
+**Step 2 — measure the damage.** With 200,000 entries and ~20 distinct hash values, each bucket holds ~10,000 entries. The buckets do get treeified, but tree bins order entries by hash first and then by `compareTo` — and this key isn't `Comparable` and most entries share the same hash. So the tree can't tell entries apart, lookups have to search both subtrees, and in the worst case they degrade to scanning thousands of entries with `equals`.
+
+**Step 3 — fix the key.** Use a record, which generates a good `hashCode` from both fields and is immutable:
+
+```java
+record PermissionKey(String userId, String resource) {}
+```
+
+**Step 4 — fix the cache itself.** The map also grew forever. Replace it with a bounded Caffeine cache:
+
+```java
+Cache<PermissionKey, Boolean> cache = Caffeine.newBuilder()
+    .maximumSize(100_000).expireAfterWrite(Duration.ofMinutes(10)).build();
+```
+
+CPU in lookups dropped from 60% to under 2%.
+
+**How to tell it in an interview.** "A hand-written `hashCode` used one low-entropy field, so the HashMap degraded into long chains. Switching the key to a record fixed the distribution, and we bounded the cache with Caffeine because it had no eviction."
+
+## Cheat sheet
+
+- **HashMap:** index = `(n − 1) & (h ^ h >>> 16)`; resize at 75% full; bins ≥ 8 become trees only if the table is ≥ 64.
+- **Keys must be immutable** with consistent `equals`/`hashCode` — records are ideal.
+- **Pre-size** when you know the count: `HashMap.newHashMap(expected)`.
+- **ConcurrentHashMap:** lock-free reads, CAS or per-bin locking on writes, no `null` keys/values, use `compute`/`merge` for atomic updates.
+- **ArrayList beats LinkedList** almost always (cache locality); use `ArrayDeque` for queues and stacks.
+- **LRU in 5 lines:** `LinkedHashMap(accessOrder = true)` + `removeEldestEntry`; in production use Caffeine.
+- **`List.of` is immutable; `Collections.unmodifiableList` is only a read-only view.**
+- **Iterators:** fail-fast (`ArrayList`, `HashMap`) vs weakly consistent (`ConcurrentHashMap`) vs snapshot (`CopyOnWriteArrayList`).
 
 <!-- signals -->
 - Explains hash spreading, power-of-two indexing, treeification thresholds and why the table must be ≥ 64.

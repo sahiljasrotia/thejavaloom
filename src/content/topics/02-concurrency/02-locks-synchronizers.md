@@ -2,10 +2,41 @@
 slug: locks-synchronizers
 title: Locks, Synchronizers & Deadlocks
 level: Advanced
-readTime: 12
+readTime: 17
 tags: synchronized, ReentrantLock, StampedLock, deadlock, AQS
 summary: Intrinsic vs explicit locks, read/write and optimistic locking, the AQS framework behind them, and diagnosing deadlocks and contention in production.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** a lock lets only one thread at a time touch shared state, and synchronizers (latches, semaphores, barriers) let threads wait for each other in specific patterns — the art is using the simplest one that's correct and never holding locks in an order that can deadlock.
+
+**An analogy.** A lock is a single key to a meeting room:
+
+- **`synchronized`** — the key hangs by the door; you take it on the way in and it's returned automatically when you leave, even if you storm out (exception).
+- **`ReentrantLock`** — you manage the key yourself: you can *wait at most 2 seconds* for it (`tryLock`), give up if someone interrupts you, and you **must** return it in a `finally` block.
+- **Read-write lock** — many people can read the whiteboard at once, but only one can write and nobody reads while they do.
+- **Deadlock** — Alice holds the key to room A and waits for room B; Bob holds B and waits for A. Both wait forever.
+
+**The synchronizer toolbox in one line each:** *latch* = "wait until N things happened", *barrier* = "wait until all of us arrive", *semaphore* = "at most N at a time", *blocking queue* = "hand work from producers to consumers with back-pressure".
+
+**How to think about it:** first try not to share mutable state (immutability, confinement, message passing). If you must share, prefer high-level tools (`ConcurrentHashMap`, `BlockingQueue`, atomics) over raw locks. If you must lock, keep the critical section tiny and acquire multiple locks in one global order.
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| Critical section | Code that must run by one thread at a time |
+| Mutual exclusion | Guarantee that only one thread holds a lock |
+| Reentrant | The thread holding a lock can acquire it again without blocking itself |
+| Fair lock | Grants the lock in arrival order (slower, but no starvation) |
+| Condition | A wait/notify queue attached to a lock (`await`/`signal`) |
+| Spurious wakeup | A waiting thread wakes without a signal — always re-check in a loop |
+| Deadlock | Threads waiting on each other in a cycle, forever |
+| Livelock | Threads keep reacting to each other but make no progress |
+| Starvation | A thread never gets the resource because others always win |
+| AQS | `AbstractQueuedSynchronizer`: the framework under most `java.util.concurrent` locks |
+| Contention | Many threads competing for the same lock |
 
 ## `synchronized` vs `ReentrantLock`
 
@@ -84,6 +115,61 @@ void transfer(Account a, Account b, BigDecimal amt) {
 
 ### Diagnosing in prod
 `jstack <pid>` / `jcmd <pid> Thread.print` reports "Found one Java-level deadlock". For contention: JFR events `jdk.JavaMonitorEnter`, `jdk.ThreadPark`; async-profiler in `lock` mode. In databases, deadlocks are the **DB's** — detect via DB logs and order updates consistently.
+
+## Worked example: a money transfer that froze the service
+
+**Symptom.** Under peak load, a wallet service stops responding. CPU is idle, the thread count is stable, health checks time out.
+
+**Step 1 — take a thread dump.** `jcmd <pid> Thread.print` ends with:
+
+```
+Found one Java-level deadlock:
+"http-nio-8080-exec-12": waiting to lock monitor 0x...(a Wallet id=7),
+   which is held by "http-nio-8080-exec-31"
+"http-nio-8080-exec-31": waiting to lock monitor 0x...(a Wallet id=3),
+   which is held by "http-nio-8080-exec-12"
+```
+
+**Step 2 — read the code.**
+
+```java
+void transfer(Wallet from, Wallet to, BigDecimal amount) {
+    synchronized (from) {
+        synchronized (to) {
+            from.debit(amount); to.credit(amount);
+        }
+    }
+}
+```
+
+Transfer 3 → 7 locks wallet 3 then 7; transfer 7 → 3 at the same moment locks 7 then 3. Classic lock-ordering deadlock.
+
+**Step 3 — fix by imposing a global order.**
+
+```java
+void transfer(Wallet from, Wallet to, BigDecimal amount) {
+    Wallet first = from.id() < to.id() ? from : to;
+    Wallet second = first == from ? to : from;
+    synchronized (first) { synchronized (second) {
+        from.debit(amount); to.credit(amount);
+    }}
+}
+```
+
+**Step 4 — question the design.** In-memory locks only protect one JVM. With three pods, the real fix is in the database: an atomic `UPDATE … WHERE balance >= :amount`, or `SELECT … FOR UPDATE` on both rows in id order, plus a ledger table.
+
+**How to tell it in an interview.** "The thread dump showed a lock cycle from opposite transfer directions. Ordering locks by id removed the cycle, and because we run several instances we moved the invariant into the database with ordered row locks."
+
+## Cheat sheet
+
+- **Default to `synchronized`;** use `ReentrantLock` for `tryLock`, timeouts, interruptibility, multiple conditions, or virtual threads on JDK 21–23.
+- **Always `unlock()` in `finally`;** always `await()`/`wait()` inside a `while` loop.
+- **Deadlock needs all four:** mutual exclusion, hold-and-wait, no preemption, circular wait — break circular wait with a global lock order.
+- **Never call unknown code** (callbacks, listeners, remote calls) while holding a lock.
+- **`StampedLock`** = optimistic reads for tiny, read-heavy critical sections; not reentrant.
+- **Pick the synchronizer:** `CountDownLatch` (one-shot), `CyclicBarrier` (repeat), `Semaphore` (limit concurrency), `BlockingQueue` (producer/consumer).
+- **Diagnose:** `jcmd Thread.print` for deadlocks; JFR `JavaMonitorEnter` / async-profiler lock mode for contention.
+- **Locks are per JVM** — for multiple instances, put the invariant in the database or use a proper distributed design.
 
 <!-- signals -->
 - Picks the simplest correct primitive and justifies when ReentrantLock/StampedLock are worth it.

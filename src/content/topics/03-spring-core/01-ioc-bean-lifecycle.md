@@ -2,10 +2,40 @@
 slug: ioc-bean-lifecycle
 title: IoC Container & Bean Lifecycle
 level: Advanced
-readTime: 14
+readTime: 18
 tags: ApplicationContext, BeanPostProcessor, scopes, circular dependencies
 summary: How the ApplicationContext boots, the full bean lifecycle, post-processor extension points, scopes and proxies, and why circular dependencies are now an error.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** instead of your classes creating their own dependencies with `new`, Spring reads a description of every object you need (a *bean definition*), creates them in the right order, wires them together, and manages their whole life — that is *Inversion of Control*.
+
+**An analogy: building a house with a general contractor.**
+
+- **Without IoC**, every room builds its own plumbing and wiring: the kitchen calls `new Pipe()`, the bathroom calls `new Pipe()`, and swapping the supplier means editing every room.
+- **With IoC**, you hand the contractor (the Spring container) a blueprint. It orders materials, decides what must be built first, connects everything, and inspects it before handover. Rooms just say "I need water" (a constructor parameter) and the contractor delivers it.
+- **Bean definitions** are the blueprint; **beans** are the built rooms; **post-processors** are inspectors who can modify the blueprint (BeanFactoryPostProcessor) or the finished room (BeanPostProcessor — this is where proxies for `@Transactional` get wrapped around your bean).
+
+**Why seniors are asked about it.** Many "Spring magic" bugs come from the lifecycle: calling a `@Transactional` method from `@PostConstruct`, a request-scoped bean injected into a singleton, circular dependencies, a bean overridden by accident. Knowing *when* each step happens explains them all.
+
+**The lifecycle in one line:** definitions registered → definitions post-processed → object constructed → dependencies injected → `@PostConstruct` → proxy wrapped → ready → `@PreDestroy` on shutdown.
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| IoC (Inversion of Control) | The framework creates and wires objects instead of your code |
+| Dependency Injection | Supplying an object's dependencies from outside (constructor, setter, field) |
+| ApplicationContext | The Spring container that holds and manages beans |
+| Bean | An object created and managed by the container |
+| Bean definition | Metadata describing how to create a bean (class, scope, dependencies) |
+| Scope | Lifetime of a bean: singleton, prototype, request, session |
+| BeanFactoryPostProcessor | Hook that changes bean *definitions* before any bean is created |
+| BeanPostProcessor | Hook that changes bean *instances* (e.g. wraps them in proxies) |
+| `@PostConstruct` / `@PreDestroy` | Callbacks after injection / before destruction |
+| Circular dependency | A needs B and B needs A |
+| Scoped proxy | Stand-in object that looks up the current request/session bean on each call |
 
 ## Container bootstrap (refresh)
 
@@ -199,6 +229,57 @@ void on(OrderPlaced e) { mailer.sendConfirmation(e.orderId()); }   // only if TX
 ```
 
 `ApplicationEventPublisher` decouples modules synchronously (same thread, same TX unless `@Async`). Spring Modulith builds on this with an event publication registry for reliability.
+
+## Worked example: the warm-up that wasn't transactional
+
+**Symptom.** A catalog service pre-loads prices at startup. In production, half the price rows end up written and half missing after a crash during startup — as if there were no transaction.
+
+```java
+@Service
+public class PriceCache {
+    private final PriceRepository repo;
+    public PriceCache(PriceRepository repo) { this.repo = repo; }
+
+    @PostConstruct
+    void warmUp() { refreshAll(); }          // ← called during initialisation
+
+    @Transactional
+    public void refreshAll() {
+        repo.deleteAll();
+        repo.saveAll(loadFromSupplier());
+    }
+}
+```
+
+**Step 1 — place the call on the lifecycle.** `@PostConstruct` runs in the *before-initialisation* post-processor step. The transactional proxy is only created later, in the *after-initialisation* step. So at that moment Spring is calling a method on the **raw object** — there is no proxy, so there is no transaction.
+
+**Step 2 — notice the second problem.** Even after startup, `warmUp()` calls `this.refreshAll()`. A call on `this` never goes through the proxy either (self-invocation).
+
+**Step 3 — fix it.** Run the warm-up once the context is fully ready, through the proxy:
+
+```java
+@Component
+class PriceCacheWarmer {
+    private final PriceCache cache;            // injected = the proxy
+    PriceCacheWarmer(PriceCache cache) { this.cache = cache; }
+
+    @EventListener(ApplicationReadyEvent.class)
+    void warmUp() { cache.refreshAll(); }      // goes through TransactionInterceptor
+}
+```
+
+**How to tell it in an interview.** "`@PostConstruct` runs before the AOP proxy exists, and it called the method on `this` anyway, so neither path was transactional. We moved warm-up to an `ApplicationReadyEvent` listener in another bean, which calls through the proxy."
+
+## Cheat sheet
+
+- **Constructor injection** by default: immutable, explicit, testable without Spring.
+- **Definitions first, instances later:** BeanFactoryPostProcessors edit definitions; BeanPostProcessors edit instances.
+- **Proxies are created after `@PostConstruct`** — never rely on `@Transactional`/`@Async` inside it.
+- **Singletons are shared by all threads** — keep them stateless.
+- **Shorter-lived bean into a longer-lived one** → scoped proxy, `ObjectProvider` or `@Lookup`.
+- **Circular dependencies are forbidden by default since Boot 2.6** — refactor (extract a third bean, use events) rather than re-enabling them.
+- **`@Configuration` classes are proxied** so `@Bean` methods return singletons; in lite mode inject via parameters instead.
+- **Use `ApplicationReadyEvent`** for startup work that needs the fully wired, proxied context.
 
 <!-- signals -->
 - Distinguishes bean *definitions* from instances and BFPP from BPP with examples.

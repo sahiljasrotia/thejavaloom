@@ -2,10 +2,41 @@
 slug: executors-thread-pools
 title: Executors & Thread Pool Tuning
 level: Advanced
-readTime: 12
+readTime: 16
 tags: ThreadPoolExecutor, ForkJoinPool, sizing, rejection, @Async
 summary: How ThreadPoolExecutor really schedules work, sizing pools with Little's Law, rejection policies, ForkJoin work-stealing and Spring's @Async and TaskExecutor gotchas.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** a thread pool is a fixed team of workers plus a waiting line; how big the team is, how long the line may get, and what happens when both are full decide whether your service degrades gracefully or falls over.
+
+**An analogy: a coffee shop.**
+
+- **Core threads** = baristas always on shift.
+- **Work queue** = the line of customers waiting to order.
+- **Max threads** = extra baristas you call in — but *only once the line is completely full*.
+- **Rejection policy** = what you do when the line is full and every barista is busy: turn people away (Abort), make the person who's taking orders brew the coffee themselves (CallerRuns), or quietly drop orders (Discard).
+
+The counter-intuitive part: with an **unlimited line**, you never call in extra baristas — the line just grows until the shop is overflowing (memory) and every customer waits forever (latency).
+
+**How to size a pool:** use **Little's Law** — *workers needed ≈ arrival rate × time per task*. 200 requests/s × 0.25 s each ≈ 50 tasks in flight. Then check the downstream limits: a 200-thread pool calling a database with a 20-connection pool still only runs 20 queries at once.
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| `ThreadPoolExecutor` | The configurable pool behind `Executors.*` factory methods |
+| corePoolSize | Threads kept even when idle |
+| maximumPoolSize | Upper bound, reached only when the queue rejects a task |
+| Work queue | Holds tasks waiting for a thread (unbounded, bounded or hand-off) |
+| keepAliveTime | How long extra (non-core) threads may stay idle before stopping |
+| Rejection policy | What happens when threads and queue are full |
+| Back-pressure | Slowing producers down when consumers can't keep up |
+| Little's Law | In-flight work = arrival rate × time each item spends in the system |
+| Bulkhead | Separate pools per dependency so one slow service can't starve the others |
+| ForkJoinPool | Work-stealing pool used by parallel streams and async CompletableFuture stages |
+| TaskDecorator | Spring hook to copy context (MDC, security) into pool threads |
 
 ## ThreadPoolExecutor's algorithm
 
@@ -191,6 +222,44 @@ Tasks must respond to **interruption** (check `Thread.interrupted()`, don't swal
     };
 }
 ```
+
+## Worked example: "we increased max threads and nothing changed"
+
+**Symptom.** A report service uses `Executors.newFixedThreadPool(10)` for PDF generation. During month-end, latency climbs from 2 s to 9 minutes and the heap fills up. A teammate raised the pool's `maximumPoolSize` to 50 — no improvement.
+
+**Step 1 — check the queue type.** `newFixedThreadPool` uses an **unbounded** `LinkedBlockingQueue`. Tasks only spill over to extra threads when the queue refuses them, and an unbounded queue never refuses. So the pool stays at 10 threads forever; `maximumPoolSize` is never used. Thousands of queued tasks (each holding request data) fill the heap.
+
+**Step 2 — build the pool explicitly.**
+
+```java
+@Bean ThreadPoolTaskExecutor reportExecutor() {
+    var ex = new ThreadPoolTaskExecutor();
+    ex.setCorePoolSize(10);
+    ex.setMaxPoolSize(30);
+    ex.setQueueCapacity(200);                       // bounded → pool can grow to 30
+    ex.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
+    ex.setThreadNamePrefix("report-");
+    ex.setTaskDecorator(mdcCopyingDecorator());      // keep trace ids in logs
+    return ex;
+}
+```
+
+**Step 3 — decide what "full" means for users.** Rejections are caught and returned as `503` with `Retry-After`, and the UI switches to "we'll email your report". Better a fast, honest answer than a 9-minute spinner.
+
+**Step 4 — measure.** Bind the executor to Micrometer and alert on queue size and rejections.
+
+**How to tell it in an interview.** "Fixed thread pools use an unbounded queue, so max size is ignored and work piles up. We bounded the queue, let the pool grow, turned overload into fast 503s, and monitored queue depth."
+
+## Cheat sheet
+
+- **Order of decisions:** core threads → queue → extra threads up to max → rejection.
+- **Unbounded queue ⇒ max size never used** (`newFixedThreadPool`); **SynchronousQueue + huge max ⇒ thread explosion** (`newCachedThreadPool`).
+- **Build pools explicitly:** bounded queue, named threads, deliberate rejection policy, metrics.
+- **Size with Little's Law** and the downstream's limits; CPU-bound work ≈ number of cores.
+- **One pool per dependency** (bulkhead).
+- **Never block inside `ForkJoinPool.commonPool()`** (parallel streams, `supplyAsync` without an executor).
+- **Shut down properly:** `shutdown()` → `awaitTermination` → `shutdownNow()`; respect interruption.
+- **Spring `@Async`:** proxy-based (no self-invocation), default queue unbounded, copy MDC with a `TaskDecorator`.
 
 <!-- signals -->
 - Explains the core → queue → max ordering and why fixed pools with unbounded queues are dangerous.

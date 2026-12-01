@@ -2,10 +2,43 @@
 slug: java-memory-model
 title: Java Memory Model & happens-before
 level: Expert
-readTime: 13
+readTime: 18
 tags: JMM, volatile, happens-before, visibility, reordering
 summary: Visibility, atomicity and ordering — why code that "obviously works" breaks on multicore CPUs, what volatile really guarantees and how safe publication works.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** on a multicore machine each thread can see a slightly out-of-date, reordered view of memory, and the Java Memory Model tells you exactly which actions (`volatile`, locks, thread start/join…) force one thread's writes to become visible to another.
+
+**An analogy.** Imagine each CPU core working from its own notebook (registers and caches) and only occasionally syncing with a shared whiteboard (main memory):
+
+- Thread A writes `ready = true` in its notebook. Thread B is still reading its *own* notebook and keeps seeing `false`.
+- To save time, A might copy lines to the whiteboard in a different order than it wrote them. B can see `ready = true` before it sees the `data` A wrote first.
+- A `volatile` write is like A saying "publish everything I've written so far to the whiteboard, in order". A `volatile` read is B saying "refresh my notebook from the whiteboard before I continue".
+
+**Three separate problems** — mix them up and you will pick the wrong tool:
+
+1. **Atomicity:** can another thread interleave in the middle? (`count++` is three steps.)
+2. **Visibility:** will the other thread *ever* see my write?
+3. **Ordering:** will it see my writes in the order I made them?
+
+`volatile` fixes 2 and 3 for one variable, **not** 1. `synchronized`/locks fix all three for everything inside the block. Atomics (`AtomicInteger`) fix all three for one variable using CAS.
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| Data race | Two threads access the same variable, at least one writes, and nothing orders them |
+| Happens-before (HB) | Guarantee that one action's effects are visible to, and ordered before, another |
+| Visibility | Whether a write by one thread is seen by another |
+| Reordering | Compiler/CPU executing independent instructions in a different order |
+| `volatile` | Field whose reads/writes are never cached or reordered across — gives visibility and ordering |
+| Monitor / intrinsic lock | The lock behind `synchronized` |
+| Atomic operation | Indivisible read-modify-write (e.g. `incrementAndGet`) |
+| CAS | Compare-and-swap: "set to B only if it's still A", the basis of lock-free code |
+| Safe publication | Making a new object visible to other threads only after it's fully constructed |
+| False sharing | Independent variables on the same cache line slowing each other down |
 
 ## Three problems, not one
 
@@ -83,6 +116,52 @@ Without `volatile`, the reference assignment can be reordered before the constru
 ## False sharing
 
 Two hot fields on the same 64-byte cache line written by different cores ping-pong the line. Fix with padding or `@jdk.internal.vm.annotation.Contended` (`-XX:-RestrictContended`). `LongAdder`'s cells are `@Contended`.
+
+## Worked example: the shutdown flag that never stopped
+
+**Symptom.** A background poller is supposed to stop when the app shuts down, but in production it keeps running and the JVM hangs on exit. It works fine in the debugger.
+
+```java
+class Poller implements Runnable {
+    private boolean running = true;           // ← plain field
+    public void stop() { running = false; }  // called from the shutdown hook thread
+    public void run() {
+        while (running) { pollQueue(); }
+    }
+}
+```
+
+**Step 1 — find the missing happens-before.** `stop()` runs on one thread and `run()` on another. Nothing orders the write with the read, so this is a data race. Once `run()` is hot, the JIT may legally hoist the read out of the loop — effectively `if (running) while (true) {...}`. In the debugger the JIT doesn't optimise the same way, which is why the bug hides.
+
+**Step 2 — fix with the smallest correct tool.** We need visibility of one flag, not mutual exclusion:
+
+```java
+private volatile boolean running = true;
+```
+
+The `volatile` write in `stop()` happens-before every later `volatile` read in `run()`, so the loop is guaranteed to see the change.
+
+**Step 3 — even better in modern code.** Let interruption do the work, which also wakes the thread if it is blocked:
+
+```java
+public void run() {
+    while (!Thread.currentThread().isInterrupted()) { pollQueue(); }
+}
+// shutdown: executor.shutdownNow()  → interrupts the worker
+```
+
+**How to tell it in an interview.** "The flag had no happens-before edge, so the JIT could hoist the read and the loop never saw the update. `volatile` gives visibility for a single flag; for counters or multi-field invariants you need atomics or a lock."
+
+## Cheat sheet
+
+- **Atomicity ≠ visibility ≠ ordering.** Name which one you need before choosing a tool.
+- **`volatile`:** visibility + ordering for one variable; does **not** make `x++` safe.
+- **Locks:** unlock happens-before the next lock of the same monitor → everything written inside is visible.
+- **Other HB edges:** `Thread.start()`, `Thread.join()`, executor submit → task, `Future.get()`, concurrent collections, `final` fields after construction.
+- **Counters:** `AtomicLong` for exact values, `LongAdder` for high-contention metrics.
+- **Double-checked locking needs `volatile`**; prefer the holder idiom, an enum, or just a Spring singleton.
+- **Never let `this` escape a constructor** (listeners, starting threads) — you lose the `final` field guarantee.
+- **"Works in the debugger"** is a classic sign of a visibility bug.
 
 <!-- signals -->
 - Separates atomicity, visibility and ordering and gives a bug example for each.

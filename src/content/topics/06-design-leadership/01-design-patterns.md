@@ -2,10 +2,45 @@
 slug: design-patterns
 title: Design Patterns in Java & Spring
 level: Advanced
-readTime: 11
+readTime: 16
 tags: SOLID, strategy, factory, decorator, template method, hexagonal
 summary: The patterns that actually show up in senior codebases — and where Spring already implements them — plus SOLID applied pragmatically and hexagonal/clean architecture.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** design patterns are named, reusable answers to recurring design problems — and in a Spring codebase most of them are already built in, so the senior skill is recognising them and using them to keep code easy to change.
+
+**An analogy: building with LEGO instead of carving wood.** Carving gives you exactly one shape; changing it means starting over. LEGO uses standard connectors so you can swap pieces without breaking the model. Patterns are those standard connectors:
+
+- **Strategy** — interchangeable pieces that fit the same slot ("pay by card", "pay by PayPal").
+- **Decorator** — adding a layer on top of a piece without changing it (add tax on top of the base price).
+- **Template method** — a fixed sequence with a slot you fill in (`JdbcTemplate` opens, executes your callback, closes).
+- **Proxy** — a stand-in that adds behaviour before passing the call on (Spring's `@Transactional`).
+- **Observer** — "tell me when this happens" (Spring application events).
+
+**SOLID in plain words.** Each class has one reason to change; add behaviour by adding code, not editing old code; subtypes keep their parent's promises; small focused interfaces; depend on abstractions you own.
+
+**Hexagonal architecture** puts your business logic in the middle, with no knowledge of HTTP, Kafka or JPA, and plugs the outside world in through *ports* (interfaces) and *adapters* (implementations).
+
+**Why seniors get asked about it.** Interviewers aren't looking for definitions — they want to see you choose a pattern because it makes a *specific change* cheaper, and avoid patterns when they'd just add layers.
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| Strategy | Family of interchangeable algorithms behind one interface |
+| Decorator | Wraps an object to add behaviour while keeping the same interface |
+| Template method | Fixed algorithm skeleton with steps supplied by subclasses or callbacks |
+| Factory | Object responsible for creating other objects |
+| Proxy | Stand-in that controls access to another object |
+| Observer | Subscribers notified of events |
+| Chain of responsibility | Request passed along a chain of handlers (servlet filters) |
+| SOLID | Five design principles: SRP, OCP, LSP, ISP, DIP |
+| Open/Closed principle | Open for extension, closed for modification |
+| Port / adapter | Interface the domain owns / implementation for a technology |
+| Package by feature | Organising code by business capability, not technical layer |
+| Anemic domain model | Entities with data only; all logic in services |
 
 ## Patterns you'll find inside Spring
 
@@ -140,6 +175,73 @@ Benefits: testable domain, swappable infrastructure, clear dependency direction 
 ## Anti-patterns to call out
 
 Anemic domain model with god services · `Util`/`Manager` classes · deep inheritance hierarchies · premature abstraction (interfaces with one impl "just in case") · service locator · leaking JPA entities across layers.
+
+## Worked example: from a 400-line `switch` to strategies
+
+**Before.** A shipping service grew one `switch` per carrier, repeated in three classes:
+
+```java
+public Quote quote(Shipment s) {
+    switch (s.carrier()) {
+        case DHL:   /* 60 lines: auth, request, mapping */
+        case UPS:   /* 70 lines */
+        case FEDEX: /* 65 lines */
+        default: throw new IllegalArgumentException();
+    }
+}
+// …and similar switches in track() and cancel()
+```
+
+Every new carrier meant editing three central classes, re-testing all carriers, and merge conflicts between teams.
+
+**After — one strategy per carrier, wired by Spring.**
+
+```java
+public interface CarrierGateway {
+    Carrier carrier();
+    Quote quote(Shipment s);
+    Tracking track(String trackingId);
+    void cancel(String trackingId);
+}
+
+@Component class DhlGateway implements CarrierGateway { … }
+@Component class UpsGateway implements CarrierGateway { … }
+
+@Service
+class ShippingService {
+    private final Map<Carrier, CarrierGateway> gateways;
+    ShippingService(List<CarrierGateway> all) {
+        gateways = all.stream().collect(toUnmodifiableMap(CarrierGateway::carrier, identity()));
+    }
+    Quote quote(Shipment s) { return gateway(s.carrier()).quote(s); }
+    private CarrierGateway gateway(Carrier c) {
+        var g = gateways.get(c);
+        if (g == null) throw new UnsupportedCarrier(c);
+        return g;
+    }
+}
+```
+
+**What improved.**
+
+- Adding a carrier = adding one class and its tests; nothing existing changes (Open/Closed).
+- Each gateway is tested in isolation with a WireMock'd carrier API.
+- Cross-cutting concerns (retries, metrics) are added once with a decorator or an aspect.
+
+**When not to do this.** If there are two cases that never change, a `switch` (or a sealed type with pattern matching) is simpler and clearer.
+
+**How to tell it in an interview.** "The switch violated Open/Closed and caused merge conflicts. Strategy-by-DI made each carrier an independent class Spring collects into a map; adding a carrier no longer touches shared code."
+
+## Cheat sheet
+
+- **Spring already implements** proxy, template method, factory, strategy, observer, chain of responsibility, decorator.
+- **Strategy via DI:** inject `List<Interface>` and build a map keyed by a discriminator.
+- **Decorator:** compose behaviour explicitly in one `@Bean` method; order is business logic.
+- **Prefer composition over inheritance.**
+- **SOLID pragmatically:** apply it where change is likely; don't add interfaces "just in case".
+- **Hexagonal:** domain in the middle, ports owned by the domain, adapters at the edges; enforce with ArchUnit.
+- **Package by feature,** keep module APIs small (Spring Modulith).
+- **Sealed types + switch** are a good alternative to strategy for small, closed sets.
 
 <!-- signals -->
 - Recognizes patterns already provided by Spring rather than re-implementing them.

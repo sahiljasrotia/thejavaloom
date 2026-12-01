@@ -2,10 +2,46 @@
 slug: modern-java
 title: Modern Java (8 → 21 → 25)
 level: Advanced
-readTime: 15
+readTime: 19
 tags: records, sealed, pattern matching, streams, LTS
 summary: The language and platform features that changed how senior engineers write Java — records, sealed types, pattern matching, switch expressions, streams done right and what landed in 21 and 25 LTS.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** modern Java (17–25) lets you describe your data precisely — records for plain data, sealed types for "one of these cases", and pattern matching to handle each case — with the compiler checking you didn't forget one.
+
+**An analogy.** Old Java was like a form where every field is optional free text: you had to check everything at runtime. Modern Java is like a well-designed form with dropdowns:
+
+- A **record** is a form with fixed fields that can't change after submission (immutable data with `equals`/`hashCode`/`toString` for free).
+- A **sealed interface** is a dropdown with a fixed list of options ("Approved", "Declined", "Pending").
+- A **pattern-matching `switch`** is a handler that must deal with every option on the dropdown — if someone adds a new option, the compiler points to every handler you need to update.
+
+**Why it matters for seniors.** Interviewers ask about modern features to see whether you keep your codebase current and whether you can *model a domain* safely. Being able to explain a Java 8 → 17/21 migration (and Spring Boot 2 → 3) is a very common senior question.
+
+**How to think about it:**
+
+1. Is this just data? → **record**.
+2. Is it one of a fixed set of shapes? → **sealed interface + records**.
+3. Need to act on each shape? → **switch with patterns**, no `default`, so the compiler checks exhaustiveness.
+4. Processing collections? → **streams** when it reads better; plain loops when it doesn't.
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| LTS | Long-Term Support release (8, 11, 17, 21, 25) — what companies standardise on |
+| Record | Immutable data class with generated constructor, accessors, `equals`, `hashCode`, `toString` |
+| Compact constructor | Record constructor without parameter list, used for validation |
+| Sealed type | Class/interface whose permitted subtypes are listed explicitly |
+| Pattern matching | Testing a value's shape and extracting its parts in one step (`case Declined(var r, var c)`) |
+| Guard (`when`) | Extra condition on a `case` pattern |
+| Exhaustiveness | Compiler proof that a `switch` covers every possible input |
+| Switch expression | `switch` that returns a value, using `->` arms |
+| Text block | Multi-line string literal using `"""` |
+| Stream | Lazy pipeline of operations over a sequence of elements |
+| Virtual thread | Lightweight thread managed by the JVM (Java 21) |
+| Jakarta EE | The `jakarta.*` namespace that replaced `javax.*` (required by Spring Boot 3) |
 
 ## LTS timeline you should know
 
@@ -89,6 +125,59 @@ Use for **return values** that may be absent. Don't use as fields, parameters or
 - **Strong encapsulation** (16/17) – `--add-opens` needed for old reflection-heavy libs.
 - **Foreign Function & Memory API** (22) – replacement for JNI and `Unsafe` off-heap access.
 - **Scoped values** (25) – immutable, inheritable alternative to `ThreadLocal`, designed for virtual threads.
+
+## Worked example: replacing a status flag mess with sealed types
+
+**Before.** A payment result was a class with nullable fields and a status string:
+
+```java
+class PaymentResult {
+    String status;          // "APPROVED", "DECLINED", "PENDING"
+    String txId;            // only for APPROVED
+    String declineReason;   // only for DECLINED
+    Integer declineCode;    // only for DECLINED
+    Duration retryAfter;    // only for PENDING
+}
+```
+
+Bugs kept appearing: code read `txId` on a declined payment (null), a new status `"REFUNDED"` was added and two `if/else` chains silently ignored it.
+
+**After.**
+
+```java
+public sealed interface PaymentResult permits Approved, Declined, Pending {}
+public record Approved(String txId) implements PaymentResult {}
+public record Declined(String reason, int code) implements PaymentResult {}
+public record Pending(Duration retryAfter) implements PaymentResult {}
+
+HttpStatus toStatus(PaymentResult r) {
+    return switch (r) {
+        case Approved a -> HttpStatus.CREATED;
+        case Declined(var reason, var code) when code >= 500 -> HttpStatus.SERVICE_UNAVAILABLE;
+        case Declined d -> HttpStatus.PAYMENT_REQUIRED;
+        case Pending p -> HttpStatus.ACCEPTED;
+    };
+}
+```
+
+**What changed.**
+
+- Each case carries only the data it really has — no nullable "maybe" fields.
+- When the team adds `record Refunded(BigDecimal amount)` to the `permits` list, **every** switch without a `Refunded` case stops compiling, so nothing is forgotten.
+- Records give correct `equals`/`hashCode` for free, so these values work as map keys and in tests.
+
+**How to tell it in an interview.** "We modelled outcomes as a sealed interface of records. Adding a new outcome became a compile-time checklist instead of a production incident."
+
+## Cheat sheet
+
+- **Records:** immutable data, validate in the compact constructor, copy mutable inputs (`List.copyOf`); not for JPA entities.
+- **Sealed + switch:** no `default` on sealed hierarchies, so new subtypes break the build where they must be handled.
+- **Guarded cases go before unguarded ones** of the same type (otherwise "dominated case label").
+- **Streams:** lazy, single-use; prefer `toList()`; use `groupingBy`/`toMap` (with a merge function) for aggregation.
+- **Avoid `parallelStream()`** in servers unless the work is CPU-bound and large.
+- **Optional:** return type only; `orElseGet` for expensive defaults; never `get()` without checking.
+- **Spring Boot 3 needs Java 17+** and `jakarta.*`; use OpenRewrite for the migration.
+- **Java 21:** virtual threads, record patterns, pattern-matching switch, sequenced collections. **Java 25:** scoped values, compact object headers.
 
 <!-- signals -->
 - Uses sealed interfaces + records + exhaustive switch to model domain states instead of enums-with-flags or instanceof chains.

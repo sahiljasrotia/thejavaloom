@@ -2,10 +2,42 @@
 slug: object-contracts-generics
 title: Object Contracts, Generics & Exceptions
 level: Core
-readTime: 11
+readTime: 15
 tags: equals, hashCode, immutability, generics, PECS, exceptions
 summary: equals/hashCode contracts, designing immutable types, type erasure, wildcards (PECS) and an exception strategy that scales across a large codebase.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** `equals` and `hashCode` define what "the same object" means for your type, generics let the compiler check types for you (then disappear at runtime), and exceptions are how your code reports that something couldn't be done.
+
+**An analogy for equals/hashCode.** A library shelves books by the first letter of the title (`hashCode`) and then compares the full title (`equals`):
+
+- Two copies of the same book must get the **same shelf letter** — otherwise the librarian looks on the wrong shelf and says "not found".
+- Two different books may share a shelf letter — that's fine, the full-title check sorts them out.
+- If you change a book's title after shelving it, it now sits on the wrong shelf forever.
+
+That is the whole contract: **equal objects must have equal hash codes**, and the fields used must not change while the object is in a hash-based collection.
+
+**Generics in one picture.** `List<String>` is a promise checked by the compiler. At runtime the JVM only sees `List` (*type erasure*). Wildcards answer "who can I read from, and who can I write into?" — remember **PECS: Producer `extends`, Consumer `super`**.
+
+**Why it matters.** These are the bugs that pass code review: a set with duplicates, a JPA entity that "disappears" from a `HashSet` after saving, an API that won't accept a `List<Integer>` where it should, a checked exception that commits a transaction instead of rolling back.
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| `equals` contract | Reflexive, symmetric, transitive, consistent, and `x.equals(null)` is false |
+| `hashCode` contract | Equal objects must return equal hash codes |
+| Identity vs equality | Same object in memory (`==`) vs same value (`equals`) |
+| Immutable object | State can't change after construction — safe to share and use as a key |
+| Type erasure | Generic type parameters are removed after compilation |
+| Wildcard | `?` in a generic type: `? extends T` (read) or `? super T` (write) |
+| PECS | Producer Extends, Consumer Super |
+| Invariance | `List<Integer>` is *not* a `List<Number>` |
+| Checked exception | Must be declared or caught (`IOException`) |
+| Unchecked exception | `RuntimeException` and subclasses — no declaration needed |
+| Exception translation | Wrapping a low-level exception in a domain one, keeping the cause |
 
 ## equals & hashCode contract
 
@@ -80,6 +112,49 @@ Senior practices:
 - `try-with-resources` for `AutoCloseable`; suppressed exceptions are retained.
 - Don't use exceptions for control flow in hot paths (stack trace capture is expensive; override `fillInStackTrace` for pre-allocated exceptions if needed).
 - `@Transactional` rolls back on **unchecked** exceptions by default only — checked ones commit unless `rollbackFor`.
+
+## Worked example: the order that vanished from a Set
+
+**Symptom.** A batch job collects orders into a `HashSet<Order>` before saving them. After `repository.saveAll(...)`, `set.contains(order)` returns `false` for orders that are obviously in the set.
+
+**Step 1 — inspect `equals`/`hashCode`.**
+
+```java
+@Entity class Order {
+    @Id @GeneratedValue Long id;
+    @Override public int hashCode() { return Objects.hash(id); }
+    @Override public boolean equals(Object o) { return o instanceof Order other && Objects.equals(id, other.id); }
+}
+```
+
+**Step 2 — follow the hash.** Before saving, `id` is `null`, so every order is filed under `Objects.hash(null)`. `saveAll` assigns real ids, which changes `hashCode()`. The set still holds each order in the bucket of its *old* hash, so lookups with the new hash look in the wrong bucket.
+
+**Step 3 — fix it.** Two good options:
+
+```java
+// Option A: business key assigned at creation (best)
+@NaturalId @Column(nullable = false, updatable = false)
+private String orderNumber;   // equals/hashCode use orderNumber
+
+// Option B: id-based equality with a constant hashCode
+@Override public int hashCode() { return getClass().hashCode(); }
+@Override public boolean equals(Object o) {
+    return o instanceof Order other && id != null && id.equals(other.getId());
+}
+```
+
+**How to tell it in an interview.** "The hash was based on a generated id that changed on persist, so the entity moved buckets. We switched to an immutable business key; for entities without one, id-based `equals` with a constant `hashCode` is the safe pattern."
+
+## Cheat sheet
+
+- **Override `equals` and `hashCode` together**, using the same immutable fields.
+- **Prefer records or final classes** so subclassing can't break symmetry.
+- **JPA entities:** use `instanceof` (proxies are subclasses), a business key or id-with-constant-hash; never Lombok `@Data`.
+- **Generics are compile-time only:** no `new T()`, no `instanceof List<String>`; use `Class<T>` or `TypeReference` to keep type info.
+- **PECS:** read from `? extends T`, write into `? super T`.
+- **`List<Integer>` is not a `List<Number>`** (invariance); arrays are covariant and can throw `ArrayStoreException`.
+- **Exceptions:** unchecked domain exceptions, translated at boundaries, mapped once to HTTP errors, logged once.
+- **`@Transactional` rolls back on unchecked exceptions only** unless you set `rollbackFor`.
 
 <!-- signals -->
 - Knows the JPA-entity equals/hashCode trap with proxies and generated IDs.

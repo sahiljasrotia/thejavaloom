@@ -2,10 +2,42 @@
 slug: jpa-hibernate
 title: Spring Data JPA & Hibernate Performance
 level: Expert
-readTime: 16
+readTime: 21
 tags: JPA, Hibernate, N+1, persistence context, fetching, batching
 summary: Persistence context mechanics, entity states, the N+1 problem and its fixes, fetching strategies, batching, second-level cache and when to drop down to SQL.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** JPA/Hibernate keeps a *persistence context* — a short-lived, in-memory notebook of the entities you loaded in this transaction — and turns changes in that notebook into SQL when the transaction flushes.
+
+**An analogy: a librarian's desk.**
+
+- When you ask for a book (entity), the librarian fetches it from the stacks (database) and keeps it on the desk (persistence context). Ask again in the same visit and you get the same copy without another trip.
+- If you scribble in it, the librarian notices at the end of the visit and updates the master copy (**dirty checking** → `UPDATE` at flush). No need to call `save()`.
+- **Lazy loading** is a bookmark: "the chapters are in the stacks; fetch them only if someone opens them". Open the chapters of 100 books one by one and the librarian makes 100 separate trips — the **N+1 problem**.
+- When the visit ends, the desk is cleared. Touching a bookmark now fails — `LazyInitializationException`.
+
+**Why seniors get asked about it.** JPA is where most Spring performance problems live: hundreds of hidden queries, entire tables loaded into memory, slow batch inserts, stale caches. Interviewers expect you to *read the SQL Hibernate generates* and know the fixes.
+
+**How to think about any data-access path:** *How many SQL statements will this run? How many rows come back? How many entities end up in memory? Do I even need entities, or just a few columns?*
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| Entity | Java class mapped to a table (`@Entity`) |
+| Persistence context | Per-transaction cache of managed entities (first-level cache) |
+| Managed / detached | Tracked by the current context / no longer tracked |
+| Dirty checking | Detecting changed fields at flush and issuing `UPDATE`s |
+| Flush | Sending pending changes to the database (before commit or some queries) |
+| Lazy / eager loading | Load an association when first accessed / always with the parent |
+| N+1 problem | 1 query for parents + 1 query per parent for its children |
+| Fetch join / `@EntityGraph` | Load the association in the same query |
+| Batch fetching | Load lazy associations for many parents with `IN (…)` queries |
+| DTO projection | Query straight into a record with only the columns you need |
+| JDBC batching | Sending many inserts/updates in one round trip |
+| Second-level cache | Optional cache shared across transactions |
 
 ## Persistence context = first-level cache + unit of work
 
@@ -174,6 +206,59 @@ spring.jpa.properties.hibernate:
 ## When to leave JPA
 
 Reporting, complex aggregations, window functions, bulk operations → native SQL, `JdbcClient`, jOOQ, or database views mapped to read-only entities. Using JPA for the write model and SQL for read models (CQRS-lite) is a mature pattern.
+
+## Worked example: an orders page making 501 queries
+
+**Symptom.** The "recent orders" admin page takes 4 seconds. With `spring.jpa.show-sql=true` the log fills with:
+
+```sql
+select o.* from orders o order by o.created_at desc limit 100
+select l.* from order_line l where l.order_id = ?   -- × 100
+select c.* from customer c where c.id = ?           -- × 100 (customer is @ManyToOne, EAGER by default)
+select p.* from payment p where p.order_id = ?      -- × 100
+…
+```
+
+**Step 1 — count.** 1 + 100 + 100 + … ≈ 500 statements for one page. Each round trip is ~1 ms on a good network — before any row is processed.
+
+**Step 2 — fix what the screen needs.** The page shows order id, date, customer name, line count and total. It doesn't need entities at all:
+
+```java
+public record OrderRow(long id, Instant createdAt, String customer, long lines, BigDecimal total) {}
+
+@Query("""
+  select new com.acme.OrderRow(o.id, o.createdAt, c.name, count(l), sum(l.price))
+  from Order o join o.customer c join o.lines l
+  group by o.id, o.createdAt, c.name
+  order by o.createdAt desc""")
+List<OrderRow> recentOrders(Pageable page);
+```
+
+One statement, 100 rows, no persistence-context overhead. The page drops to 60 ms.
+
+**Step 3 — set safe defaults for everything else.**
+
+```yaml
+spring.jpa.open-in-view: false
+spring.jpa.properties.hibernate.default_batch_fetch_size: 50
+```
+
+…and make every `@ManyToOne` explicitly `fetch = LAZY`.
+
+**Step 4 — stop it coming back.** A test asserts the number of statements for this endpoint (e.g. with datasource-proxy or Hypersistence `SQLStatementCountValidator`).
+
+**How to tell it in an interview.** "The page triggered N+1 through lazy collections and EAGER many-to-ones. Read screens don't need entities, so we used a DTO projection — one query. We also set a global batch-fetch size, turned off open-in-view, and added a query-count test."
+
+## Cheat sheet
+
+- **Managed entities are saved automatically** at flush — `save()` is for new or detached ones.
+- **N+1 fixes:** fetch join / `@EntityGraph`, `default_batch_fetch_size`, or DTO projections.
+- **Never fetch-join a collection with pagination** — Hibernate pages in memory (HHH90003004).
+- **`@ManyToOne` and `@OneToOne` are EAGER by default** → set `LAZY`.
+- **Fix `LazyInitializationException` by fetching what you need**, not with EAGER or open-in-view.
+- **`IDENTITY` ids disable insert batching** → use `SEQUENCE` with `allocationSize` + `jdbc.batch_size`.
+- **Bulk work:** JDBC batch / `COPY`, flush and clear every N rows, or a stateless session.
+- **Read models:** projections or plain SQL; JPA shines for the write side.
 
 <!-- signals -->
 - Explains the persistence context, dirty checking and flush timing rather than treating JPA as magic.

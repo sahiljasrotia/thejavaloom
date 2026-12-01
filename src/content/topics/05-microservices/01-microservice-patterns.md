@@ -2,10 +2,42 @@
 slug: microservice-patterns
 title: Microservices Data Patterns: Saga, Outbox, CQRS
 level: Expert
-readTime: 15
+readTime: 20
 tags: saga, outbox, CQRS, event sourcing, DDD, consistency
 summary: Service boundaries with DDD, database-per-service, keeping data consistent without 2PC — sagas, transactional outbox, idempotent consumers, CQRS and event sourcing trade-offs.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** once each service owns its own database, you can no longer wrap a business operation in one transaction — so you design it as a sequence of local transactions connected by reliable messages, with undo steps for when something fails.
+
+**An analogy: booking a holiday.** A travel agent books a flight, a hotel and a car from three different companies. There's no single "book everything or nothing" button across companies. Instead:
+
+- Book the flight. Then the hotel. Then the car. (**Saga steps**, each a local transaction.)
+- If the car company has nothing available, cancel the hotel and the flight. (**Compensating actions** — semantic undo, not a rollback.)
+- Every request is sent with a booking reference so that sending it twice doesn't book two hotels. (**Idempotency.**)
+- The agent writes "send hotel request" in their notebook in the same moment they record the flight booking, so if they faint mid-call, the request still gets sent when they wake up. (**Transactional outbox.**)
+
+**Why it matters.** "How do you keep data consistent across services?" is one of the most common senior system-design questions. The wrong answers are "distributed transactions" (fragile) and "just call the other service in the same method" (the dual-write problem).
+
+**How to think about it:** first ask *should this even be separate services?* If yes: what are the steps, which can be undone, which is the point of no return, and how does each message get delivered at least once and processed exactly once?
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| Bounded context | A part of the domain with its own model and language — a natural service boundary |
+| Database per service | Each service owns its data; others go through its API or events |
+| Distributed transaction / 2PC | One transaction across several databases — fragile, usually avoided |
+| Saga | Sequence of local transactions with compensations for failures |
+| Choreography | Services react to each other's events (no central coordinator) |
+| Orchestration | A coordinator tells each service what to do next |
+| Compensating transaction | Business-level undo (refund, release stock) |
+| Dual-write problem | Updating a DB and sending a message separately — one can fail |
+| Transactional outbox | Writing the event to an outbox table in the same DB transaction |
+| CDC | Change Data Capture: streaming DB changes (e.g. Debezium) |
+| Idempotent consumer | Processing the same message twice has the same effect as once |
+| CQRS | Separate models for writing and for reading |
 
 ## First question: should it be a microservice?
 
@@ -168,6 +200,69 @@ State = fold over an append-only event log. Gives audit trail, temporal queries,
 ## Other patterns to name
 
 API Gateway / BFF · Strangler fig (migrating monoliths) · Anti-corruption layer · Service mesh (mTLS, retries, traffic shifting) · Database view / API composition for queries spanning services · Event-carried state transfer vs notification events.
+
+## Worked example: order placement across three services
+
+**Services.** `order-service` (orders), `inventory-service` (stock), `payment-service` (cards). Each has its own database.
+
+**The naive version — and why it breaks.**
+
+```java
+@Transactional
+public void placeOrder(Order o) {
+    orders.save(o);                       // 1. DB write
+    kafka.send("orders", new OrderCreated(o.id()));   // 2. message
+}
+```
+
+If the process dies after the commit but before `send`, the order exists and nobody ever reserves stock or charges the card. If `send` succeeds and the commit then fails, other services act on an order that doesn't exist. This is the **dual-write problem**.
+
+**Step 1 — outbox in the same transaction.**
+
+```java
+@Transactional
+public void placeOrder(Order o) {
+    orders.save(o.withStatus(PENDING));
+    outbox.save(new OutboxEvent(UUID.randomUUID(), "OrderCreated", o.id(), toJson(o)));
+}
+```
+
+A relay (Debezium reading the WAL, or a poller using `SELECT … FOR UPDATE SKIP LOCKED`) publishes outbox rows to Kafka. Publishing may happen more than once, but never zero times.
+
+**Step 2 — the saga.**
+
+| Step | Service | On failure |
+|---|---|---|
+| 1. Reserve stock | inventory | Cancel order (nothing else to undo) |
+| 2. Charge card (pivot) | payment | Release stock, cancel order |
+| 3. Confirm order | order | Retry until it succeeds |
+
+Cheap, likely-to-fail steps go first; the charge is the *pivot* (hard to undo), so steps after it must be retryable.
+
+**Step 3 — idempotent consumers.**
+
+```java
+@KafkaListener(topics = "payments")
+@Transactional
+public void on(PaymentCharged e) {
+    if (processedEvents.existsById(e.eventId())) return;   // already handled
+    processedEvents.save(new ProcessedEvent(e.eventId()));  // unique constraint
+    orders.confirm(e.orderId());
+}
+```
+
+**How to tell it in an interview.** "Each service commits its change and an outbox event in one local transaction; a CDC relay publishes events at least once; consumers dedupe by event id; the saga runs compensations in reverse if a step fails, and we order steps so the payment is the pivot."
+
+## Cheat sheet
+
+- **Start with a modular monolith;** split along bounded contexts when team autonomy or scaling demands it.
+- **No shared databases** between services.
+- **Never dual-write:** use the transactional outbox (polling or CDC).
+- **Delivery is at-least-once** → every consumer must be idempotent (dedupe table, upserts, versions).
+- **Sagas:** local transactions + compensations; choreography for short flows, orchestration for complex ones.
+- **Order saga steps:** retryable and cheap first, pivot in the middle, guaranteed-to-succeed last.
+- **Use semantic locks** (status = PENDING) to handle the lack of isolation between steps.
+- **CQRS and event sourcing are tools, not defaults** — use them where read/write shapes differ or audit matters.
 
 <!-- signals -->
 - Questions whether microservices are warranted; mentions modular monolith and bounded contexts.

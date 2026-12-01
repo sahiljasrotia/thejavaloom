@@ -2,10 +2,43 @@
 slug: spring-cloud
 title: Spring Cloud & Platform Concerns
 level: Advanced
-readTime: 10
+readTime: 14
 tags: Spring Cloud Gateway, Config, discovery, Kubernetes, service mesh
 summary: Gateway, config, discovery and load balancing in the Spring Cloud ecosystem — and what to delegate to Kubernetes and a service mesh instead.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** a microservice platform needs a front door (API gateway), a way to find services, central configuration, safe deployments and secure service-to-service traffic — Spring Cloud provides Java building blocks for these, and Kubernetes or a service mesh often provides them at the platform level instead.
+
+**An analogy: an office building.**
+
+- **API gateway** = reception: one entrance, checks badges, sends visitors to the right floor, turns people away when the building is full.
+- **Service discovery** = the building directory: "accounts is on floor 4", even after accounts moves.
+- **Config server / ConfigMaps** = the shared notice board with current policies, instead of a copy taped inside every office.
+- **Service mesh** = secure internal phone lines with automatic redial between every office.
+- **Rolling / blue-green / canary deployments** = renovating one office at a time, building a second floor and switching over, or letting 5% of staff try the new layout first.
+
+**Why seniors get asked about it.** Interviewers want to see that you pick the *right layer*: you shouldn't run Eureka on Kubernetes just because a tutorial did, put business logic in the gateway, or configure retries in three places. And that you can ship database changes without downtime.
+
+**How to decide:** for each concern (routing, discovery, config, resilience, security), ask *does the platform already do this well?* Use Spring Cloud where it adds value the platform doesn't (programmable gateway/BFF, messaging abstraction, Vault integration).
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| API gateway | Single entry point: routing, auth, rate limits, CORS |
+| BFF | Backend-for-Frontend: a gateway tailored to one client (web, mobile) |
+| Service discovery | Finding a service's current instances (Eureka, Consul, Kubernetes DNS) |
+| Client-side load balancing | The caller picks an instance (Spring Cloud LoadBalancer) |
+| Config server | Central, versioned configuration served to services |
+| `@RefreshScope` | Beans re-created when configuration refreshes |
+| Service mesh | Sidecars/ambient proxies providing mTLS, retries, traffic shifting |
+| Rolling deployment | Replacing instances gradually |
+| Blue/green | Two full environments; switch traffic at once |
+| Canary | Sending a small share of traffic to the new version first |
+| Expand/contract | Backward-compatible DB changes in steps for zero-downtime deploys |
+| gRPC | Binary, schema-first RPC over HTTP/2 |
 
 ## The landscape in 2025+
 
@@ -63,6 +96,38 @@ Sidecar (Envoy) or ambient (Istio ambient, Linkerd) handles mTLS, retries, timeo
 ## Deployment strategies
 
 Rolling (default) · Blue/green (instant switch, double capacity) · **Canary** (progressive % with automated analysis — Argo Rollouts/Flagger) · Feature flags to decouple deploy from release. Backward-compatible DB migrations (expand → migrate → contract) are what makes zero-downtime deploys possible.
+
+## Worked example: renaming a column without downtime
+
+**Requirement.** Rename `orders.shipping_note` to `delivery_notes`. The orders service runs 6 pods with rolling deploys; old and new versions will run side by side for several minutes.
+
+**Why the obvious way breaks.** A Flyway migration `ALTER TABLE orders RENAME COLUMN shipping_note TO delivery_notes` runs before the new pods start. The 6 old pods still query `shipping_note` → every order read fails until the rollout finishes. Rollback is impossible because the old code can't run against the new schema.
+
+**Expand/contract in four releases.**
+
+| Release | Database | Code |
+|---|---|---|
+| 1 · Expand | `ADD COLUMN delivery_notes TEXT NULL` | Still reads/writes `shipping_note` |
+| 2 · Dual-write | Backfill `delivery_notes` in batches | Writes both columns, reads the new one with fallback to the old |
+| 3 · Switch | — | Reads and writes only `delivery_notes` |
+| 4 · Contract | `DROP COLUMN shipping_note` | — |
+
+At every step, the version currently running *and* the previous version work with the schema — so rolling deploys and rollbacks stay safe.
+
+**Ship it safely.** Each release goes out as a canary: 10% of traffic for 10 minutes, with automated analysis comparing error rate and latency against the stable version (Argo Rollouts or Flagger), then 50%, then 100%.
+
+**How to tell it in an interview.** "Never couple a breaking schema change to the code change. Expand, migrate, switch, contract — each step compatible with the previous version — and roll each out as a canary with automated analysis."
+
+## Cheat sheet
+
+- **On Kubernetes,** use Services/DNS for discovery and ConfigMaps/Secrets for config; skip Eureka.
+- **Spring Cloud Gateway** for a programmable edge or BFF (routing, token relay, rate limits) — no business logic there.
+- **Config:** immutable per deploy by default; live refresh only for tuning and flags; secrets in Vault or a cloud secret manager.
+- **Sync (REST/gRPC) for queries,** async messaging for events, workflows and buffering.
+- **Retries in one layer only** — app, gateway or mesh, not all three.
+- **Deployments:** rolling (default), blue/green (instant rollback), canary (small blast radius + automated analysis).
+- **Zero-downtime schema changes = expand → migrate → switch → contract.**
+- **Feature flags** decouple deploying code from releasing features.
 
 <!-- signals -->
 - Chooses platform primitives vs Spring Cloud deliberately, avoiding redundant layers.

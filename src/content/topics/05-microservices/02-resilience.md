@@ -2,10 +2,41 @@
 slug: resilience-patterns
 title: Resilience: Timeouts, Retries, Circuit Breakers
 level: Advanced
-readTime: 11
+readTime: 15
 tags: Resilience4j, circuit breaker, bulkhead, retry, rate limiting
 summary: Surviving partial failure — timeout budgets, safe retries with jittered back-off, circuit breakers, bulkheads, rate limiting and load shedding with Resilience4j and Spring Boot.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** in a distributed system something is always slow or broken, so every remote call needs a time limit, a careful retry policy, a way to stop calling a dependency that's down, and a plan B — otherwise one failing service drags down everything that depends on it.
+
+**An analogy: calling a busy restaurant.**
+
+- **Timeout:** you hang up after 30 seconds instead of holding forever (and being unable to do anything else).
+- **Retry with back-off and jitter:** you try again in a minute, then in a few minutes — and not at exactly the same second as everyone else who got the busy tone.
+- **Circuit breaker:** after ten busy tones in a row you stop calling for half an hour, then try once to see if they're open again.
+- **Bulkhead:** you have separate phone lines for the restaurant and the taxi company, so a jammed restaurant line doesn't stop you ordering a taxi.
+- **Fallback:** if you can't get through, you eat yesterday's leftovers (cached data) rather than going hungry.
+
+**The failure everyone should understand: the cascade.** Service C slows down → B's threads wait on C → B's thread pool fills → A's calls to B time out → A's users see errors. A small slowdown deep in the system becomes a full outage at the edge. Timeouts and bulkheads stop the spread; circuit breakers give C room to recover; retries done badly make it *worse* (retry storms).
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| Timeout | Maximum time to wait for a response |
+| Retry | Trying a failed call again |
+| Exponential back-off | Waiting longer between each retry (100 ms, 200 ms, 400 ms…) |
+| Jitter | Randomness added to back-off so clients don't retry in sync |
+| Retry storm | Retries multiplying load on a struggling dependency |
+| Circuit breaker | Stops calling a failing dependency for a while (CLOSED → OPEN → HALF_OPEN) |
+| Bulkhead | Isolating resources per dependency so one can't exhaust all of them |
+| Fallback | Alternative response when a call fails (cache, default, degraded feature) |
+| Rate limiter | Caps calls per unit of time |
+| Load shedding | Rejecting excess work early to protect the system |
+| Resilience4j | The standard Java library for these patterns |
+| Cascading failure | A failure spreading upstream through dependent services |
 
 ## Failure is the normal state
 
@@ -143,6 +174,59 @@ Spring Cloud Circuit Breaker abstracts Resilience4j; Spring Framework 7 adds `@R
 ## Fallbacks that make sense
 
 Cached/stale data, default values, reduced functionality (hide recommendations), queue for later processing. A fallback that calls another fragile service is not a fallback.
+
+## Worked example: the recommendations outage that took down checkout
+
+**Symptom.** The recommendations service had a slow database for 10 minutes. During that time the *checkout* page — which shows "you may also like" — returned 503s for everyone.
+
+**Step 1 — trace the cascade.**
+
+- Checkout called recommendations with the default `RestTemplate`: **no read timeout**.
+- Each slow call held a Tomcat thread for 30–60 s.
+- At 300 req/s, all 200 Tomcat threads were stuck within seconds → checkout itself stopped answering.
+- Clients retried 3 times on error, tripling load on recommendations and delaying its recovery.
+
+**Step 2 — protect the caller.**
+
+```yaml
+resilience4j:
+  bulkhead.instances.recs.max-concurrent-calls: 20
+  circuitbreaker.instances.recs:
+    sliding-window-size: 50
+    minimum-number-of-calls: 20
+    failure-rate-threshold: 50
+    slow-call-duration-threshold: 250ms
+    slow-call-rate-threshold: 50
+    wait-duration-in-open-state: 15s
+  retry.instances.recs.max-attempts: 1     # recommendations are optional: don't retry
+```
+
+```java
+@CircuitBreaker(name = "recs", fallbackMethod = "noRecs")
+@Bulkhead(name = "recs")
+public List<Product> recommendations(String userId) { return recsClient.forUser(userId); }
+
+List<Product> noRecs(String userId, Throwable t) { return List.of(); }   // page still renders
+```
+
+…and the HTTP client itself gets a 300 ms read timeout — for a synchronous call like this, the client timeout is what actually bounds the wait (Resilience4j's `TimeLimiter` only applies to async return types).
+
+**Step 3 — classify dependencies.** Payment: required, retried once with an idempotency key. Recommendations: optional, never retried, fallback to empty. Product details: required, served from cache if down.
+
+**Result.** In the next recommendations incident, checkout stayed at 100% availability; the "you may also like" box was simply empty.
+
+**How to tell it in an interview.** "No timeout plus retries turned a slow optional dependency into a full outage. We added client timeouts, a bulkhead capping concurrent calls, a circuit breaker with a slow-call threshold, and an empty fallback — and stopped retrying optional calls."
+
+## Cheat sheet
+
+- **Every remote call needs a connect and read timeout,** sized from the dependency's p99.
+- **Retry only idempotent, transient failures;** exponential back-off + jitter; retry in one layer only.
+- **Circuit breaker:** sliding window, minimum calls, failure *and* slow-call thresholds; alert on OPEN.
+- **Bulkhead:** cap concurrent calls per dependency so one can't take all threads.
+- **Fallbacks must be cheap and local** (cache, default, hide the feature) — not another fragile call.
+- **Classify dependencies:** required vs optional decides retry and fallback policy.
+- **Retry wraps the circuit breaker;** don't retry `CallNotPermittedException`.
+- **Shed load early** (429/503) instead of letting queues grow.
 
 <!-- signals -->
 - Starts with timeouts and budgets, then retries, then breakers — in that order.

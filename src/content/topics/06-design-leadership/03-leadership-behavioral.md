@@ -2,10 +2,48 @@
 slug: leadership-behavioral
 title: Leadership & Behavioral Rounds
 level: Expert
-readTime: 10
+readTime: 15
 tags: STAR, leadership, ownership, incidents, mentoring, influence
 summary: What senior/staff interview loops evaluate beyond code — ownership, technical leadership, incident handling, influencing without authority — and how to tell your stories with STAR+.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** behavioural rounds check whether you can be trusted with more scope — making good decisions under ambiguity, leading people without formal authority, handling failure maturely, and connecting your technical work to business outcomes — and they judge that from the stories you tell.
+
+**An analogy: a pilot's logbook.** Airlines don't hire senior pilots on theory; they look at flight hours, incidents handled and how the pilot behaved when things went wrong. Your stories are your logbook. A strong story shows:
+
+- **The stakes** — what was at risk, in numbers.
+- **Your role** — "I", not "we".
+- **The decision** — the options you considered and why you chose one.
+- **The outcome** — measured.
+- **The reflection** — what you learned and what changed afterwards.
+
+**What "senior" looks like in a story.**
+
+| Mid-level signal | Senior / staff signal |
+|---|---|
+| "I fixed the bug" | "I found the root cause and added a guard so the whole class of bug can't recur" |
+| "I implemented the design" | "I wrote the proposal, aligned three teams, and we chose option B because…" |
+| "The project was late" | "I cut scope with the PM, shipped the core in 6 weeks, and measured the impact" |
+| "I helped a junior" | "I mentored them until they led the next migration themselves" |
+
+**How to prepare:** build a bank of 8–10 stories, each reusable for several questions, and practise telling each in 2–3 minutes with depth ready for follow-ups.
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| STAR | Situation, Task, Action, Result — the standard story structure |
+| STAR+ | STAR plus Reflection: what you learned or changed |
+| Ownership | Taking responsibility for outcomes, not just tasks |
+| Influence without authority | Getting others to act without being their manager |
+| RFC / design doc | Written proposal used to align people on a technical decision |
+| ADR | Architecture Decision Record: short record of a decision and its context |
+| Blameless postmortem | Incident review focused on systems, not blaming individuals |
+| Disagree and commit | Arguing your view, then fully supporting the final decision |
+| Scope | The size of problem you own: a task, a system, a team, an organisation |
+| DORA metrics | Deployment frequency, lead time, change failure rate, time to restore |
 
 ## What changes at 9+ years
 
@@ -99,6 +137,35 @@ Keep each story 2–3 minutes; have follow-up depth ready.
 ## Questions to ask them
 
 How are technical decisions made (RFCs, architecture review)? What does the on-call load look like? How is "senior/staff" scoped here? What's the biggest technical risk in the next year? How do you measure engineering success?
+
+## Worked example: turning a weak answer into a strong one
+
+**Question:** *"Tell me about a time you disagreed with a technical decision."*
+
+**Weak answer.** "Our architect wanted to rewrite everything as microservices. We thought it was a bad idea. We discussed it and in the end we did a mix. It went OK."
+
+What's missing: stakes, your role, your reasoning, evidence, outcome, reflection.
+
+**Strong answer (about 2½ minutes).**
+
+- **Situation.** "Our monolith served 40 engineers in five teams; deploys were weekly and often blocked by other teams. Our architect proposed a full rewrite into 15 microservices over 9 months."
+- **Task.** "As tech lead for the orders team, I owned the delivery plan for the two most-changed domains, and I was worried the rewrite would freeze feature work."
+- **Action.** "I pulled data: 70% of our merge conflicts came from two modules — orders and pricing. I wrote a two-page RFC comparing a full rewrite with a modular monolith plus extracting those two domains using the strangler pattern, with risks and rough cost for each. I reviewed it one-to-one with the architect first, so they weren't surprised in a group meeting, and we ran a two-week spike extracting pricing."
+- **Result.** "We agreed to extract orders and pricing first. Both were live in 3 months; deploy frequency for those teams went from weekly to daily, and merge conflicts dropped by about 60%. The rest of the rewrite was deprioritised."
+- **Reflection.** "Bringing data and a concrete alternative worked much better than arguing opinions — and involving the architect early turned it into a joint decision. If the decision had gone the other way, I'd have committed to making the rewrite succeed."
+
+**Why it works.** Numbers, clear ownership ("I pulled data", "I wrote"), a considered alternative, respect for the other person, a measured outcome, and a lesson.
+
+## Cheat sheet
+
+- **Structure every story as STAR+** and keep it to 2–3 minutes.
+- **Say "I"** for your actions; credit the team for the rest.
+- **Quantify** stakes and results: latency, error rate, money, time, incidents, people.
+- **Show judgement:** the options you considered and why you rejected them.
+- **Prepare 8–10 stories:** design, incident, migration, performance, disagreement, influence, mentoring, failure, pushing back on scope, tech debt.
+- **Incidents:** detect → mitigate → communicate → diagnose → follow up, blamelessly.
+- **Failure stories need a real failure** and a concrete change you made afterwards.
+- **Ask them good questions** about how decisions are made, on-call, and how senior/staff scope is defined.
 
 <!-- signals -->
 - Stories have scale, personal ownership, trade-offs and quantified outcomes.

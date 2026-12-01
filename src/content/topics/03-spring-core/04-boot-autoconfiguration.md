@@ -2,10 +2,41 @@
 slug: boot-autoconfiguration
 title: Spring Boot Auto-configuration Internals
 level: Advanced
-readTime: 11
+readTime: 15
 tags: auto-configuration, conditions, starters, properties, profiles
 summary: What @SpringBootApplication expands to, how auto-configurations are discovered and conditionally applied, externalized config precedence and building your own starter.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** Spring Boot looks at what's on your classpath, what beans you've defined and what properties you've set, and automatically configures sensible beans for everything else — and steps aside the moment you define your own.
+
+**An analogy: a hotel room that sets itself up.** When you check in, staff notice what you brought:
+
+- You brought a laptop (the Postgres driver is on the classpath) → they set up Wi-Fi (a `DataSource`).
+- You brought your own router (you defined a `DataSource` bean) → they leave theirs in the box (`@ConditionalOnMissingBean`).
+- You left a note "no breakfast" (`spring.autoconfigure.exclude` or a property) → they skip it.
+
+Every one of those decisions is a **condition** on an auto-configuration class. Spring Boot can print them all for you (`--debug`), which turns "magic" into a readable report.
+
+**Why seniors are asked about it.** You will debug beans that appear or vanish unexpectedly, startup failures like "Failed to configure a DataSource", and — on platform teams — write internal starters so 50 teams get the same defaults. Interviewers want to hear that you can *explain and control* the magic.
+
+**How to think about it:** *Which auto-configuration created this bean? Which condition matched or failed? How do I override it — a property, a customizer bean, my own bean, or an exclusion?*
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| Starter | A dependency that pulls in libraries + their auto-configuration (e.g. `spring-boot-starter-web`) |
+| Auto-configuration | A `@AutoConfiguration` class that defines beans if its conditions match |
+| Condition | Rule deciding whether configuration applies (`@ConditionalOnClass`, `OnMissingBean`, `OnProperty`…) |
+| Back off | Auto-config skips its bean because you defined one (`@ConditionalOnMissingBean`) |
+| `AutoConfiguration.imports` | File in each jar listing its auto-configuration classes |
+| Conditions Evaluation Report | `--debug` / `/actuator/conditions` output explaining every decision |
+| `@ConfigurationProperties` | Type-safe, validated binding of properties to a class |
+| Externalised configuration | Properties from files, env vars, command line, config servers |
+| Profile | Named set of configuration (`dev`, `prod`) activated at runtime |
+| `ApplicationContextRunner` | Test utility for auto-configurations |
 
 ## `@SpringBootApplication` =
 
@@ -185,6 +216,55 @@ Rules: always `@ConditionalOnMissingBean` so users can override; never `@Compone
 ## Startup performance
 
 Lazy init (`spring.main.lazy-initialization`, trade-off: errors surface late), AOT processing + GraalVM native, CDS (`-XX:SharedArchiveFile`, Boot 3.3 `-Dspring.context.exit=onRefresh` training run), CRaC, trimming starters, `ApplicationStartup` (`BufferingApplicationStartup` + `/actuator/startup`) to find slow beans.
+
+## Worked example: "Failed to configure a DataSource"
+
+**Symptom.** A developer adds `spring-boot-starter-data-jpa` to a service that only reads from Kafka. The app no longer starts:
+
+```
+APPLICATION FAILED TO START
+Failed to configure a DataSource: 'url' attribute is not specified and no embedded datasource could be configured.
+Reason: Failed to determine a suitable driver class
+```
+
+**Step 1 — read the report.** Start with `--debug` and look under *Positive matches*:
+
+```
+DataSourceAutoConfiguration matched:
+   - @ConditionalOnClass found required classes 'javax.sql.DataSource', 'EmbeddedDatabaseType'
+```
+
+The JPA starter brought `spring-jdbc` and Hikari onto the classpath, so the DataSource auto-configuration matched — but there is no URL and no embedded database.
+
+**Step 2 — pick the right fix for the intent.**
+
+| Intent | Fix |
+|---|---|
+| The service really needs a database | Set `spring.datasource.url/username/password` (from a secret) |
+| JPA was added by mistake | Remove the starter (best) |
+| A shared library needs JPA only in some services | `spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration` |
+| Tests | Testcontainers with `@ServiceConnection`, not H2 on the main classpath |
+
+**Step 3 — the opposite trap.** Another team defined their own `ObjectMapper` bean to change one setting. Dates started serialising as numbers: `JacksonAutoConfiguration` backed off entirely, dropping Boot's `JavaTimeModule` and `spring.jackson.*` settings. The right tool was a customizer:
+
+```java
+@Bean Jackson2ObjectMapperBuilderCustomizer jackson() {
+    return b -> b.featuresToDisable(SerializationFeature.FAIL_ON_EMPTY_BEANS);
+}
+```
+
+**How to tell it in an interview.** "I use the conditions report to see why an auto-config matched. Adding a starter adds conditions that match; defining your own bean makes auto-config back off completely — so prefer properties and customizers over replacing beans."
+
+## Cheat sheet
+
+- **`@SpringBootApplication`** = `@Configuration` + `@EnableAutoConfiguration` + `@ComponentScan`.
+- **Auto-configs run after your configuration** and usually use `@ConditionalOnMissingBean` → your beans win.
+- **Debug with `--debug`** or `/actuator/conditions`; exclude with `spring.autoconfigure.exclude`.
+- **Override in this order:** property → customizer bean → your own bean → exclusion.
+- **Typed config:** `@ConfigurationProperties` records with `@Validated`, not scattered `@Value`.
+- **Precedence:** command line > env vars > external files > packaged `application.yml`.
+- **Internal starters:** separate autoconfigure + starter modules, conditions on everything, opt-out property, `ApplicationContextRunner` tests.
+- **Never `@ComponentScan` inside an auto-configuration.**
 
 <!-- signals -->
 - Can trace a bean back to the auto-configuration and condition that created it, and knows how to debug that.

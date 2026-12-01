@@ -2,10 +2,41 @@
 slug: kafka-messaging
 title: Kafka & Event-Driven Spring
 level: Expert
-readTime: 15
+readTime: 19
 tags: Kafka, partitions, consumer groups, exactly-once, DLT, ordering
 summary: Kafka internals that matter for design — partitions, ordering, consumer groups and rebalancing, delivery semantics, exactly-once, retries with DLTs, schema evolution and Spring Kafka specifics.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** Kafka is a durable, append-only log split into partitions; producers add records to the end, consumers read at their own pace and remember how far they got (offsets), and ordering is guaranteed only within a partition.
+
+**An analogy: a set of numbered ledgers.**
+
+- A **topic** is a filing cabinet of ledgers; each **partition** is one ledger where entries are only ever appended, each with a line number (**offset**).
+- The **key** decides which ledger an entry goes into — all entries for order 42 always go into the same ledger, so they stay in order.
+- A **consumer group** is a team of clerks. Each ledger is assigned to exactly one clerk in the team; the clerk writes a bookmark (**committed offset**) showing how far they've processed.
+- Other teams (other groups) keep their own bookmarks in the same ledgers — everyone reads the same history independently. Entries aren't deleted when read; they expire after the **retention** period.
+- If a clerk faints, another clerk takes over their ledgers from the last bookmark (**rebalance**) — and redoes whatever the first clerk processed but hadn't bookmarked yet (**duplicates**).
+
+**Why it matters.** Kafka sits at the centre of most event-driven systems. Senior questions focus on ordering, delivery guarantees, duplicates, poison messages, consumer lag and what "exactly-once" really means.
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| Topic | Named stream of records |
+| Partition | Ordered, append-only log; unit of parallelism and ordering |
+| Offset | A record's position in a partition |
+| Key | Determines the partition (`hash(key) % partitions`) |
+| Broker | A Kafka server; partitions have a leader broker and replicas |
+| Replication factor / ISR | Number of copies / replicas currently in sync |
+| `acks` | How many replicas must confirm a write (0, 1, all) |
+| Consumer group | Consumers sharing work; each partition goes to one member |
+| Committed offset | The group's saved progress per partition |
+| Consumer lag | How far behind the group is (end offset − committed offset) |
+| Rebalance | Reassigning partitions when members join or leave |
+| DLT | Dead-letter topic for records that keep failing |
 
 ## Core model
 
@@ -148,6 +179,44 @@ Use a **schema registry** (Avro/Protobuf/JSON Schema) with compatibility rules (
 ## Kafka vs RabbitMQ (quick)
 
 Kafka: durable log, replay, very high throughput, ordered partitions, consumer-managed offsets — event streaming, CDC, analytics. RabbitMQ: smart broker routing (exchanges), per-message acks, priorities, delayed messages, lower latency for task queues. Pick by use case, not hype.
+
+## Worked example: double emails after every deploy
+
+**Symptom.** Customers sometimes receive the "your order has shipped" email twice — almost always within minutes of a deployment of the notification service.
+
+**Step 1 — connect it to the consumer lifecycle.** The listener processes records and commits offsets in batches. A rolling deploy stops a pod: its partitions are reassigned (rebalance) and the new owner starts from the last **committed** offset. Everything the old pod processed after its last commit is processed again. That's **at-least-once delivery** working as designed.
+
+**Step 2 — make the side effect idempotent.** The email send is the real problem: Kafka can't make an external effect exactly-once.
+
+```java
+@KafkaListener(topics = "shipments", groupId = "notifications")
+@Transactional
+public void on(ShipmentDispatched e) {
+    boolean firstTime = sentNotifications.insertIfAbsent(e.eventId(), "SHIPPED_EMAIL"); // unique constraint
+    if (!firstTime) return;
+    mailer.sendShippedEmail(e.orderId());
+}
+```
+
+**Step 3 — reduce how often it happens.**
+
+- Graceful shutdown so the consumer commits before exiting (`spring.lifecycle.timeout-per-shutdown-phase`).
+- Cooperative-sticky assignment and static membership (`group.instance.id`) so a restarting pod gets its partitions back without a full rebalance.
+
+**Step 4 — add the safety nets that were missing.** An `ErrorHandlingDeserializer` + `DefaultErrorHandler` with 3 retries and a dead-letter topic, so one bad record can't block a partition, and an alert on consumer lag.
+
+**How to tell it in an interview.** "Rebalances on deploy redelivered processed-but-uncommitted records — normal at-least-once behaviour. We made the email idempotent with a processed-events table keyed by event id, committed on graceful shutdown, and used static membership to avoid needless rebalances."
+
+## Cheat sheet
+
+- **Ordering is per partition only;** key by the entity that needs ordering (orderId, accountId).
+- **Partitions cap a group's parallelism;** adding partitions later remaps keys and breaks ordering.
+- **Durable writes:** `acks=all`, `enable.idempotence=true`, RF = 3, `min.insync.replicas=2`.
+- **Commit after processing = at-least-once (duplicates); before = at-most-once (losses).**
+- **Exactly-once is Kafka-to-Kafka only;** external side effects need idempotent consumers or the outbox.
+- **Poison records:** `ErrorHandlingDeserializer`, bounded retries, DLT, alerts.
+- **Rebalances:** keep processing under `max.poll.interval.ms`; cooperative-sticky + static membership.
+- **Govern schemas** with a registry and backward-compatible changes.
 
 <!-- signals -->
 - Designs keys/partitions around ordering requirements and parallelism, and knows repartitioning breaks ordering.

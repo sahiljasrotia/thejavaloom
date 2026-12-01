@@ -2,10 +2,44 @@
 slug: performance-tuning
 title: Performance Tuning & Production Readiness
 level: Expert
-readTime: 13
+readTime: 18
 tags: HikariCP, profiling, graceful shutdown, Kubernetes, capacity
 summary: A systematic approach to performance — measuring, profiling, connection pool sizing, Tomcat/thread tuning, graceful shutdown and running Spring Boot well on Kubernetes.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** performance work is finding the *one* resource that limits throughput or latency right now (the bottleneck), fixing that, measuring again — and only then moving on.
+
+**An analogy: a motorway.** Traffic flows at the speed of the narrowest section. Widening every other stretch of road does nothing while one lane is closed at the bridge. In a Spring Boot service the "bridge" is usually one of:
+
+- the **database** (slow queries, too many connections, lock waits),
+- a **downstream service** (slow, or no timeouts),
+- a **pool** (threads, HTTP connections, DB connections) that's too small *or* too large,
+- **CPU** (including throttling in Kubernetes) or **GC** pauses.
+
+**Little's Law** is the one formula worth memorising: *requests in flight = arrival rate × time each request takes*. At 400 requests/s and 250 ms each, you need capacity for ~100 concurrent requests — in threads, connections and the database.
+
+**Why seniors get asked about it.** "Your service falls over at 400 req/s — what do you do?" is a classic senior question. Interviewers want a method (reproduce, measure saturation, profile, fix one thing, re-measure), not a list of JVM flags.
+
+**The method in five steps:** reproduce with production-like load and data → watch saturation metrics as load increases → profile at the knee of the curve → fix the biggest contributor → add a regression test or alert.
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| Throughput | Work completed per second |
+| Latency (p50/p95/p99) | Response time for the median / slowest 5% / slowest 1% of requests |
+| Bottleneck | The resource that limits the whole system |
+| Saturation | A resource is fully used and work starts queueing |
+| Little's Law | In-flight = rate × time; the basis for sizing pools |
+| HikariCP | Spring Boot's default JDBC connection pool |
+| Connection timeout | How long a request waits for a pooled connection before failing |
+| Profiler | Tool showing where CPU time / allocations / waits go (async-profiler, JFR) |
+| Flame graph | Visualisation of profiled stack traces |
+| CPU throttling | Kubernetes pausing a container that used its CPU quota |
+| Graceful shutdown | Finishing in-flight requests before the process exits |
+| Load shedding | Rejecting work early when overloaded, to protect the rest |
 
 ## The method: measure → hypothesize → change one thing → measure
 
@@ -169,6 +203,43 @@ Little's Law (`L = λW`) for concurrency; load test to find per-pod max sustaina
 - Batch remote calls; parallelize independent I/O; set timeouts everywhere.
 - Logging: async appenders, avoid DEBUG in hot loops.
 - Serialization: avoid huge JSON payloads; paginate; consider Protobuf/gRPC for internal high-volume calls.
+
+## Worked example: the service that fell over at 400 requests per second
+
+**Symptom.** A quote service handles 300 req/s comfortably. At 400 req/s, p99 jumps from 120 ms to 6 s and errors appear: `SQLTransientConnectionException: Connection is not available, request timed out after 30000ms`.
+
+**Step 1 — reproduce and watch saturation.** A Gatling ramp from 100 to 500 req/s, with dashboards open:
+
+| Signal at 400 req/s | Value |
+|---|---|
+| Tomcat busy threads | 200 / 200 |
+| Hikari active connections | 10 / 10 |
+| Hikari pending threads | 180 |
+| DB CPU | 35% |
+| App CPU | 40%, no throttling |
+
+The database isn't busy — requests are **queueing for connections**.
+
+**Step 2 — why are connections held so long?** A JFR recording in wall-clock mode shows each request holds its connection for ~25 ms of SQL… plus 60 ms of an HTTP call to a currency service made **inside** the `@Transactional` method. The connection sits idle while waiting for HTTP.
+
+**Step 3 — fix the cause.** Move the currency call outside the transaction (fetch the rate first, then open a short transaction to save). Connection hold time drops from ~85 ms to ~25 ms.
+
+**Step 4 — size the pool from data, not hope.** Little's Law: 500 req/s × 0.025 s ≈ 12.5 busy connections → pool of 16 per pod. With 6 pods that's 96 connections, comfortably under the database's limit. `connection-timeout` lowered to 2 s so overload fails fast instead of piling up 30-second waits.
+
+**Result.** Sustains 650 req/s at p99 140 ms on the same hardware.
+
+**How to tell it in an interview.** "Saturation metrics showed requests queueing on Hikari while the database was idle. A profile showed an HTTP call inside the transaction holding connections. Moving it out cut hold time by 70%; then I sized the pool with Little's Law and set a short connection timeout to fail fast."
+
+## Cheat sheet
+
+- **Measure before tuning;** find the first resource to saturate.
+- **Little's Law** sizes threads, pools and capacity: in-flight = rate × duration.
+- **The database is usually the bottleneck:** indexes, N+1, short transactions, no remote calls inside them.
+- **Connection pools: small and fast-failing** beat big and slow; total = pool × pods ≤ DB capacity.
+- **Profile with async-profiler or JFR** (CPU, allocation, wall-clock, lock modes).
+- **Kubernetes:** memory requests = limits, `MaxRAMPercentage`, beware tight CPU limits (throttling).
+- **Graceful shutdown + preStop sleep** to avoid 502s on every deploy.
+- **Load test in CI** for critical paths; alert on saturation (pending connections, queue depth).
 
 <!-- signals -->
 - Follows a measurement-driven method and names real profilers (async-profiler, JFR).

@@ -2,10 +2,45 @@
 slug: virtual-threads
 title: Virtual Threads & Structured Concurrency
 level: Expert
-readTime: 12
+readTime: 16
 tags: Loom, virtual threads, pinning, StructuredTaskScope, ScopedValue
 summary: Project Loom from the inside — mounting, carrier threads, pinning, when virtual threads help (and don't), Spring Boot integration and structured concurrency.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** a virtual thread is a very cheap thread managed by the JVM; when it waits for I/O it steps aside and frees the real OS thread underneath, so you can write simple blocking code and still handle tens of thousands of concurrent requests.
+
+**An analogy: a restaurant with table-side ordering.**
+
+- **Platform threads** are waiters who take an order, then stand at the kitchen door until the food is ready. With 200 waiters you can serve 200 tables at once, no matter how idle the waiters are.
+- **Virtual threads** are waiters who take an order, leave a ticket in the kitchen and go serve other tables. When the food is ready, any free waiter picks it up. A handful of real people (carrier threads) can look after thousands of tables.
+- **Pinning** is a waiter who is handcuffed to the kitchen door (blocking inside `synchronized` on JDK 21–23) — they can't help anyone else while they wait.
+
+**What they do and don't change.**
+
+| Helps | Doesn't help |
+|---|---|
+| Many concurrent requests that mostly *wait* (HTTP, JDBC, messaging) | CPU-heavy work — still limited by cores |
+| Replacing complex async/reactive code with plain blocking code | A slow database — 10,000 virtual threads still share a 20-connection pool |
+| Thread-per-request at massive scale | Memory used by big `ThreadLocal` caches (multiplied by thread count) |
+
+**How to think about it:** with platform threads, *the pool size* limits concurrency. With virtual threads, threads are no longer the limit — so you must protect downstreams explicitly (connection pools, semaphores, rate limits).
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| Platform thread | Classic Java thread backed 1:1 by an OS thread (~1 MB stack) |
+| Virtual thread | JVM-managed thread whose stack lives on the heap while it waits |
+| Carrier thread | Platform thread that runs (carries) virtual threads |
+| Mount / unmount | Attaching a virtual thread to a carrier / detaching it while it waits |
+| Continuation | The saved stack of a paused virtual thread |
+| Pinning | A virtual thread that can't unmount and blocks its carrier |
+| Structured concurrency | Treating a group of subtasks as one unit with one lifetime |
+| `StructuredTaskScope` | API that forks subtasks and joins/cancels them together |
+| `ScopedValue` | Immutable, scoped replacement for many `ThreadLocal` uses |
+| Semaphore | Counter that limits how many threads may do something at once |
 
 ## What they are
 
@@ -163,6 +198,48 @@ static final ScopedValue<RequestCtx> CTX = ScopedValue.newInstance();
 ScopedValue.where(CTX, ctx).run(() -> service.process());   // immutable, bounded lifetime,
                                                              // inherited by forked subtasks
 ```
+
+## Worked example: moving a gateway service to virtual threads
+
+**Situation.** An API aggregation service (Spring Boot 3.3, Java 21) calls three downstream services per request. Each request spends ~95% of its time waiting. At 1,500 req/s with Tomcat's 200 platform threads, requests queue and p99 reaches 3 s.
+
+**Step 1 — enable virtual threads.**
+
+```yaml
+spring.threads.virtual.enabled: true
+```
+
+Tomcat, `@Async` and scheduled tasks now run on virtual threads. The blocking `RestClient` code is unchanged.
+
+**Step 2 — first load test.** Throughput rises, then collapses at ~1,800 req/s. A JFR recording shows many `jdk.VirtualThreadPinned` events from an old HTTP client library that wraps its socket reads in `synchronized`.
+
+**Step 3 — fix pinning.** Upgrade the library (newer versions use `ReentrantLock`). Alternatively move to JDK 24+, where `synchronized` no longer pins (JEP 491).
+
+**Step 4 — protect the downstreams.** With no thread-pool limit any more, the service now sends 3,000 concurrent calls to the inventory service, which starts failing. Add an explicit limit:
+
+```java
+private final Semaphore inventoryLimit = new Semaphore(200);
+
+Stock stock(String sku) throws InterruptedException {
+    inventoryLimit.acquire();
+    try { return inventoryClient.get(sku); } finally { inventoryLimit.release(); }
+}
+```
+
+**Result.** 4,000 req/s at p99 180 ms on the same hardware, with simple blocking code and an explicit budget for each dependency.
+
+**How to tell it in an interview.** "Virtual threads removed the thread-pool ceiling, but that moved the limit to our downstreams, so we added semaphores per dependency. JFR showed pinning from an old client using `synchronized`; upgrading fixed it."
+
+## Cheat sheet
+
+- **Great for I/O-bound concurrency**, no help for CPU-bound work.
+- **Never pool virtual threads** — one per task (`newVirtualThreadPerTaskExecutor()`).
+- **Limit resources, not threads:** connection pools, semaphores, rate limiters.
+- **Pinning:** blocking inside `synchronized` (JDK 21–23) or native code; detect with JFR `jdk.VirtualThreadPinned`; fixed for monitors in JDK 24.
+- **Be careful with heavy `ThreadLocal` caches;** prefer `ScopedValue` (final in JDK 25).
+- **Spring Boot 3.2+:** `spring.threads.virtual.enabled=true`; pair with `RestClient`/`JdbcClient`.
+- **Structured concurrency** gives subtasks a shared lifetime: failure cancels siblings, nothing leaks.
+- **Reactive is still the better fit** for streaming and end-to-end back-pressure.
 
 <!-- signals -->
 - Explains mounting/unmounting and that throughput gains come from cheap blocking, not faster execution.

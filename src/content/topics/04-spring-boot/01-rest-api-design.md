@@ -2,10 +2,46 @@
 slug: rest-api-design
 title: REST API Design & Error Handling
 level: Advanced
-readTime: 12
+readTime: 16
 tags: REST, ProblemDetail, validation, versioning, idempotency, pagination
 summary: Designing APIs that survive years of change — resource modelling, status codes, RFC 9457 errors, validation, versioning, pagination, idempotency keys and HTTP clients.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** a good REST API is a contract — predictable URLs, honest HTTP status codes, a consistent error format and safe retries — that clients can rely on for years while the code behind it changes.
+
+**An analogy: a well-run post office.**
+
+- **Resources are addresses** (`/customers/42/orders`); **HTTP methods are what you do there**: look (GET), deliver a new parcel (POST), replace (PUT), adjust (PATCH), remove (DELETE).
+- **Status codes are the receipt**: 201 "parcel accepted, here's its tracking number (Location header)", 404 "no such address", 409 "conflict — someone changed it first", 429 "too many parcels, come back later".
+- **Idempotency keys are tracking numbers on the sender's side**: if you're not sure your parcel arrived, you can resend with the same number and the post office won't deliver it twice.
+
+**Why it matters for seniors.** Once an API has consumers you can't change it freely. Interviewers look for: consistent errors (RFC 9457 `ProblemDetail`), validation at the edge, versioning and deprecation, pagination that scales, safe retries for payments, and timeouts on every outbound call.
+
+**How to design an endpoint, in five questions:**
+
+1. What is the resource and its URL?
+2. Which method, and is it idempotent?
+3. What does success return (status, body, headers)?
+4. What does each failure return — in the same error shape as every other endpoint?
+5. What happens if the client retries, or the list has a million rows?
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| Resource | A thing the API exposes (order, customer), addressed by a URL |
+| Idempotent | Doing it twice has the same effect as once (GET, PUT, DELETE) |
+| Safe method | Doesn't change server state (GET, HEAD) |
+| DTO | Data Transfer Object — the request/response shape, separate from entities |
+| `ProblemDetail` (RFC 9457) | Standard JSON error format: type, title, status, detail |
+| Bean Validation | Annotations like `@NotBlank`, `@Positive` checked with `@Valid` |
+| Idempotency key | Client-generated id that lets the server safely ignore duplicate requests |
+| Offset pagination | `?page=3&size=50` — simple, slow for deep pages |
+| Keyset / cursor pagination | "Give me 50 after this id" — fast and stable |
+| ETag / `If-Match` | Version tag used for caching and optimistic concurrency |
+| Contract test | Test that checks provider and consumer agree on the API |
 
 ## Request flow in Spring MVC
 
@@ -207,6 +243,69 @@ Clients send `Idempotency-Key: <uuid>`. Server stores key → (request hash, sta
 - **HTTP interface clients** – `@HttpExchange` declarative interfaces backed by either.
 - `RestTemplate` – maintenance mode.
 Always configure **connect and read timeouts**, connection pool limits, and resilience (retry with back-off only for idempotent calls).
+
+## Worked example: designing a payment endpoint
+
+**Requirement.** Mobile clients create payments; networks are flaky and clients retry.
+
+**Step 1 — the request and the happy path.**
+
+```http
+POST /v1/payments
+Idempotency-Key: 9f1c2b7e-…
+Content-Type: application/json
+
+{ "orderId": "o-1001", "amount": "49.99", "currency": "EUR" }
+```
+
+```http
+HTTP/1.1 201 Created
+Location: /v1/payments/p-77
+{ "id": "p-77", "status": "CAPTURED" }
+```
+
+**Step 2 — validation and errors in one shape.**
+
+```java
+public record CreatePayment(@NotBlank String orderId,
+                            @Positive BigDecimal amount,
+                            @NotNull Currency currency) {}
+
+@PostMapping("/v1/payments")
+ResponseEntity<PaymentView> create(@RequestHeader("Idempotency-Key") String key,
+                                   @Valid @RequestBody CreatePayment cmd) { … }
+```
+
+Invalid input never reaches the controller body; the global `@RestControllerAdvice` returns:
+
+```json
+{ "type": "https://api.acme.com/problems/validation", "title": "Invalid request",
+  "status": 400, "errors": [{ "field": "amount", "message": "must be greater than 0" }],
+  "traceId": "4bf92f35…" }
+```
+
+**Step 3 — make retries safe.** A table `idempotency_keys(key PRIMARY KEY, request_hash, status, response)`:
+
+- New key → insert `IN_PROGRESS`, charge the card, store the response, mark `COMPLETED`.
+- Same key, completed → return the stored response (no second charge).
+- Same key, still in progress → `409 Conflict`.
+- Same key, different body → `422 Unprocessable Entity`.
+
+**Step 4 — evolve without breaking.** New optional fields are fine; a breaking change becomes `/v2`, with `Deprecation`/`Sunset` headers on `/v1` and usage metrics before removal.
+
+**How to tell it in an interview.** "Validation at the edge, one ProblemDetail format, idempotency keys backed by a unique constraint so retries never double-charge, and additive changes with a deprecation process for breaking ones."
+
+## Cheat sheet
+
+- **Nouns in URLs, verbs are HTTP methods;** POST creates → `201 + Location`.
+- **Status codes mean something:** 400/422 invalid, 401 not authenticated, 403 not allowed, 404 missing, 409 conflict, 429 rate limited.
+- **One global error handler** returning `ProblemDetail` with a trace id; never leak stack traces or SQL.
+- **DTOs (records), not entities,** in requests and responses.
+- **Validate with `@Valid`** at the edge; business rules live in the domain.
+- **Idempotency keys** for any POST a client may retry.
+- **Keyset pagination** for large or changing lists.
+- **Version only for breaking changes;** deprecate with headers and measure usage before removal.
+- **Every outbound client gets connect + read timeouts.**
 
 <!-- signals -->
 - Uses ProblemDetail and a single global handler; consistent, documented error contract.

@@ -2,10 +2,46 @@
 slug: jvm-architecture-memory
 title: JVM Architecture & Memory Layout
 level: Advanced
-readTime: 14
+readTime: 19
 tags: JVM, heap, metaspace, JIT, classloading
 summary: How the JVM loads, links, executes and stores your code — heap generations, metaspace, stacks, JIT tiers and class loaders — explained at the depth a senior interview expects.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** the JVM is a program that loads your bytecode, keeps your objects in memory it manages for you, and gradually rewrites your hottest code into optimised machine code while it runs.
+
+**An analogy.** Think of the JVM as a restaurant kitchen:
+
+- The **class loaders** are the delivery entrance: recipes (`.class` files) arrive, get checked, and are filed away (Metaspace).
+- The **heap** is the shared cold room where every dish in progress (object) is stored. A cleaning crew (the garbage collector) throws away dishes nobody is going to serve.
+- Each cook (**thread**) has a small personal workbench (the **stack**) holding only what they are working on right now — and pointers to dishes in the cold room.
+- The **JIT compiler** is the head chef watching which recipes are ordered most, then turning them into a fast, specialised routine.
+
+**Why seniors are asked about it.** Almost every production memory or latency incident maps to one of these boxes: a pod killed for using too much memory, a slow first minute after deploy (JIT warm-up), a `Metaspace` OOM after many redeploys, a `StackOverflowError` from deep recursion. Interviewers want to see that you can go from *symptom* → *memory area* → *diagnostic tool* → *fix*.
+
+**How to think about it in three questions:**
+
+1. *Where does this data live?* (heap, stack, Metaspace, off-heap)
+2. *Who frees it, and when?* (GC for the heap, frame pop for the stack, class unloading for Metaspace, you/Cleaner for direct memory)
+3. *What fails when it fills up, and how do I see it?* (error message, metric, `jcmd` command)
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| Bytecode | Platform-independent instructions in `.class` files that the JVM executes |
+| Class loader | Component that finds class bytes and turns them into `Class` objects |
+| Heap | Shared memory for all objects and arrays, managed by the garbage collector |
+| Stack frame | Per-method-call record holding local variables and operands |
+| Metaspace | Native (non-heap) memory holding class metadata |
+| Code cache | Native memory holding JIT-compiled machine code |
+| JIT (C1/C2) | Just-in-time compilers that turn hot bytecode into optimised machine code |
+| Escape analysis | JIT proof that an object never leaves a method, so it need not be heap-allocated |
+| Safepoint | A moment where all Java threads are paused at a known state (GC, deopt) |
+| Compressed oops | 32-bit object references on heaps < ~32 GB, saving memory |
+| RSS | Resident Set Size: the real memory a process uses, which the container limit applies to |
+| NMT | Native Memory Tracking: JVM feature that breaks down non-heap memory use |
 
 ## The big picture
 
@@ -301,6 +337,54 @@ Since JDK 10 (backported to 8u191) the JVM reads cgroup limits. Prefer percentag
 ```
 
 Remember total RSS = heap + metaspace + code cache + thread stacks (≈1 MB each by default) + direct buffers + GC structures + native libs. A pod OOMKilled with a *healthy heap* is usually off-heap growth — use **Native Memory Tracking** (`-XX:NativeMemoryTracking=summary` then `jcmd <pid> VM.native_memory summary`).
+
+## Worked example: the pod that kept getting OOMKilled
+
+**Symptom.** An order service on Kubernetes (memory limit 2 GiB, `-Xmx1800m`) restarts several times a day with `OOMKilled` (exit code 137). Grafana shows heap usage peaking at 1.3 GB — nowhere near the limit. No `OutOfMemoryError` in the logs, no heap dump.
+
+**Step 1 — read the symptom correctly.** Exit 137 with no Java error means the **Linux kernel** killed the process because its RSS crossed the cgroup limit. The JVM never got a chance to throw anything. So the problem is *total* process memory, not the heap.
+
+**Step 2 — add up what the JVM needs beyond the heap.**
+
+| Area | Rough size |
+|---|---|
+| Heap (`-Xmx`) | 1800 MB |
+| Metaspace | ~150 MB |
+| Thread stacks: 400 threads × 1 MB | ~400 MB |
+| Code cache, GC structures, direct buffers | ~150 MB |
+| **Total** | **~2.5 GB > 2 GiB limit** |
+
+**Step 3 — confirm with data.** Start the JVM with `-XX:NativeMemoryTracking=summary`, then:
+
+```bash
+jcmd 1 VM.native_memory baseline
+# ... wait for traffic ...
+jcmd 1 VM.native_memory summary.diff
+```
+
+The diff shows `Thread` growing from 200 MB to 410 MB during peaks: the Tomcat pool plus an unbounded `@Async` executor were creating hundreds of threads.
+
+**Step 4 — fix.**
+
+```bash
+# size the heap as a share of the container, leaving room for everything else
+-XX:MaxRAMPercentage=70 -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError
+```
+
+…and bound the `@Async` executor (`spring.task.execution.pool.max-size=32`, `queue-capacity=500`). Add an alert on **container RSS vs limit**, not just heap.
+
+**How to tell it in an interview.** "The heap looked healthy, but exit 137 told me the kernel killed us on RSS. NMT showed thread stacks growing with an unbounded executor. We moved from a fixed `-Xmx` to `MaxRAMPercentage=70`, bounded the pool, and alerted on RSS — no restarts since."
+
+## Cheat sheet
+
+- **Heap** → objects; fails with `OutOfMemoryError: Java heap space`; diagnose with heap dump + Eclipse MAT.
+- **Metaspace** → class metadata, native, unbounded by default; leaks come from class loaders that can't be unloaded.
+- **Stack** → per thread, ~1 MB each; `StackOverflowError` = recursion too deep; many threads = lots of native memory.
+- **Exit 137 / OOMKilled** = kernel killed the process on RSS → look off-heap (threads, direct buffers, Metaspace, malloc).
+- **Containers:** prefer `-XX:MaxRAMPercentage=70–75` over a fixed `-Xmx`; leave 25–30% for non-heap memory.
+- **Heaps above ~32 GB** lose compressed oops → every reference doubles; stay under or go much bigger.
+- **JIT:** interpreter → C1 → C2; first minutes after deploy are slower (warm-up); CDS/CRaC/AOT help startup.
+- **Tools:** `jcmd <pid> VM.native_memory`, `GC.heap_dump`, `Thread.print`, `GC.class_histogram`; JFR for low-overhead profiling.
 
 <!-- signals -->
 - Maps each memory area to a concrete failure mode and the tool used to diagnose it (`jcmd`, NMT, heap dumps, JFR).

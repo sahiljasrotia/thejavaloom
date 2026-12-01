@@ -2,10 +2,41 @@
 slug: observability
 title: Observability: Actuator, Metrics, Tracing & Logs
 level: Advanced
-readTime: 11
+readTime: 15
 tags: Actuator, Micrometer, OpenTelemetry, tracing, logging, SLOs
 summary: Making Spring Boot services debuggable in production — health probes, Micrometer metrics and cardinality, distributed tracing with OpenTelemetry, structured logs and SLO-based alerting.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** observability means you can answer "what is wrong, where, and why?" in production from the outside — using metrics to notice problems, traces to locate them across services, and logs to see exactly what happened.
+
+**An analogy: running a hospital.**
+
+- **Metrics** are the vital signs on the monitor — heart rate, blood pressure. Cheap to collect constantly, great for alarms, but they don't tell you *why*.
+- **Traces** are the patient's journey through departments — admitted at 10:02, waited 40 minutes at radiology, 5 minutes in surgery. They show *where* time went across services.
+- **Logs** are the doctors' detailed notes — the precise event, with context.
+- **Health probes** are the nurse's checks: "is the patient alive?" (liveness — if not, restart) and "can they receive visitors right now?" (readiness — if not, stop sending traffic).
+- **SLOs** are the hospital's promise: "99.9% of patients seen within 30 minutes". Alerts fire when you're burning through that promise too fast — not every time one reading looks odd.
+
+**Why seniors get asked about it.** Senior engineers run what they build. You're expected to define useful SLOs, alert on symptoms rather than causes, connect a slow request to the exact downstream call, and avoid observability mistakes that cause outages themselves (bad probes, metric cardinality explosions).
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| Metric | Numeric measurement over time (requests/s, error rate, latency histogram) |
+| Trace / span | A request's path across services / one timed operation in it |
+| Trace id | Id shared by every span (and log line) of one request |
+| Micrometer | Spring's metrics and tracing facade |
+| OpenTelemetry (OTel) | Vendor-neutral standard for traces, metrics and logs |
+| Liveness probe | "Is the process healthy?" — failing it restarts the container |
+| Readiness probe | "Can it take traffic now?" — failing it removes it from the load balancer |
+| RED / USE | Rate-Errors-Duration for services / Utilisation-Saturation-Errors for resources |
+| Cardinality | Number of distinct label combinations for a metric |
+| SLI / SLO | What you measure / the target (e.g. 99.9% of requests < 300 ms) |
+| Error budget | How much failure the SLO allows (0.1% of requests) |
+| Burn rate | How fast you're spending the error budget |
 
 ## Three pillars + profiles
 
@@ -147,6 +178,40 @@ Micrometer Tracing propagates context over `RestClient`/`WebClient` (built via t
 ## SLOs & alerting
 
 Define SLIs (e.g. % of requests < 300 ms and non-5xx) and an SLO (99.9% over 30 days). Alert on **error-budget burn rate** (multi-window, e.g. 14.4× over 1 h) instead of CPU > 80%. Every alert needs a runbook and an owner.
+
+## Worked example: "checkout is slow" with no obvious cause
+
+**Symptom.** An alert fires: *checkout SLO burn rate 14× over the last hour*. Dashboards show checkout p99 went from 400 ms to 2.8 s. CPU, memory and GC look normal.
+
+**Step 1 — narrow it down with metrics.** `http.server.requests` by endpoint and instance shows the slowdown is on `POST /checkout` only, on every pod. Not a bad node.
+
+**Step 2 — follow a slow request with tracing.** Exemplars on the latency histogram link to trace `4bf92f35…`. The trace shows:
+
+| Span | Duration |
+|---|---|
+| `POST /checkout` | 2,740 ms |
+| ↳ `pricing-service GET /quote` | 120 ms |
+| ↳ `inventory-service POST /reserve` | 2,450 ms |
+| ↳ ↳ `SELECT … FOR UPDATE` on `stock` | 2,410 ms |
+
+**Step 3 — confirm with logs.** Filtering inventory-service logs by the same `traceId` shows lock-wait warnings. A deploy an hour earlier added a nightly-report query that holds row locks on `stock` for seconds.
+
+**Step 4 — mitigate, then fix.** Move the report to the read replica (mitigation in minutes), then rewrite it without locks. Burn rate returns to normal.
+
+**Step 5 — improve the system.** Add a database lock-wait metric and a dashboard panel; make "queries on the primary from batch jobs" a review checklist item.
+
+**How to tell it in an interview.** "The SLO alert told me users were affected; metrics narrowed it to one endpoint on all pods; a trace exemplar pointed to a lock wait in inventory; logs correlated by trace id showed the new report holding locks. We moved it to a replica, then fixed the query and added lock-wait monitoring."
+
+## Cheat sheet
+
+- **Metrics to notice, traces to locate, logs to explain** — correlate them with the trace id.
+- **Liveness = process-local only** (never the database); **readiness = can I serve traffic now**.
+- **RED for every service,** USE for pools, queues, CPU, GC; plus a few business metrics.
+- **Publish latency histograms,** compute percentiles in the backend.
+- **Watch cardinality:** never tag metrics with user ids, order ids or raw URLs.
+- **Use injected `RestClient.Builder`/`WebClient.Builder`** so tracing headers propagate.
+- **Structured JSON logs** with trace id; log once where you handle an error; no secrets.
+- **Alert on SLO burn rate** (multi-window), with a runbook and an owner for every alert.
 
 <!-- signals -->
 - Separates liveness and readiness correctly and explains the cascading-restart risk.

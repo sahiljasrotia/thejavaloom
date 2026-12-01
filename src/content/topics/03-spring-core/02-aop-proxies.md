@@ -2,10 +2,43 @@
 slug: aop-proxies
 title: AOP & Proxies
 level: Advanced
-readTime: 10
+readTime: 14
 tags: AOP, JDK proxy, CGLIB, self-invocation, aspects
 summary: JDK dynamic proxies vs CGLIB, how Spring weaves @Transactional/@Cacheable/@Async, the self-invocation trap and writing production-grade aspects.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** Spring adds behaviour like transactions, caching, security and retries by putting a *proxy* object in front of your bean — callers talk to the proxy, the proxy runs the extra behaviour, then calls your real method.
+
+**An analogy: a receptionist.** You never walk straight into the manager's office; the receptionist (proxy) intercepts you: checks your badge (security), opens a meeting record (transaction), checks whether the answer is already on file (cache), and only then lets you in to the manager (your method). On the way out, the receptionist closes the meeting record (commit or rollback).
+
+The catch: if the manager calls *themself* from inside the office (`this.otherMethod()`), nobody passes the reception desk — so none of those checks happen. That is the **self-invocation trap**, behind most "my `@Transactional` / `@Async` / `@Cacheable` doesn't work" questions.
+
+**Two ways to build a proxy:**
+
+| | JDK dynamic proxy | CGLIB (Spring Boot default) |
+|---|---|---|
+| How | Implements your interfaces | Generates a subclass of your class |
+| Needs | An interface | A non-final class |
+| Can't intercept | Methods not on the interface | `final` and `private` methods |
+
+**How to think about any annotation-driven feature:** *Is the call coming from outside the bean, through the proxy? Is the method public and not final? Which advice runs first if there are several?*
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| AOP | Aspect-Oriented Programming: adding cross-cutting behaviour without editing each method |
+| Proxy | Wrapper object that intercepts calls to the real bean (target) |
+| Target | The real bean behind the proxy |
+| Aspect | Module of cross-cutting behaviour (e.g. auditing) |
+| Advice | The code that runs: `@Before`, `@After`, `@Around`… |
+| Pointcut | Expression choosing which methods the advice applies to |
+| Join point | A point where advice can run — in Spring AOP, a method execution |
+| Interceptor chain | The ordered list of advice around a method |
+| Self-invocation | A bean calling its own method via `this`, bypassing the proxy |
+| Weaving | Linking aspects into code: at runtime via proxies (Spring) or at compile/load time (AspectJ) |
 
 ## Proxy-based AOP
 
@@ -150,6 +183,59 @@ Use AOP for genuinely **cross-cutting** concerns: transactions, security, cachin
 ## Ordering matters
 
 `@Transactional` default order is `LOWEST_PRECEDENCE`. If a `@Retryable` aspect is *inside* the transaction, retries reuse a rollback-only transaction and fail. Put retry **outside** (higher precedence / lower order value) so each attempt gets a fresh transaction.
+
+## Worked example: retries that made things worse
+
+**Symptom.** An order service retries `placeOrder` on `OptimisticLockingFailureException`. Instead of succeeding on the second attempt, every retried order fails with:
+
+```
+UnexpectedRollbackException: Transaction silently rolled back because it has been marked as rollback-only
+```
+
+```java
+@Service
+public class OrderService {
+    @Transactional
+    @Retryable(retryFor = OptimisticLockingFailureException.class, maxAttempts = 3)
+    public void placeOrder(OrderCommand cmd) { … }
+}
+```
+
+**Step 1 — draw the interceptor chain.** Both annotations become interceptors on the same proxy. Here the transaction interceptor ran *outside* the retry interceptor:
+
+`caller → TransactionInterceptor (BEGIN) → RetryInterceptor → placeOrder()`
+
+Attempt 1 fails inside the repository; the repository's own transactional participation marks the **shared** transaction rollback-only. The retry interceptor catches the exception and tries again — inside the same doomed transaction. Attempt 2 "succeeds", then the commit fails.
+
+**Step 2 — fix the order.** Each retry needs a fresh transaction, so retry must wrap the transaction. Simplest and clearest: put them on different beans.
+
+```java
+@Service
+class OrderFacade {
+    private final OrderService orders;
+    @Retryable(retryFor = OptimisticLockingFailureException.class, maxAttempts = 3, backoff = @Backoff(100))
+    public void placeOrder(OrderCommand cmd) { orders.placeOrder(cmd); }   // new TX per attempt
+}
+
+@Service
+class OrderService {
+    @Transactional
+    public void placeOrder(OrderCommand cmd) { … }
+}
+```
+
+**How to tell it in an interview.** "The retry ran inside the transaction, so every retry reused a transaction already marked rollback-only. We moved retry to a facade bean so each attempt goes through the transactional proxy and gets a new transaction."
+
+## Cheat sheet
+
+- **Proxies only intercept calls that come through the proxy** — not `this.method()`.
+- **Fix self-invocation** by moving the method to another bean (best), using `TransactionTemplate`, or AspectJ weaving.
+- **CGLIB can't intercept `final` or `private` methods** — annotations there are silently ignored.
+- **Order matters:** retry must wrap the transaction; use `@Order` or separate beans.
+- **Same trap** for `@Transactional`, `@Async`, `@Cacheable`, `@Retryable`, `@PreAuthorize`, `@Validated`.
+- **Use `@Around` advice** for timing, auditing, idempotency — and always rethrow exceptions.
+- **Keep business logic out of aspects**; aspects are for cross-cutting concerns.
+- **`getClass()` on a bean returns the proxy subclass** (`Foo$$SpringCGLIB$$0`).
 
 <!-- signals -->
 - Explains JDK vs CGLIB proxies and Boot's CGLIB default.

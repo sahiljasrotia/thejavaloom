@@ -2,10 +2,46 @@
 slug: garbage-collection
 title: Garbage Collection & Tuning
 level: Expert
-readTime: 16
+readTime: 21
 tags: GC, G1, ZGC, Shenandoah, tuning, heap dump
 summary: Generational theory, G1 vs ZGC vs Parallel, reading GC logs, choosing a collector for a workload and diagnosing memory leaks in production.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** the garbage collector finds objects your program can no longer reach and reuses their memory — and most of the engineering is about doing that without pausing your application for too long.
+
+**An analogy.** Imagine an office where people keep printing documents and leaving them on desks.
+
+- Most printouts are thrown away within minutes (the **young generation** — cheap to clean because almost everything there is rubbish).
+- A few documents are kept for months (the **old generation** — cleaned rarely, but each clean-up is more expensive).
+- The cleaner decides what is rubbish by starting from what people are *holding right now* (GC roots: thread stacks, static fields) and following every reference. Anything not reachable is rubbish — even if two rubbish documents point at each other.
+- Some cleaners make everyone stop working while they tidy (**stop-the-world** pauses); smarter ones tidy while people keep working (**concurrent** collectors like ZGC).
+
+**The core trade-off.** Every collector balances three things — you can usually optimise two:
+
+1. **Latency** — how long the application pauses.
+2. **Throughput** — how much CPU goes to your code versus to GC.
+3. **Footprint** — how much memory you need.
+
+**How to think about any GC problem:** *How fast am I allocating? How much is still alive after a collection? Which collector, and what pause/throughput goal?* Most "GC tuning" is actually reducing the allocation rate or fixing a leak.
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| GC roots | Starting points for reachability: thread stacks, static fields, JNI references |
+| Young / old generation | Areas for new objects and long-lived (promoted) objects |
+| Eden / survivor spaces | Where new objects are allocated / where young survivors are copied |
+| Minor (young) GC | Collection of the young generation only — frequent and usually short |
+| Promotion (tenuring) | Moving an object that survived several young GCs into the old generation |
+| Mixed GC (G1) | A young GC that also reclaims some old-generation regions |
+| Full GC | Collects the whole heap, usually stop-the-world and slow — a red flag in G1 |
+| Stop-the-world (STW) | A pause where all application threads are stopped |
+| Concurrent marking | Finding live objects while the application keeps running |
+| Allocation rate | MB of new objects per second — the main driver of GC frequency |
+| Live set | Data still reachable after a full collection — the minimum heap you need |
+| Heap dump | Snapshot of every object in the heap, analysed with Eclipse MAT |
 
 ## Why generational?
 
@@ -198,6 +234,46 @@ Uses **coloured pointers** (metadata bits in the reference) and **load barriers*
 ```
 
 Usual suspects: unbounded caches/maps (`static Map`), listeners never removed, `ThreadLocal` on pooled threads, Hibernate first-level cache in long sessions/batch jobs, metrics with unbounded tag cardinality (user IDs as tags!), `String.substring` pre-7u6 (historical).
+
+## Worked example: p99 latency spikes every few minutes
+
+**Symptom.** A pricing API on G1 with an 8 GB heap normally answers in 40 ms, but every 3–5 minutes p99 jumps to 900 ms for a few seconds.
+
+**Step 1 — correlate with GC.** Enable unified GC logging (`-Xlog:gc*:file=gc.log:time,uptime`) and plot `jvm.gc.pause` from Micrometer. The spikes line up exactly with entries like:
+
+```
+[gc] GC(482) Pause Full (G1 Compaction Pause) 6120M->2310M(8192M) 860.214ms
+```
+
+A **Full GC** in G1 means it fell behind — normally G1 should handle the old generation with concurrent marking and mixed collections.
+
+**Step 2 — find out why it fell behind.** Earlier in the log:
+
+```
+[gc] GC(479) To-space exhausted
+[gc,humongous] Humongous region allocation ... 4 regions
+```
+
+The service builds a 12 MB `byte[]` per request to serialise a report. With 4 MB regions, each array is a **humongous object** that goes straight into old-generation regions, so old gen fills much faster than concurrent marking can clean it.
+
+**Step 3 — fix the cause, not the symptom.**
+
+1. Stream the report straight to the response instead of buffering it in one array (removes the humongous allocations).
+2. As a safety net, raise the region size so fewer objects count as humongous: `-XX:G1HeapRegionSize=16m`.
+3. Verify in staging under the same load: Full GCs disappear, mixed GCs reclaim old regions, p99 back to 60 ms.
+
+**How to tell it in an interview.** "Spikes correlated with G1 Full GCs. The logs showed humongous allocations from a 12 MB buffer per request filling old gen faster than marking could keep up. We streamed the payload instead and raised the region size — the Full GCs disappeared and p99 fell from 900 to 60 ms. Lesson: read the GC log before touching flags."
+
+## Cheat sheet
+
+- **Reachability, not reference counting:** cycles of unreachable objects are collected fine.
+- **Weak generational hypothesis:** most objects die young → young GCs are cheap.
+- **Pick the collector by goal:** Parallel = throughput/batch, G1 = balanced default, ZGC = sub-millisecond pauses on big heaps.
+- **G1 Full GC or "to-space exhausted"** = it lost the race: heap too small, marking too late, or humongous allocations.
+- **First lever is allocation rate**, not flags: avoid boxing, giant buffers, needless copies.
+- **Leak test:** old-gen usage *after* GC keeps rising → class histogram ×2, heap dump, MAT dominator tree.
+- **Server JVMs:** set `-Xms` = `-Xmx`, always log GC, `-XX:+HeapDumpOnOutOfMemoryError`.
+- **Never call `System.gc()`**; `finalize()` is deprecated — use `Cleaner` or try-with-resources.
 
 <!-- signals -->
 - Starts from SLOs (latency vs throughput vs footprint) before naming flags.

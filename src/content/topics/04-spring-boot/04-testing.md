@@ -2,10 +2,42 @@
 slug: testing-strategy
 title: Testing Strategy for Spring Boot
 level: Advanced
-readTime: 11
+readTime: 15
 tags: JUnit 5, Mockito, test slices, Testcontainers, contract tests
 summary: A test pyramid that actually works for microservices — slices, Testcontainers, context caching, contract tests and keeping a large suite fast and trustworthy.
 ---
+
+## Start here: the mental model
+
+**In one sentence:** a good test suite gives you confidence to change code quickly — so you want many fast tests of logic, enough integration tests against *real* infrastructure to catch wiring and SQL bugs, and a few end-to-end checks — while keeping the whole thing fast enough to run on every commit.
+
+**An analogy: checking a car.**
+
+- **Unit tests** check each part on the bench — the brake pad, the light bulb. Fast, precise, cheap.
+- **Slice tests** check one system in place — the brakes fitted to the wheel (`@WebMvcTest`, `@DataJpaTest`).
+- **Integration tests** start the engine with real fuel — the whole service with a real Postgres and Kafka in containers.
+- **Contract tests** check that your car's plug fits the charging station someone else builds.
+- **End-to-end tests** are a test drive on the real road — valuable, but slow and occasionally flaky, so you do a few.
+
+**Why seniors get asked about it.** At 9+ years you're expected to shape a team's testing approach: what to test where, how to keep a 2,000-test suite under 10 minutes, how to stop flaky tests eroding trust, and how to catch breaking API changes between teams.
+
+**How to decide where a test belongs:** *What could break? (logic, mapping, SQL, wiring, contract between services). What's the cheapest test that would catch it with real confidence?*
+
+## Key terms
+
+| Term | Plain meaning |
+|---|---|
+| Unit test | Tests one class or function in isolation, no Spring |
+| Test slice | Starts only part of Spring (`@WebMvcTest`, `@DataJpaTest`, `@JsonTest`) |
+| `@SpringBootTest` | Starts the full application context |
+| Testcontainers | Starts real databases/brokers in Docker for tests |
+| `@ServiceConnection` | Boot 3.1+ wiring of a container's host/port into your config |
+| Mock / stub | Fake collaborator that returns canned answers / records calls |
+| `@MockitoBean` | Replaces a bean in the Spring context with a Mockito mock |
+| Context caching | Spring reuses a started context across test classes with the same configuration |
+| Contract test | Verifies provider and consumer agree (Pact, Spring Cloud Contract) |
+| Flaky test | Passes and fails without code changes |
+| ArchUnit | Library for testing architecture rules (layering, dependencies) |
 
 ## The shape of a healthy suite
 
@@ -131,6 +163,50 @@ Consumer-driven contracts verify that a provider still satisfies what consumers 
 - **Mutation testing** (PIT) to measure test effectiveness on critical modules.
 - Load tests (Gatling/k6) for performance budgets in CI.
 - Flaky tests are bugs: quarantine with an owner + deadline, fix root causes (time, ordering, shared state, async).
+
+## Worked example: from a 25-minute build to 7 minutes
+
+**Symptom.** A service with ~1,800 tests takes 25 minutes in CI. Developers skip running tests locally; flaky failures are re-run "until green".
+
+**Step 1 — measure.** The Gradle build scan shows integration tests take 85% of the time. The Spring test logs show **19 different application contexts** started, each taking 8–10 s, plus a Postgres container started per test class.
+
+**Step 2 — find why contexts weren't reused.** Spring caches a context by its configuration. Each class used a slightly different set of `@MockitoBean`s, profiles or properties — so each needed its own context. Three classes also used `@DirtiesContext`, throwing the cached context away.
+
+**Step 3 — consolidate.**
+
+```java
+@SpringBootTest
+@Import(TestcontainersConfig.class)        // one shared Postgres + Kafka, started once
+abstract class IntegrationTest {
+    @MockitoBean PaymentClient paymentClient;   // one agreed mock set for all ITs
+    @MockitoBean CrmClient crmClient;
+}
+
+@TestConfiguration(proxyBeanMethods = false)
+class TestcontainersConfig {
+    @Bean @ServiceConnection
+    PostgreSQLContainer<?> postgres() { return new PostgreSQLContainer<>("postgres:16-alpine"); }
+}
+```
+
+**Step 4 — use slices where a full context isn't needed.** 40 controller tests only checked request mapping and validation → converted to `@WebMvcTest`.
+
+**Step 5 — kill flakiness at the source.** `Thread.sleep(2000)` waits replaced with Awaitility; tests no longer share database rows (each creates its own data).
+
+**Result.** 4 contexts instead of 19, one container start, 7-minute builds, no re-runs.
+
+**How to tell it in an interview.** "I measured first: context churn and per-class containers dominated. A shared base class with one mock set restored context caching, singleton containers removed repeated startups, slices replaced full contexts where possible, and Awaitility fixed the flaky waits."
+
+## Cheat sheet
+
+- **Unit tests for logic,** no Spring; inject `Clock` and randomness for determinism.
+- **Slices for one layer:** `@WebMvcTest` (mapping, validation, errors, security), `@DataJpaTest` (queries, mappings).
+- **Real infrastructure via Testcontainers,** not H2 — dialects differ.
+- **Protect context caching:** one shared set of mocks/properties; avoid `@DirtiesContext`.
+- **Async assertions with Awaitility,** never `Thread.sleep`.
+- **WireMock** for third-party HTTP; **contract tests** between your own services.
+- **ArchUnit / Spring Modulith** to enforce boundaries.
+- **Flaky tests are bugs:** quarantine with an owner and a deadline, then fix the cause.
 
 <!-- signals -->
 - Has an opinionated strategy (pyramid vs honeycomb) tied to architecture and risk.
