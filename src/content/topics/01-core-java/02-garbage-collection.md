@@ -54,7 +54,7 @@ The **weak generational hypothesis**: most objects die young. So the heap is spl
  "nodes": [
   {
    "id": "alloc",
-   "label": "new Order() → Eden",
+   "label": "new object → Eden",
    "sub": "bump-pointer allocation in a TLAB",
    "detail": "Allocation is a pointer bump in the thread-local allocation buffer — nanoseconds, no locking."
   },
@@ -105,7 +105,12 @@ The **weak generational hypothesis**: most objects die young. So the heap is spl
     "minor": "unreachable"
    },
    "tone": "ok",
-   "note": "The common case: allocated, used for one request, gone at the next young GC for free."
+   "note": "The common case: allocated, used for one request, gone at the next young GC for free.",
+   "logs": [
+    "// new OrderDto() is allocated in Eden by bumping this thread's TLAB pointer (~20 ns, no lock, no GC)",
+    "[0.512s][info][gc,start] GC(7) Pause Young (Normal) (G1 Evacuation Pause)\n// Eden is full, so a young GC starts. G1 traces from GC roots (thread stacks, statics):\n// the request already finished, so nothing references the OrderDto any more",
+    "[0.518s][info][gc,heap ] GC(7) Eden regions: 25->0(24)\n[0.518s][info][gc,heap ] GC(7) Survivor regions: 1->1(4)\n[0.518s][info][gc      ] GC(7) Pause Young (Normal) (G1 Evacuation Pause) 140M->44M(512M) 5.912ms\n// the OrderDto was never copied: its Eden region was simply reset. Dead objects cost nothing to collect"
+   ]
   },
   {
    "label": "cache entry (long-lived)",
@@ -124,7 +129,17 @@ The **weak generational hypothesis**: most objects die young. So the heap is spl
     "age": "age 15"
    },
    "tone": "info",
-   "note": "Long-lived objects belong in old gen; copying them a few times first is the price of generational GC."
+   "note": "Long-lived objects belong in old gen; copying them a few times first is the price of generational GC.",
+   "logs": [
+    "// new PriceEntry() is allocated in Eden (TLAB) and put into a static cache map, so it stays reachable",
+    "[1.204s][info][gc,start] GC(12) Pause Young (Normal) (G1 Evacuation Pause)\n// young GC #1 for this object: it is reachable from a GC root (the static PriceCache map)",
+    "[1.209s][debug][gc,age ] GC(12) - age   1:    1048576 bytes,    1048576 total\n[1.209s][info ][gc,heap] GC(12) Survivor regions: 1->2(4)\n// copied Eden -> survivor space; its age goes 0 -> 1",
+    "[2.931s][info][gc,start] GC(13) Pause Young (Normal) (G1 Evacuation Pause)\n// next young GC: still reachable",
+    "[2.936s][debug][gc,age ] GC(13) - age   2:    1048576 bytes,    1048576 total\n// copied survivor -> survivor again, age 1 -> 2. This repeats at every young GC while it stays alive",
+    "[24.81s][debug][gc,age ] GC(26) Desired survivor size 2097152 bytes, new threshold 15 (max threshold 15)\n[24.81s][debug][gc,age ] GC(26) - age  15:    1048576 bytes,    1048576 total\n// after 15 young GCs it reaches the tenuring threshold",
+    "[24.82s][info][gc,heap ] GC(26) Old regions: 10->11\n// promoted: copied one last time into an old-generation region. Young GCs no longer touch it",
+    "[61.40s][info][gc      ] GC(40) Pause Young (Concurrent Start) (G1 Evacuation Pause) 402M->351M(512M) 7.1ms\n[61.40s][info][gc      ] GC(41) Concurrent Mark Cycle\n[62.95s][info][gc      ] GC(41) Concurrent Mark Cycle 1550.3ms\n[63.02s][info][gc      ] GC(43) Pause Young (Mixed) (G1 Evacuation Pause) 410M->262M(512M) 9.4ms\n// old gen passed the occupancy threshold: G1 marks it concurrently, then mixed GCs reclaim the\n// old regions with the most garbage. The cache entry survives because it is still referenced"
+   ]
   },
   {
    "label": "allocation spike",
@@ -141,9 +156,18 @@ The **weak generational hypothesis**: most objects die young. So the heap is spl
     "age": "survivor full"
    },
    "tone": "bad",
-   "note": "Medium-lived objects overflow survivor space and are promoted early. Old gen fills with garbage → frequent mixed GCs or even Full GC."
+   "note": "Medium-lived objects overflow survivor space and are promoted early. Old gen fills with garbage → frequent mixed GCs or even Full GC.",
+   "logs": [
+    "// traffic burst: ~500 MB/s of short-lived request buffers, so Eden fills every ~0.1 s",
+    "[5.101s][info][gc,start] GC(30) Pause Young (Normal) (G1 Evacuation Pause)\n// many buffers are still in use by in-flight requests at this instant, so lots of objects look live",
+    "[5.110s][info][gc,heap ] GC(30) Survivor regions: 2->4(4)\n// survivor space is completely full",
+    "[5.110s][debug][gc,age ] GC(30) Desired survivor size 2097152 bytes, new threshold 1 (max threshold 15)\n// survivor overflow: the JVM drops the tenuring threshold from 15 to 1",
+    "[5.110s][info][gc,heap ] GC(30) Old regions: 40->58\n// objects only one GC old are promoted straight into old gen: premature promotion",
+    "[6.880s][info][gc      ] GC(35) Pause Young (Concurrent Start) (G1 Evacuation Pause) 470M->430M(512M) 11.2ms\n[8.120s][info][gc      ] GC(39) Pause Young (Mixed) (G1 Evacuation Pause) 488M->301M(512M) 14.8ms\n// old gen fills with garbage that died right after promotion, so G1 needs frequent mixed GCs.\n// If marking can't keep up you'll see: Pause Full (G1 Compaction Pause) ... 800ms"
+   ]
   }
- ]
+ ],
+ "logNote": "Lines in [brackets] are what the JVM prints with -Xlog:gc*,gc+age=debug (G1, 512 MB heap). Lines starting with // explain what happened."
 }
 ```
 

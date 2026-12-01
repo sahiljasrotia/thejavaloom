@@ -1449,3 +1449,115 @@
     padding: 10px;
   }
 }
+
+/* flow event log */
+.dg-log {
+  margin-top: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-code);
+  color: #e6edf3;
+  overflow: hidden;
+}
+.dg-log-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  border-bottom: 1px solid #1d2733;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #8b98a8;
+}
+.dg-log-note {
+  padding: 6px 12px;
+  font-size: 0.74rem;
+  color: #9fb0c3;
+  border-bottom: 1px dashed #1d2733;
+}
+.prose .dg-log ol,
+.dg-log ol {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  max-height: 340px;
+  overflow-y: auto;
+}
+.prose .dg-log li,
+.dg-log li {
+  margin: 0;
+}
+.dg-log li button {
+  width: 100%;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 6px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+}
+.dg-log li button:hover {
+  background: #121a24;
+}
+.dg-log li.cur button {
+  background: #14202d;
+  border-left-color: var(--dg-accent);
+}
+.dg-log-n {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: #1d2733;
+  color: #c9d3df;
+}
+.dg-log li.cur .dg-log-n {
+  background: var(--dg-accent);
+  color: #10141a;
+}
+.dg-log-body {
+  min-width: 0;
+  flex: 1;
+  font-size: 0.82rem;
+}
+.dg-log-body b {
+  color: #fff;
+}
+.dg-log .dg-answer {
+  background: rgba(108, 176, 255, 0.16);
+  color: #8cc4ff;
+}
+.prose .dg-log-text,
+.dg-log-text {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  color: #a5d6ff;
+}
+.dg-log-text .c {
+  color: #8b949e;
+  font-style: italic;
+}
+.dg-log-empty {
+  padding: 8px 10px;
+  font-size: 0.8rem;
+  color: #8b98a8;
+}

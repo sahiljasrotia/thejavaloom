@@ -390,7 +390,7 @@ export function Playground({ id, title, metrics, stage, controls, scenarios, log
 
       {log && (
         <div className="pg-log">
-          <div className="pg-panel-label">Event log</div>
+          <div className="pg-panel-label">Event log · newest first</div>
           <ol>
             {log.length === 0 && <li className="pg-log-info">Press ▶ Run or pick a scenario.</li>}
             {log.slice(0, 40).map((l, i) => (

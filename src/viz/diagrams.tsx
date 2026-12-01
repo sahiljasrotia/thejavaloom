@@ -13,6 +13,8 @@ interface FlowNode {
   sub?: string;
   detail?: string;
   kind?: 'step' | 'decision' | 'ok' | 'bad' | 'warn';
+  /** default event-log line for this node (variants can override per step) */
+  log?: string;
 }
 interface FlowVariant {
   label: string;
@@ -20,6 +22,8 @@ interface FlowVariant {
   note?: string;
   tone?: Tone;
   answers?: Record<string, string>;
+  /** one event-log entry per path step (may contain newlines) */
+  logs?: string[];
 }
 interface FlowSpec {
   type: 'flow';
@@ -27,6 +31,8 @@ interface FlowSpec {
   dir?: 'row' | 'col';
   nodes: FlowNode[];
   variants?: FlowVariant[];
+  /** short note shown in the event-log header */
+  logNote?: string;
 }
 
 interface StateNode {
@@ -142,13 +148,18 @@ const Hint = ({ children }: { children: ReactNode }) => <span className="dg-hint
 /* ------------------------------------------------------------------ */
 
 function Flow({ spec }: { spec: FlowSpec }) {
-  const variants = spec.variants?.length ? spec.variants : [{ label: 'walkthrough', path: spec.nodes.map((n) => n.id) }];
+  const variants: FlowVariant[] = spec.variants?.length ? spec.variants : [{ label: 'walkthrough', path: spec.nodes.map((n) => n.id) }];
   const [vi, setVi] = useState(0);
   const [pos, setPos] = useState(-1); // index in path
   const [playing, setPlaying] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const v = variants[vi];
   const byId = useMemo(() => new Map(spec.nodes.map((n) => [n.id, n])), [spec.nodes]);
+  const logRef = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const el = logRef.current;
+    if (el) el.scrollTop = el.scrollHeight; // keep the newest step in view
+  }, [pos, vi]);
 
   useEffect(() => {
     if (!playing) return;
@@ -251,6 +262,55 @@ function Flow({ spec }: { spec: FlowSpec }) {
           );
         })}
       </ol>
+      <div className="dg-log" aria-live="polite">
+        <div className="dg-log-head">
+          <span>Event log · step by step, oldest first</span>
+          <span>
+            {Math.max(0, pos + 1)}/{v.path.length}
+          </span>
+        </div>
+        {spec.logNote && <div className="dg-log-note">{spec.logNote}</div>}
+        <ol ref={logRef}>
+          {pos < 0 ? (
+            <li className="dg-log-empty">Press ▶ Play or › — every step is written here, in the order it happens.</li>
+          ) : (
+            v.path.slice(0, pos + 1).map((id, i) => {
+              const n = byId.get(id)!;
+              const text = v.logs?.[i] ?? n.log;
+              const answer = v.answers?.[id];
+              return (
+                <li key={`${vi}-${i}`} className={i === pos ? 'cur' : ''}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPlaying(false);
+                      setPicked(null);
+                      setPos(i);
+                    }}
+                    title="Jump to this step"
+                  >
+                    <span className="dg-log-n">{i + 1}</span>
+                    <span className="dg-log-body">
+                      <b>{n.label}</b>
+                      {answer && <span className="dg-answer">{answer}</span>}
+                      {text && (
+                        <code className="dg-log-text">
+                          {text.split('\n').map((line, k) => (
+                            <span key={k} className={line.startsWith('//') ? 'c' : ''}>
+                              {line}
+                              {'\n'}
+                            </span>
+                          ))}
+                        </code>
+                      )}
+                    </span>
+                  </button>
+                </li>
+              );
+            })
+          )}
+        </ol>
+      </div>
     </Frame>
   );
 }
