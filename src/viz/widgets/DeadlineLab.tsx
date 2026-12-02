@@ -163,17 +163,22 @@ function Timeline({ req, deadline }: { req: Req; deadline: number }) {
                       top: 2,
                       bottom: 2,
                       borderRadius: 4,
-                      background: `color-mix(in srgb, ${TONE_COLOR[b.tone]} 55%, transparent)`,
+                      background: `color-mix(in srgb, ${TONE_COLOR[b.tone]} 45%, transparent)`,
                       border: `1px solid ${TONE_COLOR[b.tone]}`,
-                      fontSize: '0.62rem',
-                      lineHeight: '14px',
-                      paddingLeft: 4,
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
                     }}
+                  />
+                ))}
+              {req.bars
+                .filter((b) => b.row === row && b.label)
+                .map((b, i) => (
+                  // the label starts at the bar and may run past it; if it can't fit before the edge it is hidden, never cut
+                  <span
+                    key={`l${i}`}
+                    className="vz-fit"
+                    style={{ position: 'absolute', left: x(b.from), right: 0, top: 0, bottom: 0, paddingLeft: 5, fontSize: '0.64rem', lineHeight: '20px', fontWeight: 600, color: 'var(--text)', textShadow: '0 0 3px var(--bg-elev), 0 0 2px var(--bg-elev)', pointerEvents: 'none' }}
                   >
                     {b.label}
-                  </div>
+                  </span>
                 ))}
               <div style={{ position: 'absolute', left: x(deadline), top: -3, bottom: -3, width: 2, background: 'var(--pg-bad)' }} />
             </div>

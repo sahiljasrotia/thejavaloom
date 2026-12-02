@@ -191,7 +191,7 @@ export default function Idempotency() {
                 <g key={k}>
                   <line x1={x1} y1={y} x2={xEnd} y2={y} stroke={col} strokeWidth={1.8} markerEnd={x.lost ? undefined : 'url(#idem-arr)'} strokeDasharray={x.to < x.from ? '5 3' : undefined} />
                   {x.lost && (
-                    <text x={xEnd + 4} y={y + 4} fontSize={13}>
+                    <text x={xEnd + 4} y={y + 9} fontSize={12}>
                       ✂
                     </text>
                   )}

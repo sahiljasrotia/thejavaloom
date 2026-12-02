@@ -90,9 +90,25 @@
   font-size: 1.05rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.3;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* wrap long values instead of cutting them off */
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+.pg-metric.long {
+  grid-column: span 2; /* room for values like BearerTokenAuthentication */
+}
+.pg-metric.long b {
+  font-size: 0.86rem;
+  line-height: 1.25;
+}
+/* labels that don't fit their box are hidden rather than shown half cut (see useFitLabels) */
+.vz-fit {
   white-space: nowrap;
+  overflow: hidden;
+}
+.fit-hide {
+  color: transparent !important;
+  text-shadow: none !important;
 }
 .pg-metric span {
   font-size: 0.7rem;
@@ -1363,10 +1379,36 @@
   overflow: hidden;
 }
 .dg-seg span {
+  /* up to three lines; whole words only. Labels that still don't fit are hidden (fit-hide) and listed in .dg-seg-legend */
   display: block;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: normal;
+  line-height: 1.2;
+  max-height: 46px;
+}
+.dg-seg-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 8px;
+  font-size: 0.74rem;
+}
+.dg-seg-legend button {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.dg-seg-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 5px;
+  vertical-align: -1px;
 }
 .dg-seg:hover {
   filter: brightness(1.08);

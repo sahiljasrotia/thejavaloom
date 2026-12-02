@@ -149,7 +149,7 @@ export default function TestSuite() {
               const vis = (from: number, len: number) => Math.max(0, Math.min(len, s.t - from));
               return (
                 <div key={g.cls.name} style={{ display: 'grid', gridTemplateColumns: 'minmax(110px, 190px) 1fr', gap: 8, alignItems: 'center', marginBottom: 3 }}>
-                  <span className="vz-mono" style={{ fontSize: '0.68rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <span className="vz-mono" style={{ fontSize: '0.68rem', lineHeight: 1.25, overflowWrap: 'anywhere' }}>
                     {g.cls.name} <span style={{ color: 'var(--text-faint)' }}>{g.kind === 'unit' ? 'unit' : g.kind === 'web' ? '@WebMvc' : g.kind === 'jpa' ? '@DataJpa' : '@SBT'}</span>
                   </span>
                   <div style={{ position: 'relative', height: 14, background: 'var(--bg-soft)', borderRadius: 4 }}>

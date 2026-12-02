@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 
 /* ------------------------------------------------------------------ */
 /* Simulation primitives                                               */
@@ -238,6 +238,69 @@ export function Spark({
   );
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Text that must never be shown half cut                              */
+/* ------------------------------------------------------------------ */
+
+const FIT_SELECTOR = '.vz-bar > span, .vz-fit, .dg-seg > span';
+
+/**
+ * After every render (and on resize), hide labels that don't fit their box instead of letting
+ * them be cut in half. The segment/bar itself stays visible; its title/legend still names it.
+ * Returns how many labels are currently hidden.
+ */
+export function useFitLabels(root: RefObject<HTMLElement | null>, selector = FIT_SELECTOR, onChange?: (hidden: Set<Element>) => void) {
+  const [tick, setTick] = useState(0);
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const items = [...el.querySelectorAll<HTMLElement>(selector)];
+    items.forEach((x) => x.classList.remove('fit-hide')); // write
+    const over = items.filter((x) => x.textContent?.trim() && (x.scrollWidth > x.clientWidth + 1 || x.scrollHeight > x.clientHeight + 1)); // read
+    over.forEach((x) => x.classList.add('fit-hide')); // write
+    onChange?.(new Set(over));
+  });
+  useEffect(() => {
+    const el = root.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    let w = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth !== w) {
+        w = el.clientWidth;
+        setTick((t) => t + 1);
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [root]);
+  return tick;
+}
+
+/** A one-line label that falls back to a shorter form, then to no text, rather than being clipped. */
+export function FitText({ text, short, style, className }: { text: string; short?: string; style?: CSSProperties; className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [st, setSt] = useState({ text, lvl: 0, w: -1 });
+  const lvl = st.text === text ? st.lvl : 0;
+  const max = short && short !== text ? 2 : 1;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const w = el.clientWidth;
+    if (st.text !== text || st.w !== w) {
+      if (st.text !== text || st.lvl !== 0 || st.w !== w) setSt({ text, lvl: 0, w });
+      return;
+    }
+    if (el.scrollWidth > el.clientWidth + 1 && lvl < max) setSt({ text, lvl: lvl + 1, w });
+  });
+  const shown = lvl === 0 ? text : lvl === 1 && max === 2 ? short! : '';
+  return (
+    <span ref={ref} title={text} className={className} style={{ ...style, display: 'block', whiteSpace: 'nowrap', overflow: 'hidden' }}>
+      {shown || '\u00a0'}
+    </span>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* Playground shell                                                    */
 /* ------------------------------------------------------------------ */
@@ -286,9 +349,11 @@ export function Playground({ id, title, metrics, stage, controls, scenarios, log
   const [tag, setTag] = useState('all');
   const tags = scenarios ? ['all', ...Array.from(new Set(scenarios.map((s) => s.tag).filter(Boolean) as string[]))] : [];
   const shown = scenarios?.filter((s) => tag === 'all' || s.tag === tag) ?? [];
+  const root = useRef<HTMLDivElement>(null);
+  useFitLabels(root);
 
   return (
-    <div className="pg">
+    <div className="pg" ref={root}>
       <div className="pg-top">
         {sim ? (
           <div className="pg-transport">
@@ -323,7 +388,7 @@ export function Playground({ id, title, metrics, stage, controls, scenarios, log
         )}
         <div className="pg-metrics">
           {metrics.map((m) => (
-            <div key={m.label} className={`pg-metric ${m.tone ? `t-${m.tone}` : ''}`}>
+            <div key={m.label} className={`pg-metric ${m.tone ? `t-${m.tone}` : ''} ${typeof m.value === 'string' && m.value.length > 12 ? 'long' : ''}`}>
               <b>{m.value}</b>
               <span>{m.label}</span>
             </div>

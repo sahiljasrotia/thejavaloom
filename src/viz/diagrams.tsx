@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { renderInline } from '../markdown';
+import { useFitLabels } from './kit';
 
 /* ------------------------------------------------------------------ */
 /* Spec types (authored as JSON inside ```diagram fences)              */
@@ -593,6 +594,13 @@ function Segments({ spec }: { spec: SegmentsSpec }) {
   const total = v.segments.reduce((a, s) => a + s.size, 0);
   const maxTotal = Math.max(...spec.variants.map((x) => x.segments.reduce((a, s) => a + s.size, 0)));
   const seg = picked !== null ? v.segments[picked] : null;
+  // labels that don't fit their segment are hidden, and listed in a small legend instead
+  const barRef = useRef<HTMLDivElement>(null);
+  const [hidden, setHidden] = useState<number[]>([]);
+  useFitLabels(barRef, '.dg-seg > span', (set) => {
+    const idx = [...(barRef.current?.querySelectorAll('.dg-seg > span') ?? [])].flatMap((el, i) => (set.has(el) ? [i] : []));
+    setHidden((h) => (h.join() === idx.join() ? h : idx));
+  });
   return (
     <Frame
       title={spec.title}
@@ -623,7 +631,7 @@ function Segments({ spec }: { spec: SegmentsSpec }) {
         )
       }
     >
-      <div className="dg-seg-bar" style={{ width: `${(total / maxTotal) * 100}%` }}>
+      <div className="dg-seg-bar" ref={barRef} style={{ width: `${(total / maxTotal) * 100}%` }}>
         {v.segments.map((s, i) => (
           <button
             key={s.label + i}
@@ -637,6 +645,20 @@ function Segments({ spec }: { spec: SegmentsSpec }) {
           </button>
         ))}
       </div>
+      {hidden.length > 0 && (
+        <div className="dg-seg-legend">
+          {hidden.map((i) => {
+            const s = v.segments[i];
+            if (!s) return null;
+            return (
+              <button key={i} type="button" onClick={() => setPicked(i)}>
+                <i style={{ background: s.color ?? PALETTE[i % PALETTE.length] }} />
+                {s.text ?? s.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div className="dg-seg-total">
         total: <b>{total}</b> {spec.unit ?? ''}
       </div>

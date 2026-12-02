@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Btn, Group, Playground, Row, Seg, addLog, rand, useSim, type Scenario, type SimBase } from '../kit';
+import { Btn, Group, Playground, Row, Seg, addLog, rand, useSim, type Scenario, type SimBase, FitText } from '../kit';
 
 type HashMode = 'string' | 'bad' | 'sequential';
 interface Node {
@@ -245,27 +245,23 @@ export default function HashMapPlayground() {
                     overflow: 'hidden',
                   }}
                 >
-                  <span style={{ fontSize: 9, color: 'var(--text-faint)', fontFamily: 'var(--mono)' }}>
-                    {i}
-                    {tree ? ' 🌳' : ''}
-                  </span>
+                  <FitText text={`${i}${tree ? ' 🌳' : ''}`} short={tree ? '🌳' : undefined} style={{ fontSize: 9, lineHeight: '12px', color: 'var(--text-faint)', fontFamily: 'var(--mono)' }} />
                   {bin.slice(0, cols > 16 ? 3 : 5).map((n) => (
-                    <span
+                    <FitText
                       key={n.id}
+                      text={n.label}
+                      short={n.label.includes('-') ? n.label.split('-').pop() : undefined}
                       style={{
                         fontSize: 9,
+                        lineHeight: '13px',
+                        minHeight: 13,
                         fontFamily: 'var(--mono)',
                         borderRadius: 3,
                         padding: '0 2px',
                         background: n.mutated ? 'var(--expert-bg)' : 'color-mix(in srgb, var(--pg-accent) 30%, var(--bg-elev))',
                         color: n.mutated ? 'var(--expert)' : 'var(--text)',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
                       }}
-                    >
-                      {n.label}
-                    </span>
+                    />
                   ))}
                   {bin.length > (cols > 16 ? 3 : 5) && <span style={{ fontSize: 9, color: 'var(--text-muted)' }}>+{bin.length - (cols > 16 ? 3 : 5)}</span>}
                 </div>
