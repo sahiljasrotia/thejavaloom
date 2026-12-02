@@ -297,7 +297,7 @@ function Direction({ title, writer, writerVals, reader, enumNames }: { title: st
             return (
               <tr key={f.name}>
                 <td className="vz-mono">{f.name}</td>
-                <td className="vz-mono" style={{ overflowWrap: 'anywhere' }}>{f.value}</td>
+                <td className="vz-mono" style={{ overflowWrap: 'break-word', minWidth: 64 }}>{f.value}</td>
                 <td>
                   <span className={`vz-cell ${TONE[j.h]}`} title={j.note} style={{ fontSize: '0.66rem' }}>
                     {LABEL[j.h]}

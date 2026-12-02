@@ -42,7 +42,8 @@ const init = (cfg: Cfg = DEF): S => ({ tick: 0, log: [], cfg, load: 0, recent: [
 
 function simulate(c: Cfg, load: number): Req {
   const D = c.deadline;
-  const queue = load > 0.75 ? 1 + (load - 0.75) * 6 : 1; // queueing delay as inventory saturates
+  // queueing delay as inventory saturates: calls wait for a worker (latency grows, work doesn't)
+  const queue = load > 0.75 ? Math.min(4, 1 + (load - 0.75) * 6) : 1;
   const bars: Bar[] = [];
   const gwStart = 1;
   const ordStart = gwStart + 20;
@@ -56,20 +57,21 @@ function simulate(c: Cfg, load: number): Req {
     if (c.propagate && t >= D) break;
     invCalls++;
     const slow = Math.random() * 100 < c.slowPct;
-    const work = Math.round(c.invLatency * (slow ? 6 : 1) * (0.8 + Math.random() * 0.4) * queue);
+    const service = c.invLatency * (slow ? 6 : 1) * (0.8 + Math.random() * 0.4); // CPU/DB time
+    const work = Math.round(service * queue); // what the caller waits, including queueing
     const attemptDeadline = c.propagate ? Math.min(t + c.hopTimeout, D) : t + c.hopTimeout;
     const done = t + work + 2;
     if (done <= attemptDeadline) {
-      busy += work;
-      wasted += Math.max(0, t + work - Math.max(t, D));
+      busy += service;
+      wasted += Math.max(0, t + work - Math.max(t, D)) / queue;
       bars.push({ row: `inventory #${attempt + 1}`, from: t, to: t + work, tone: done + 7 <= D ? 'ok' : 'warn', label: done + 7 <= D ? `${work} ms` : `${work} ms · too late` });
       result = { ok: true, at: done };
       break;
     }
     // the attempt times out: the stream is cancelled; inventory stops only if it checks for cancellation
     const end = c.cancelAware ? attemptDeadline : t + work;
-    busy += end - t;
-    wasted += Math.max(0, end - Math.max(t, D));
+    busy += Math.min(service, (end - t) / queue);
+    wasted += Math.max(0, end - Math.max(t, D)) / queue;
     bars.push({ row: `inventory #${attempt + 1}`, from: t, to: end, tone: 'bad', label: c.cancelAware ? 'cancelled' : `${work} ms, result dropped` });
     result = { ok: false, at: attemptDeadline };
     t = attemptDeadline + 20; // back-off before the next attempt
@@ -229,8 +231,8 @@ export default function DeadlineLab() {
       id: 'storm',
       label: 'Lost deadline + 3 retries → overload',
       tag: 'failure',
-      note: 'Orders doesn’t know the client’s deadline, so it keeps retrying (250 ms per attempt, up to 4 attempts) long after the client gave up. Inventory saturates, queueing slows the fast calls too, and success collapses.',
-      run: () => runWith({ slowPct: 30, propagate: false, hopTimeout: 250, retries: 3 }),
+      note: 'Orders doesn’t know the client’s deadline, so it keeps retrying (250 ms per attempt, up to 4 attempts) long after the client gave up — and inventory never checks for cancellation, so every abandoned attempt still runs to the end. Inventory saturates, queueing pushes even the fast calls past 250 ms, and success collapses.',
+      run: () => runWith({ slowPct: 40, propagate: false, hopTimeout: 250, retries: 3, cancelAware: false }),
     },
     { id: 'tight', label: 'Deadline tighter than normal latency', tag: 'gotcha', note: 'A 110 ms budget is below the normal end-to-end time (~150 ms), so healthy requests fail too. Deadlines come from SLOs and measured p99s, not guesses.', run: () => runWith({ deadline: 110 }) },
     {
