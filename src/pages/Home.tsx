@@ -71,7 +71,7 @@ export function Home() {
         <div className="section-head">
           <h2>Learning tracks</h2>
           <Link to="/roadmap" className="muted-link">
-            See the 6-week plan →
+            See the 7-week plan →
           </Link>
         </div>
         <div className="track-grid">

@@ -38,7 +38,21 @@ const CATEGORY_META: Record<string, Omit<Category, 'topics'>> = {
     accent: '#a35cff',
     blurb: 'Sagas, outbox, resilience, Kafka, caching and the platform decisions behind real distributed systems.',
   },
-  '06-design-leadership': {
+  '06-grpc': {
+    id: 'grpc',
+    title: 'gRPC & Protobuf',
+    icon: '🔌',
+    accent: '#db2777',
+    blurb: 'Protobuf encoding and schema evolution, gRPC services in Spring Boot, deadlines, error codes, streaming and load balancing in production.',
+  },
+  '07-aws': {
+    id: 'aws',
+    title: 'Java on AWS',
+    icon: '☁️',
+    accent: '#0891b2',
+    blurb: 'Lambda vs containers for the JVM, SQS/SNS/DynamoDB patterns, IAM, networking, multi-AZ resilience and cost — the AWS questions Java seniors get.',
+  },
+  '08-design-leadership': {
     id: 'design-leadership',
     title: 'Design & Leadership',
     icon: '🧭',

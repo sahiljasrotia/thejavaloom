@@ -40,6 +40,13 @@ const PLAN: { week: string; theme: string; goal: string; slugs: string[]; drill:
   },
   {
     week: 'Week 6',
+    theme: 'gRPC & AWS',
+    goal: 'Show you can run Java services across the wire and in the cloud: contracts, deadlines, IAM, queues and cold starts.',
+    slugs: ['grpc-protobuf', 'grpc-spring-boot', 'grpc-production', 'aws-compute-java', 'aws-messaging-data', 'aws-security-resilience'],
+    drill: 'Evolve a .proto with buf breaking in CI; propagate deadlines across two gRPC hops; build an idempotent SQS consumer with a DLQ; enable SnapStart on a Spring Boot Lambda and measure.',
+  },
+  {
+    week: 'Week 7',
     theme: 'Design rounds & leadership',
     goal: 'Drive system design sessions and tell crisp, quantified leadership stories.',
     slugs: ['design-patterns', 'system-design-java', 'leadership-behavioral'],
@@ -61,7 +68,7 @@ export function Roadmap() {
   return (
     <div className="page">
       <header className="page-header">
-        <h1>6-week senior prep roadmap</h1>
+        <h1>7-week senior prep roadmap</h1>
         <p className="lede">
           A focused plan for experienced engineers: ~1–1.5 hours on weekdays plus a hands-on drill each weekend.
           Short on time? Weeks 2, 3 and 5 are where senior Java/Spring loops are won or lost.
