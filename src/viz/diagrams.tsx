@@ -344,7 +344,11 @@ function States({ spec }: { spec: StatesSpec }) {
     setHistory([spec.start]);
   };
 
-  const edge = (t: Transition, k: number) => {
+  // Box width fits its label, so long names like TRANSIENT_FAILURE stay inside their box.
+  const nodeW = (id: string) => Math.max(NW, Math.round(byId.get(id)!.label.length * 7.6 + 28));
+
+  // Pass 1: edge geometry.
+  const geo = spec.transitions.map((t) => {
     const a = byId.get(t.from)!;
     const b = byId.get(t.to)!;
     const reverse = spec.transitions.some((o) => o.from === t.to && o.to === t.from);
@@ -355,35 +359,69 @@ function States({ spec }: { spec: StatesSpec }) {
     const nx = -dy / len;
     const ny = dx / len;
     // clip a line from a node centre towards (tx, ty) at the node's rounded-box border
-    const clip = (x: number, y: number, tx: number, ty: number) => {
+    const clip = (id: string, x: number, y: number, tx: number, ty: number) => {
       const ddx = tx - x;
       const ddy = ty - y;
-      const k = Math.min((NW / 2 + 4) / Math.max(Math.abs(ddx), 1e-6), (NH / 2 + 4) / Math.max(Math.abs(ddy), 1e-6));
+      const k = Math.min((nodeW(id) / 2 + 4) / Math.max(Math.abs(ddx), 1e-6), (NH / 2 + 4) / Math.max(Math.abs(ddy), 1e-6));
       return [x + ddx * Math.min(k, 1), y + ddy * Math.min(k, 1)];
     };
     const cx = (a.x + b.x) / 2 + nx * bend;
     const cy = (a.y + b.y) / 2 + ny * bend;
-    const [sx, sy] = clip(a.x, a.y, cx, cy);
-    const [ex, ey] = clip(b.x, b.y, cx, cy);
-    // place the label beside the curve, on its outer side
-    const off = bend === 0 ? -13 : Math.sign(bend) * 12;
-    const mx = (sx + 2 * cx + ex) / 4;
-    const my = (sy + 2 * cy + ey) / 4;
-    let side = off;
-    // keep side labels inside the canvas: flip to the other side of the edge near the borders
-    const labelW = t.label.length * 6.4;
-    if (Math.abs(nx) > 0.35 && nx * side > 0 && mx + nx * side + labelW > W) side = -side;
-    if (Math.abs(nx) > 0.35 && nx * side < 0 && mx + nx * side - labelW < 0) side = -side;
-    const lx = mx + nx * side;
-    const ly = my + ny * side;
-    const anchor = Math.abs(nx) > 0.35 ? (nx * side > 0 ? 'start' : 'end') : 'middle';
-    const active = last === t;
-    const avail = t.from === cur;
+    const [sx, sy] = clip(t.from, a.x, a.y, cx, cy);
+    const [ex, ey] = clip(t.to, b.x, b.y, cx, cy);
+    return { t, bend, nx, ny, sx, sy, cx, cy, ex, ey };
+  });
+
+  // Pass 2: place each label at the best nearby spot that avoids boxes, other labels and the canvas edge.
+  type Box = { l: number; r: number; t: number; b: number };
+  const hit = (p: Box, q: Box) => p.l < q.r && p.r > q.l && p.t < q.b && p.b > q.t;
+  const nodeBoxes: Box[] = spec.states.map((s) => ({ l: s.x - nodeW(s.id) / 2 - 3, r: s.x + nodeW(s.id) / 2 + 3, t: s.y - NH / 2 - 3, b: s.y + NH / 2 + 3 }));
+  const placed: Box[] = [];
+  const labels = geo.map((g) => {
+    const w = g.t.label.length * 6.5 + 6;
+    const pref = g.bend === 0 ? -1 : Math.sign(g.bend);
+    let best: { x: number; y: number; anchor: 'start' | 'end' | 'middle'; box: Box; score: number } | null = null;
+    for (const [i, tt] of [0.5, 0.4, 0.6, 0.3, 0.7, 0.22, 0.78].entries()) {
+      // point on the quadratic curve
+      const px = (1 - tt) ** 2 * g.sx + 2 * (1 - tt) * tt * g.cx + tt ** 2 * g.ex;
+      const py = (1 - tt) ** 2 * g.sy + 2 * (1 - tt) * tt * g.cy + tt ** 2 * g.ey;
+      for (const side of [pref, -pref]) {
+        for (const dist of [12, 20, 30]) {
+          const x = px + g.nx * side * dist;
+          const y = py + g.ny * side * dist;
+          const anchor: 'start' | 'end' | 'middle' = Math.abs(g.nx) > 0.35 ? (g.nx * side > 0 ? 'start' : 'end') : 'middle';
+          const l = anchor === 'start' ? x : anchor === 'end' ? x - w : x - w / 2;
+          const box = { l, r: l + w, t: y - 7, b: y + 7 };
+          let score = i * 2 + (side === pref ? 0 : 3) + (dist - 12) / 4;
+          if (box.l < 2 || box.r > W - 2 || box.t < 2 || box.b > H - 2) score += 100;
+          if (nodeBoxes.some((n) => hit(box, n))) score += 200;
+          if (placed.some((q) => hit(box, q))) score += 150;
+          if (!best || score < best.score) best = { x, y, anchor, box, score };
+        }
+      }
+    }
+    placed.push(best!.box);
+    return best!;
+  });
+
+  const edge = (g: (typeof geo)[number], k: number) => {
+    const active = last === g.t;
+    const avail = g.t.from === cur;
     return (
-      <g key={k} className={`dg-edge ${active ? 'active' : ''} ${avail ? 'avail' : ''}`} onClick={() => avail && fire(t)} style={{ cursor: avail ? 'pointer' : 'default' }}>
-        <path d={`M${sx},${sy} Q${cx},${cy} ${ex},${ey}`} fill="none" markerEnd={`url(#dg-arr-${active ? 'a' : avail ? 'v' : 'n'})`} />
-        <text x={lx} y={ly + 4} textAnchor={anchor}>
-          {t.label}
+      <g key={k} className={`dg-edge ${active ? 'active' : ''} ${avail ? 'avail' : ''}`} onClick={() => avail && fire(g.t)} style={{ cursor: avail ? 'pointer' : 'default' }}>
+        <path d={`M${g.sx},${g.sy} Q${g.cx},${g.cy} ${g.ex},${g.ey}`} fill="none" markerEnd={`url(#dg-arr-${active ? 'a' : avail ? 'v' : 'n'})`} />
+      </g>
+    );
+  };
+  // labels are drawn last, on top of every box and line, with a halo in the background colour
+  const edgeLabel = (g: (typeof geo)[number], k: number) => {
+    const active = last === g.t;
+    const avail = g.t.from === cur;
+    const p = labels[k];
+    return (
+      <g key={`l${k}`} className={`dg-edge dg-edge-label ${active ? 'active' : ''} ${avail ? 'avail' : ''}`} onClick={() => avail && fire(g.t)} style={{ cursor: avail ? 'pointer' : 'default' }}>
+        <text x={p.x} y={p.y + 4} textAnchor={p.anchor}>
+          {g.t.label}
         </text>
       </g>
     );
@@ -455,15 +493,16 @@ function States({ spec }: { spec: StatesSpec }) {
             </marker>
           ))}
         </defs>
-        {spec.transitions.map(edge)}
+        {geo.map(edge)}
         {spec.states.map((s) => (
           <g key={s.id} className={`dg-state ${s.id === cur ? 'cur' : ''} t-${s.tone ?? 'none'}`} onClick={() => setPicked(s.id)} style={{ cursor: 'pointer' }}>
-            <rect x={s.x - NW / 2} y={s.y - NH / 2} width={NW} height={NH} rx={NH / 2} />
+            <rect x={s.x - nodeW(s.id) / 2} y={s.y - NH / 2} width={nodeW(s.id)} height={NH} rx={NH / 2} />
             <text x={s.x} y={s.y + 4} textAnchor="middle">
               {s.label}
             </text>
           </g>
         ))}
+        {geo.map(edgeLabel)}
       </svg>
     </Frame>
   );

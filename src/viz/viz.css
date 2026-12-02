@@ -1177,6 +1177,11 @@
   font-size: 10.5px;
   fill: var(--text-faint);
   font-family: var(--mono);
+  /* halo so labels stay readable where they cross lines */
+  paint-order: stroke;
+  stroke: var(--bg-elev);
+  stroke-width: 4px;
+  stroke-linejoin: round;
 }
 .dg-edge.avail path {
   stroke: var(--link);
