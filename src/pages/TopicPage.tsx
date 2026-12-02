@@ -16,6 +16,37 @@ class VizBoundary extends Component<{ children: ReactNode }, { err: boolean }> {
   }
 }
 
+/* ---- Saved lesson position (per topic) + "show all steps" preference ---- */
+const LESSON_KEY = 'jl-lesson-v1';
+const SHOW_ALL_KEY = 'jl-show-all-v1';
+interface SavedLesson {
+  step: number;
+  visited: number[];
+}
+function loadLessons(): Record<string, SavedLesson> {
+  try {
+    return JSON.parse(localStorage.getItem(LESSON_KEY) || '{}');
+  } catch {
+    return {};
+  }
+}
+function saveLesson(slug: string, step: number, visited: Set<number>) {
+  try {
+    const all = loadLessons();
+    all[slug] = { step, visited: [...visited].sort((a, b) => a - b) };
+    localStorage.setItem(LESSON_KEY, JSON.stringify(all));
+  } catch {
+    /* storage unavailable: position just isn't remembered */
+  }
+}
+function loadShowAll(): boolean {
+  try {
+    return localStorage.getItem(SHOW_ALL_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 interface Step {
   id: string;
   title: string;
@@ -29,7 +60,17 @@ export function TopicPage() {
   const { done } = useProgress();
   const [step, setStep] = useState(0);
   const [visited, setVisited] = useState<Set<number>>(new Set([0]));
-  const [showAll, setShowAll] = useState(false);
+  const [showAll, setShowAllState] = useState(loadShowAll);
+  const setShowAll = (f: (b: boolean) => boolean) =>
+    setShowAllState((b) => {
+      const next = f(b);
+      try {
+        localStorage.setItem(SHOW_ALL_KEY, next ? '1' : '0');
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
   const [tab, setTab] = useState<'viz' | 'map'>('viz');
   const [allOpen, setAllOpen] = useState<boolean | undefined>(undefined);
 
@@ -99,9 +140,16 @@ export function TopicPage() {
     if (!ref) return;
     progress.visit(ref.topic.slug);
     document.title = `${ref.topic.title} · The Java Loom`;
-    const start = location.hash === '#questions' ? ref.topic.sections.length + 1 : 0;
+    // Resume where the reader left off in this lesson (a #questions link still wins).
+    const last = ref.topic.sections.length + 1;
+    const saved = loadLessons()[ref.topic.slug];
+    const clampStep = (n: number) => Math.max(0, Math.min(last, Math.floor(Number(n) || 0)));
+    const start = location.hash === '#questions' ? last : clampStep(saved?.step ?? 0);
+    const seen = new Set<number>((saved?.visited ?? []).map(clampStep));
+    seen.add(start);
     setStep(start);
-    setVisited(new Set([start]));
+    setVisited(seen);
+    saveLesson(ref.topic.slug, start, seen);
     setTab('viz');
     setAllOpen(undefined);
     return () => {
@@ -111,8 +159,10 @@ export function TopicPage() {
 
   const go = (i: number, scroll = true) => {
     const n = Math.max(0, Math.min(steps.length - 1, i));
+    const seen = new Set(visited).add(n);
     setStep(n);
-    setVisited((v) => new Set(v).add(n));
+    setVisited(seen);
+    if (ref) saveLesson(ref.topic.slug, n, seen);
     if (scroll) document.getElementById('lesson-steps')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -206,6 +256,21 @@ export function TopicPage() {
             <span className="muted small">
               Step {step + 1} of {steps.length} · use ← → keys
             </span>
+            {!showAll && step > 0 && (
+              <button
+                type="button"
+                className="btn small"
+                title="Go back to step 1 and clear the ticks for this lesson"
+                onClick={() => {
+                  const fresh = new Set([0]);
+                  setStep(0);
+                  setVisited(fresh);
+                  saveLesson(topic.slug, 0, fresh);
+                }}
+              >
+                ↺ Start over
+              </button>
+            )}
             <button type="button" className="btn small" onClick={() => setShowAll((s) => !s)}>
               {showAll ? 'One step at a time' : 'Show all steps'}
             </button>
