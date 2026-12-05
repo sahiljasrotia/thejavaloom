@@ -4,10 +4,10 @@ Interview prep for **senior Java & Spring Boot engineers (9+ years)**. Instead o
 
 ## Features
 
-- **37 interactive playgrounds, one per lesson.** Learn by breaking things: leak memory until G1 gives up, race threads on `count++`, deadlock a transfer, starve a `ThreadPoolExecutor`, pin virtual threads, lose an update between two transactions, trigger N+1 queries, kill a Kafka consumer mid-batch, start a retry storm, stampede a cache, reuse a Protobuf field number, drop a gRPC deadline, pin gRPC traffic to one pod, cold-start a Lambda, duplicate an SQS message, debug an IAM deny, ship a 1 MB image layer instead of 240 MB, drop requests during a rolling deploy, throttle a JVM with a CPU limit. Each has Run/Step/Reset, live metrics, an event log, controls, and preset *break-it scenarios* that explain what to watch for.
+- **40 interactive playgrounds, one per lesson.** Learn by breaking things: leak memory until G1 gives up, race threads on `count++`, deadlock a transfer, starve a `ThreadPoolExecutor`, pin virtual threads, lose an update between two transactions, trigger N+1 queries, kill a Kafka consumer mid-batch, start a retry storm, stampede a cache, grow an ArrayList, sift a heap, evict from an LRU, unbalance a tree, lose updates on a ConcurrentHashMap, reuse a Protobuf field number, drop a gRPC deadline, pin gRPC traffic to one pod, cold-start a Lambda, duplicate an SQS message, debug an IAM deny, ship a 1 MB image layer instead of 240 MB, drop requests during a rolling deploy, throttle a JVM with a CPU limit. Each has Run/Step/Reset, live metrics, an event log, controls, and preset *break-it scenarios* that explain what to watch for.
 - **Lessons as steppers**: each topic walks section by section (← → keys), ending with senior signals and *Check yourself* questions
-- **37 deep-dive topics** in 9 tracks, each with diagrams, production-grade code, a *"what interviewers expect at 9+ years"* section and common pitfalls
-- **187 senior-level interview questions** with model answers, tagged Core / Advanced / Expert
+- **40 deep-dive topics** in 9 tracks, each with diagrams, production-grade code, a *"what interviewers expect at 9+ years"* section and common pitfalls
+- **205 senior-level interview questions** with model answers, tagged Core / Advanced / Expert
 - **Question bank** with search, filters by track and level, and bookmarks
 - **Practice mode**: flashcards you rate *Got it* or *Review again*, with keyboard shortcuts
 - **8-week roadmap** with a hands-on drill each weekend
@@ -16,7 +16,7 @@ Interview prep for **senior Java & Spring Boot engineers (9+ years)**. Instead o
 
 | Track | Topics |
 |---|---|
-| ☕ Core Java & JVM | JVM architecture & memory, GC tuning, collections internals, modern Java 8→25, object contracts/generics/exceptions |
+| ☕ Core Java & JVM | JVM architecture & memory, GC tuning, HashMap internals, lists/deques/priority queues, LinkedHashMap/TreeMap & specialised maps, concurrent collections & iterators, modern Java 8→25, object contracts/generics/exceptions |
 | 🧵 Concurrency | Java Memory Model, locks & synchronizers, executors & pool sizing, CompletableFuture, virtual threads |
 | 🌱 Spring Internals | IoC & bean lifecycle, AOP & proxies, transactions, Boot auto-configuration |
 | 🚀 Spring Boot in Production | REST API design, JPA/Hibernate performance, Security/OAuth2/JWT, testing, observability, performance tuning |

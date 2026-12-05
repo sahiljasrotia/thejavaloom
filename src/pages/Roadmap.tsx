@@ -6,15 +6,15 @@ const PLAN: { week: string; theme: string; goal: string; slugs: string[]; drill:
   {
     week: 'Week 1',
     theme: 'JVM foundations',
-    goal: 'Explain memory, GC and collections at the level of production incidents.',
-    slugs: ['jvm-architecture-memory', 'garbage-collection', 'collections-internals', 'object-contracts-generics'],
+    goal: 'Explain memory, GC and every major collection at the level of production incidents.',
+    slugs: ['jvm-architecture-memory', 'garbage-collection', 'collections-internals', 'lists-deques-queues', 'ordered-sorted-maps', 'object-contracts-generics'],
     drill: 'Read a real GC log; take and analyse a heap dump of a toy app with Eclipse MAT.',
   },
   {
     week: 'Week 2',
     theme: 'Concurrency & modern Java',
     goal: 'Reason about visibility, contention and async composition without hand-waving.',
-    slugs: ['java-memory-model', 'locks-synchronizers', 'executors-thread-pools', 'completablefuture', 'virtual-threads', 'modern-java'],
+    slugs: ['java-memory-model', 'locks-synchronizers', 'concurrent-collections', 'executors-thread-pools', 'completablefuture', 'virtual-threads', 'modern-java'],
     drill: 'Write a bounded producer–consumer, a fan-out with timeouts, and a virtual-thread load test.',
   },
   {

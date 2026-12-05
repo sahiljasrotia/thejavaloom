@@ -1,6 +1,6 @@
 ---
 slug: collections-internals
-title: Collections Internals
+title: Collections Internals: HashMap & Friends
 level: Advanced
 readTime: 18
 tags: HashMap, ConcurrentHashMap, ArrayList, TreeMap, fail-fast
@@ -27,6 +27,8 @@ summary: HashMap treeification, ConcurrentHashMap's lock-free reads, ArrayList g
 2. Need sorted keys or range queries? `TreeMap`.
 3. Need a list you index into? `ArrayList`. Need a queue or stack? `ArrayDeque`.
 4. Read-mostly, rarely modified, shared between threads? `CopyOnWriteArrayList` or an immutable `List.of`.
+
+**This lesson goes deep on `HashMap`.** The next three lessons cover the rest, each with its own playground: *Lists, Deques & Priority Queues* (ArrayList, LinkedList, ArrayDeque, PriorityQueue), *Ordered & Sorted Maps* (LinkedHashMap LRU, TreeMap's red-black tree, EnumMap and friends) and *Concurrent Collections & Iterators* (ConcurrentHashMap in practice, copy-on-write, blocking queues, iterator contracts).
 
 ## Key terms
 
