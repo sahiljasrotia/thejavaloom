@@ -1,16 +1,16 @@
 # The Java Loom
 
-Interview prep for **senior Java & Spring Boot engineers (9+ years)**. Instead of "what is a HashMap?" trivia, it goes deep on internals, production experience and design judgement: JVM, concurrency, Spring internals, production Spring Boot, distributed systems, gRPC, AWS, system design and leadership.
+Interview prep for **senior Java & Spring Boot engineers (9+ years)**. Instead of "what is a HashMap?" trivia, it goes deep on internals, production experience and design judgement: JVM, concurrency, Spring internals, production Spring Boot, distributed systems, gRPC, AWS, Docker & Kubernetes, system design and leadership.
 
 ## Features
 
-- **34 interactive playgrounds, one per lesson.** Learn by breaking things: leak memory until G1 gives up, race threads on `count++`, deadlock a transfer, starve a `ThreadPoolExecutor`, pin virtual threads, lose an update between two transactions, trigger N+1 queries, kill a Kafka consumer mid-batch, start a retry storm, stampede a cache, reuse a Protobuf field number, drop a gRPC deadline, pin gRPC traffic to one pod, cold-start a Lambda, duplicate an SQS message, debug an IAM deny. Each has Run/Step/Reset, live metrics, an event log, controls, and preset *break-it scenarios* that explain what to watch for.
+- **37 interactive playgrounds, one per lesson.** Learn by breaking things: leak memory until G1 gives up, race threads on `count++`, deadlock a transfer, starve a `ThreadPoolExecutor`, pin virtual threads, lose an update between two transactions, trigger N+1 queries, kill a Kafka consumer mid-batch, start a retry storm, stampede a cache, reuse a Protobuf field number, drop a gRPC deadline, pin gRPC traffic to one pod, cold-start a Lambda, duplicate an SQS message, debug an IAM deny, ship a 1 MB image layer instead of 240 MB, drop requests during a rolling deploy, throttle a JVM with a CPU limit. Each has Run/Step/Reset, live metrics, an event log, controls, and preset *break-it scenarios* that explain what to watch for.
 - **Lessons as steppers**: each topic walks section by section (← → keys), ending with senior signals and *Check yourself* questions
-- **34 deep-dive topics** in 8 tracks, each with diagrams, production-grade code, a *"what interviewers expect at 9+ years"* section and common pitfalls
-- **169 senior-level interview questions** with model answers, tagged Core / Advanced / Expert
+- **37 deep-dive topics** in 9 tracks, each with diagrams, production-grade code, a *"what interviewers expect at 9+ years"* section and common pitfalls
+- **187 senior-level interview questions** with model answers, tagged Core / Advanced / Expert
 - **Question bank** with search, filters by track and level, and bookmarks
 - **Practice mode**: flashcards you rate *Got it* or *Review again*, with keyboard shortcuts
-- **7-week roadmap** with a hands-on drill each weekend
+- **8-week roadmap** with a hands-on drill each weekend
 - Progress tracking (saved in the browser), `⌘K` / `Ctrl+K` search, light and dark themes, works on phones
 - **Installable PWA**: install from the browser ("Install app" button or the browser menu), works fully offline once loaded, and prompts you when a new version is deployed
 
@@ -23,6 +23,7 @@ Interview prep for **senior Java & Spring Boot engineers (9+ years)**. Instead o
 | 🕸️ Microservices & Distributed | Saga/outbox/CQRS, resilience, Spring Cloud & platform, Kafka, caching & Redis |
 | 🔌 gRPC & Protobuf | Protobuf encoding & schema evolution, gRPC services in Spring Boot (deadlines, status codes, interceptors, testing), gRPC in production (load balancing, keepalive, streaming) |
 | ☁️ Java on AWS | Lambda vs containers & cold starts (SnapStart), SQS/SNS/EventBridge & DynamoDB patterns, IAM, networking & multi-AZ resilience |
+| 🐳 Docker & Kubernetes | Docker images for Java (layers, multi-stage, base images, PID 1, start-up), Kubernetes for Spring Boot (rollouts, termination, PDBs, config), JVM resources on Kubernetes (requests/limits, throttling, ActiveProcessorCount, HPA) |
 | 🧭 Design & Leadership | Design patterns, system design rounds, leadership & behavioral |
 
 ## Run locally

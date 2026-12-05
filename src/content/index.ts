@@ -52,7 +52,14 @@ const CATEGORY_META: Record<string, Omit<Category, 'topics'>> = {
     accent: '#0891b2',
     blurb: 'Lambda vs containers for the JVM, SQS/SNS/DynamoDB patterns, IAM, networking, multi-AZ resilience and cost — the AWS questions Java seniors get.',
   },
-  '08-design-leadership': {
+  '08-containers': {
+    id: 'containers',
+    title: 'Docker & Kubernetes',
+    icon: '🐳',
+    accent: '#4f46e5',
+    blurb: 'Small, fast, cache-friendly Java images, zero-downtime rollouts on Kubernetes, and sizing the JVM for requests, limits and autoscaling.',
+  },
+  '09-design-leadership': {
     id: 'design-leadership',
     title: 'Design & Leadership',
     icon: '🧭',

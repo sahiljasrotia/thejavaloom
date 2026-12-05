@@ -30,7 +30,7 @@ export default defineConfig({
         shortcuts: [
           { name: 'Practice flashcards', url: '/practice', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
           { name: 'Question bank', url: '/questions', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
-          { name: '7-week roadmap', url: '/roadmap', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
+          { name: '8-week roadmap', url: '/roadmap', icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }] },
         ],
       },
       workbox: {

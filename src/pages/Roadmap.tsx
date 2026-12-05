@@ -47,6 +47,13 @@ const PLAN: { week: string; theme: string; goal: string; slugs: string[]; drill:
   },
   {
     week: 'Week 7',
+    theme: 'Docker & Kubernetes',
+    goal: 'Ship Java services as small, fast images and run them on Kubernetes without dropped requests or CPU surprises.',
+    slugs: ['docker-java-images', 'kubernetes-spring-boot', 'jvm-resources-kubernetes'],
+    drill: 'Turn a fat-jar Dockerfile into a layered multi-stage build and compare pushed MB; run a rolling deploy under load with and without a preStop hook; measure CFS throttling with and without a CPU limit.',
+  },
+  {
+    week: 'Week 8',
     theme: 'Design rounds & leadership',
     goal: 'Drive system design sessions and tell crisp, quantified leadership stories.',
     slugs: ['design-patterns', 'system-design-java', 'leadership-behavioral'],
@@ -68,7 +75,7 @@ export function Roadmap() {
   return (
     <div className="page">
       <header className="page-header">
-        <h1>7-week senior prep roadmap</h1>
+        <h1>8-week senior prep roadmap</h1>
         <p className="lede">
           A focused plan for experienced engineers: ~1–1.5 hours on weekdays plus a hands-on drill each weekend.
           Short on time? Weeks 2, 3 and 5 are where senior Java/Spring loops are won or lost.
