@@ -7,7 +7,7 @@ const PLAN: { week: string; theme: string; goal: string; slugs: string[]; drill:
     week: 'Week 1',
     theme: 'JVM foundations',
     goal: 'Explain memory, GC and every major collection at the level of production incidents.',
-    slugs: ['jvm-architecture-memory', 'garbage-collection', 'collections-internals', 'lists-deques-queues', 'ordered-sorted-maps', 'object-contracts-generics'],
+    slugs: ['jvm-architecture-memory', 'garbage-collection', 'collections-internals', 'hashmap-vs-concurrenthashmap', 'lists-deques-queues', 'ordered-sorted-maps', 'object-contracts-generics'],
     drill: 'Read a real GC log; take and analyse a heap dump of a toy app with Eclipse MAT.',
   },
   {

@@ -28,7 +28,7 @@ summary: HashMap treeification, ConcurrentHashMap's lock-free reads, ArrayList g
 3. Need a list you index into? `ArrayList`. Need a queue or stack? `ArrayDeque`.
 4. Read-mostly, rarely modified, shared between threads? `CopyOnWriteArrayList` or an immutable `List.of`.
 
-**This lesson goes deep on `HashMap`.** The next three lessons cover the rest, each with its own playground: *Lists, Deques & Priority Queues* (ArrayList, LinkedList, ArrayDeque, PriorityQueue), *Ordered & Sorted Maps* (LinkedHashMap LRU, TreeMap's red-black tree, EnumMap and friends) and *Concurrent Collections & Iterators* (ConcurrentHashMap in practice, copy-on-write, blocking queues, iterator contracts).
+**This lesson goes deep on `HashMap`.** The next lesson, *HashMap vs ConcurrentHashMap*, compares it with its thread-safe twin; the three after that cover the rest, each with its own playground: *Lists, Deques & Priority Queues* (ArrayList, LinkedList, ArrayDeque, PriorityQueue), *Ordered & Sorted Maps* (LinkedHashMap LRU, TreeMap's red-black tree, EnumMap and friends) and *Concurrent Collections & Iterators* (ConcurrentHashMap in practice, copy-on-write, blocking queues, iterator contracts).
 
 ## Key terms
 

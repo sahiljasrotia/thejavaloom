@@ -12,6 +12,7 @@ export const VIZ: Record<string, VizEntry> = {
   'jvm-architecture-memory': { label: 'Container memory budget', kind: 'lab', Component: L(() => import('./widgets/MemoryBudget')) },
   'garbage-collection': { label: 'GC playground', kind: 'playground', Component: L(() => import('./widgets/GcPlayground')) },
   'collections-internals': { label: 'HashMap playground', kind: 'playground', Component: L(() => import('./widgets/HashMapPlayground')) },
+  'hashmap-vs-concurrenthashmap': { label: 'HashMap vs ConcurrentHashMap lab', kind: 'playground', Component: L(() => import('./widgets/HmVsChmLab')) },
   'lists-deques-queues': { label: 'Lists & queues lab', kind: 'lab', Component: L(() => import('./widgets/ListsLab')) },
   'ordered-sorted-maps': { label: 'LRU & TreeMap lab', kind: 'playground', Component: L(() => import('./widgets/MapsLab')) },
   'concurrent-collections': { label: 'Concurrent collections lab', kind: 'playground', Component: L(() => import('./widgets/ConcurrentLab')) },
