@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { allQuestions, categories, type Level, type QuestionRef } from '../content';
 import { BookmarkButton, Inline, LevelBadge, Markdown, ProgressBar } from '../components/ui';
 import { progress, useProgress } from '../store';
+import { usePageTitle } from '../usePageTitle';
 
 type Pool = 'all' | 'unseen' | 'review' | 'bookmarked';
 
@@ -16,6 +17,7 @@ function shuffle<T>(arr: T[]): T[] {
 }
 
 export function Practice() {
+  usePageTitle('Interview flashcards · The Java Loom');
   const state = useProgress();
   const [cat, setCat] = useState('all');
   const [level, setLevel] = useState<Level | 'All'>('All');

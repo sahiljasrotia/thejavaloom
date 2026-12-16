@@ -2,10 +2,12 @@ import { useMemo, useState } from 'react';
 import { allQuestions, categories, type Level } from '../content';
 import { QuestionItem } from '../components/ui';
 import { useProgress } from '../store';
+import { usePageTitle } from '../usePageTitle';
 
 const LEVELS: (Level | 'All')[] = ['All', 'Core', 'Advanced', 'Expert'];
 
 export function Questions() {
+  usePageTitle(`${allQuestions.length} senior Java & Spring Boot interview questions · The Java Loom`);
   const [cat, setCat] = useState('all');
   const [level, setLevel] = useState<Level | 'All'>('All');
   const [text, setText] = useState('');

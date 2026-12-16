@@ -1,6 +1,6 @@
 import { Component, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { allQuestions, allTopics, topicBySlug } from '../content';
+import { allQuestions, allTopics, cachedTopicContent, loadTopicContent, topicBySlug, type TopicContent } from '../content';
 import { Inline, LevelBadge, Markdown, QuestionItem } from '../components/ui';
 import { progress, useProgress } from '../store';
 import { VIZ } from '../viz/registry';
@@ -53,10 +53,57 @@ interface Step {
   render: () => ReactNode;
 }
 
+/** The lesson body is fetched on demand; revisits come from an in-memory cache instantly. */
+function useTopicContent(slug: string) {
+  const [state, setState] = useState<{
+    slug: string;
+    content?: TopicContent;
+    error?: boolean;
+  }>(() => ({ slug, content: cachedTopicContent(slug) }));
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    const cached = cachedTopicContent(slug);
+    if (cached) {
+      setState({ slug, content: cached });
+      return;
+    }
+    setState({ slug });
+    loadTopicContent(slug)
+      .then((content) => alive && setState({ slug, content }))
+      .catch(() => alive && setState({ slug, error: true }));
+    return () => {
+      alive = false;
+    };
+  }, [slug, attempt]);
+  const current = state.slug === slug ? state : { slug, content: cachedTopicContent(slug) };
+  return { ...current, retry: () => setAttempt((a) => a + 1) };
+}
+
+function LessonPending({ error, retry }: { error?: boolean; retry: () => void }) {
+  return error ? (
+    <p className="muted">
+      Couldn’t load this lesson — check your connection.{' '}
+      <button type="button" className="btn small" onClick={retry}>
+        Try again
+      </button>
+    </p>
+  ) : (
+    <div className="lesson-loading" aria-busy="true" aria-label="Loading lesson">
+      <span />
+      <span />
+      <span />
+    </div>
+  );
+}
+
 export function TopicPage() {
   const { slug = '' } = useParams();
   const location = useLocation();
   const ref = topicBySlug.get(slug);
+  const lesson = useTopicContent(slug);
+  const content = lesson.content;
+  const pendingView = <LessonPending error={lesson.error} retry={lesson.retry} />;
   const { done } = useProgress();
   const [step, setStep] = useState(0);
   const [visited, setVisited] = useState<Set<number>>(new Set([0]));
@@ -78,38 +125,41 @@ export function TopicPage() {
 
   const steps: Step[] = ref
     ? [
-        ...ref.topic.sections.map((s, i) => ({
+        ...ref.topic.sectionTitles.map((title, i) => ({
           id: `s${i}`,
-          title: s.title,
-          render: () => <Markdown src={s.md} />,
+          title,
+          render: () => (content ? <Markdown src={content.sections[i]?.md ?? ''} /> : pendingView),
         })),
         {
           id: 'senior-signals',
           title: 'Senior signals',
-          render: () => (
-            <>
-              <section className="callout signals">
-                <h3>🎯 What interviewers expect at 9+ years</h3>
-                <ul>
-                  {ref.topic.seniorSignals.map((s) => (
-                    <li key={s}>
-                      <Inline src={s} />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-              <section className="callout pitfalls">
-                <h3>⚠️ Pitfalls that sink senior candidates</h3>
-                <ul>
-                  {ref.topic.pitfalls.map((s) => (
-                    <li key={s}>
-                      <Inline src={s} />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            </>
-          ),
+          render: () =>
+            !content ? (
+              pendingView
+            ) : (
+              <>
+                <section className="callout signals">
+                  <h3>🎯 What interviewers expect at 9+ years</h3>
+                  <ul>
+                    {content.seniorSignals.map((s) => (
+                      <li key={s}>
+                        <Inline src={s} />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+                <section className="callout pitfalls">
+                  <h3>⚠️ Pitfalls that sink senior candidates</h3>
+                  <ul>
+                    {content.pitfalls.map((s) => (
+                      <li key={s}>
+                        <Inline src={s} />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              </>
+            ),
         },
         {
           id: 'questions',
@@ -141,7 +191,7 @@ export function TopicPage() {
     progress.visit(ref.topic.slug);
     document.title = `${ref.topic.title} · The Java Loom`;
     // Resume where the reader left off in this lesson (a #questions link still wins).
-    const last = ref.topic.sections.length + 1;
+    const last = ref.topic.sectionTitles.length + 1;
     const saved = loadLessons()[ref.topic.slug];
     const clampStep = (n: number) => Math.max(0, Math.min(last, Math.floor(Number(n) || 0)));
     const start = location.hash === '#questions' ? last : clampStep(saved?.step ?? 0);
@@ -221,11 +271,23 @@ export function TopicPage() {
       <section className="lesson-visual" aria-label="Interactive visual">
         <div className="vis-tabs" role="tablist">
           {viz && (
-            <button type="button" role="tab" aria-selected={tab === 'viz'} className={`vis-tab ${tab === 'viz' ? 'is-active' : ''}`} onClick={() => setTab('viz')}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'viz'}
+              className={`vis-tab ${tab === 'viz' ? 'is-active' : ''}`}
+              onClick={() => setTab('viz')}
+            >
               🎛 {viz.label}
             </button>
           )}
-          <button type="button" role="tab" aria-selected={tab === 'map'} className={`vis-tab ${tab === 'map' || !viz ? 'is-active' : ''}`} onClick={() => setTab('map')}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'map'}
+            className={`vis-tab ${tab === 'map' || !viz ? 'is-active' : ''}`}
+            onClick={() => setTab('map')}
+          >
             ☰ Lesson map
           </button>
         </div>

@@ -15,14 +15,18 @@ export interface Topic {
   readTime: number;
   summary: string;
   tags: string[];
-  /** Markdown body: the deep dive */
-  body: string;
+  /** Level-2 headings of the body, available before the body itself is loaded */
+  sectionTitles: string[];
+  questions: QA[];
+}
+
+/** The heavy part of a lesson, loaded on demand when the lesson is opened. */
+export interface TopicContent {
   /** Body split on level-2 headings, for the lesson stepper */
   sections: { title: string; md: string }[];
   /** What a 9+ yr candidate is expected to demonstrate */
   seniorSignals: string[];
   pitfalls: string[];
-  questions: QA[];
 }
 
 export interface Category {

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { topicBySlug } from '../content';
 import { useProgress } from '../store';
+import { usePageTitle } from '../usePageTitle';
 
 const PLAN: { week: string; theme: string; goal: string; slugs: string[]; drill: string }[] = [
   {
@@ -71,6 +72,7 @@ const CHECKLIST = [
 ];
 
 export function Roadmap() {
+  usePageTitle('8-week senior Java prep roadmap · The Java Loom');
   const { done } = useProgress();
   return (
     <div className="page">

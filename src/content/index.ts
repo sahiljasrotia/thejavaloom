@@ -1,82 +1,34 @@
-import type { Category, Level, QA, Topic } from './types';
+import tracks from './tracks.json';
+import type { Category, Level, QA, Topic, TopicContent } from './types';
 
-export type { Category, Level, QA, Topic } from './types';
+export type { Category, Level, QA, Topic, TopicContent } from './types';
 
-const CATEGORY_META: Record<string, Omit<Category, 'topics'>> = {
-  '01-core-java': {
-    id: 'core-java',
-    title: 'Core Java & JVM',
-    icon: '☕',
-    accent: '#f89820',
-    blurb: 'JVM internals, GC tuning, collections, modern Java 17–25 and the contracts every senior must know cold.',
-  },
-  '02-concurrency': {
-    id: 'concurrency',
-    title: 'Concurrency',
-    icon: '🧵',
-    accent: '#e5484d',
-    blurb: 'The Java Memory Model, locks, executors, CompletableFuture and virtual threads — where most senior loops get hard.',
-  },
-  '03-spring-core': {
-    id: 'spring-core',
-    title: 'Spring Internals',
-    icon: '🌱',
-    accent: '#6db33f',
-    blurb: 'IoC container, bean lifecycle, AOP proxies, transactions and Boot auto-configuration from the inside.',
-  },
-  '04-spring-boot': {
-    id: 'spring-boot',
-    title: 'Spring Boot in Production',
-    icon: '🚀',
-    accent: '#3e9bff',
-    blurb: 'API design, JPA performance, security, testing, observability and running Boot well on Kubernetes.',
-  },
-  '05-microservices': {
-    id: 'microservices',
-    title: 'Microservices & Distributed',
-    icon: '🕸️',
-    accent: '#a35cff',
-    blurb: 'Sagas, outbox, resilience, Kafka, caching and the platform decisions behind real distributed systems.',
-  },
-  '06-grpc': {
-    id: 'grpc',
-    title: 'gRPC & Protobuf',
-    icon: '🔌',
-    accent: '#db2777',
-    blurb: 'Protobuf encoding and schema evolution, gRPC services in Spring Boot, deadlines, error codes, streaming and load balancing in production.',
-  },
-  '07-aws': {
-    id: 'aws',
-    title: 'Java on AWS',
-    icon: '☁️',
-    accent: '#0891b2',
-    blurb: 'Lambda vs containers for the JVM, SQS/SNS/DynamoDB patterns, IAM, networking, multi-AZ resilience and cost — the AWS questions Java seniors get.',
-  },
-  '08-containers': {
-    id: 'containers',
-    title: 'Docker & Kubernetes',
-    icon: '🐳',
-    accent: '#4f46e5',
-    blurb: 'Small, fast, cache-friendly Java images, zero-downtime rollouts on Kubernetes, and sizing the JVM for requests, limits and autoscaling.',
-  },
-  '09-design-leadership': {
-    id: 'design-leadership',
-    title: 'Design & Leadership',
-    icon: '🧭',
-    accent: '#14b8a6',
-    blurb: 'Patterns and architecture, system design rounds, and the behavioral signals that separate senior from staff.',
-  },
-};
+/** Track names, icons and colours, shared with the build scripts in /scripts. */
+const CATEGORY_META: Record<string, Omit<Category, 'topics'>> = tracks;
 
-const files = import.meta.glob('./topics/**/*.md', {
-  query: '?raw',
+interface TopicMetaRaw {
+  fm: string;
+  sectionTitles: string[];
+  questions: string;
+}
+/** Small, eager: front matter, section titles and questions (see the topic-meta plugin in vite.config.ts). */
+const metas = import.meta.glob('./topics/**/*.md', {
+  query: '?topic-meta',
   import: 'default',
   eager: true,
-}) as Record<string, string>;
+}) as Record<string, TopicMetaRaw>;
+/** Large, lazy: each lesson's full Markdown, fetched only when that lesson is opened. */
+const bodies = import.meta.glob('./topics/**/*.md', {
+  query: '?raw',
+  import: 'default',
+}) as Record<string, () => Promise<string>>;
 
 const LEVELS: Level[] = ['Core', 'Advanced', 'Expert'];
 
-function parseFrontmatter(src: string): { meta: Record<string, string>; rest: string } {
+function parseFrontmatter(src: string): {
+  meta: Record<string, string>;
+  rest: string;
+} {
   const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(src);
   if (!m) return { meta: {}, rest: src };
   const meta: Record<string, string> = {};
@@ -134,11 +86,8 @@ function splitSections(body: string): { title: string; md: string }[] {
   return out;
 }
 
-function parseTopic(src: string): Topic {
-  const { meta, rest } = parseFrontmatter(src);
-  const [body, afterSignals = ''] = rest.split('<!-- signals -->');
-  const [signals, afterPitfalls = ''] = afterSignals.split('<!-- pitfalls -->');
-  const [pitfalls, questions = ''] = afterPitfalls.split('<!-- questions -->');
+function parseTopic(raw: TopicMetaRaw): Topic {
+  const { meta } = parseFrontmatter(raw.fm);
   const level = (LEVELS.includes(meta.level as Level) ? meta.level : 'Advanced') as Level;
   return {
     slug: meta.slug,
@@ -150,26 +99,42 @@ function parseTopic(src: string): Topic {
       .split(',')
       .map((t) => t.trim().replace(/^"|"$/g, ''))
       .filter(Boolean),
-    body: body.trim(),
-    sections: splitSections(body.trim()),
-    seniorSignals: listItems(signals),
-    pitfalls: listItems(pitfalls),
-    questions: parseQuestions(questions, level),
+    sectionTitles: raw.sectionTitles,
+    questions: parseQuestions(raw.questions, level),
   };
 }
 
+function parseContent(src: string): TopicContent {
+  const { rest } = parseFrontmatter(src);
+  const [body, afterSignals = ''] = rest.split('<!-- signals -->');
+  const [signals, afterPitfalls = ''] = afterSignals.split('<!-- pitfalls -->');
+  const [pitfalls] = afterPitfalls.split('<!-- questions -->');
+  return {
+    sections: splitSections(body.trim()),
+    seniorSignals: listItems(signals),
+    pitfalls: listItems(pitfalls),
+  };
+}
+
+const pathBySlug = new Map<string, string>();
+
 function build(): Category[] {
   const byFolder = new Map<string, Topic[]>();
-  for (const path of Object.keys(files).sort()) {
+  for (const path of Object.keys(metas).sort()) {
     const folder = path.split('/')[2];
     if (!CATEGORY_META[folder]) continue;
     const list = byFolder.get(folder) ?? [];
-    list.push(parseTopic(files[path]));
+    const topic = parseTopic(metas[path]);
+    pathBySlug.set(topic.slug, path);
+    list.push(topic);
     byFolder.set(folder, list);
   }
   return Object.keys(CATEGORY_META)
     .sort()
-    .map((folder) => ({ ...CATEGORY_META[folder], topics: byFolder.get(folder) ?? [] }));
+    .map((folder) => ({
+      ...CATEGORY_META[folder],
+      topics: byFolder.get(folder) ?? [],
+    }));
 }
 
 export const categories: Category[] = build();
@@ -180,9 +145,9 @@ export interface TopicRef {
   index: number;
 }
 
-export const allTopics: TopicRef[] = categories.flatMap((category) =>
-  category.topics.map((topic) => ({ topic, category, index: 0 })),
-).map((ref, index) => ({ ...ref, index }));
+export const allTopics: TopicRef[] = categories
+  .flatMap((category) => category.topics.map((topic) => ({ topic, category, index: 0 })))
+  .map((ref, index) => ({ ...ref, index }));
 
 export const topicBySlug = new Map(allTopics.map((r) => [r.topic.slug, r]));
 
@@ -193,7 +158,12 @@ export interface QuestionRef extends QA {
 }
 
 export const allQuestions: QuestionRef[] = allTopics.flatMap(({ topic, category }) =>
-  topic.questions.map((qa, i) => ({ ...qa, id: `${topic.slug}#${i}`, topic, category })),
+  topic.questions.map((qa, i) => ({
+    ...qa,
+    id: `${topic.slug}#${i}`,
+    topic,
+    category,
+  })),
 );
 
 export const stats = {
@@ -202,3 +172,28 @@ export const stats = {
   questions: allQuestions.length,
   hours: Math.round(allTopics.reduce((s, r) => s + r.topic.readTime, 0) / 60),
 };
+
+/* ---------------- lazy lesson bodies ---------------- */
+const contentCache = new Map<string, TopicContent>();
+const pending = new Map<string, Promise<TopicContent>>();
+
+/** Already loaded? Lets the lesson page render instantly on a revisit. */
+export const cachedTopicContent = (slug: string) => contentCache.get(slug);
+
+export function loadTopicContent(slug: string): Promise<TopicContent> {
+  const hit = contentCache.get(slug);
+  if (hit) return Promise.resolve(hit);
+  const inFlight = pending.get(slug);
+  if (inFlight) return inFlight;
+  const path = pathBySlug.get(slug);
+  if (!path) return Promise.reject(new Error(`Unknown lesson: ${slug}`));
+  const p = bodies[path]()
+    .then((src) => {
+      const content = parseContent(src);
+      contentCache.set(slug, content);
+      return content;
+    })
+    .finally(() => pending.delete(slug));
+  pending.set(slug, p);
+  return p;
+}

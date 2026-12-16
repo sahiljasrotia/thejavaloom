@@ -1,0 +1,65 @@
+{
+  "01-core-java": {
+    "id": "core-java",
+    "title": "Core Java & JVM",
+    "icon": "☕",
+    "accent": "#f89820",
+    "blurb": "JVM internals, GC tuning, collections, modern Java 17–25 and the contracts every senior must know cold."
+  },
+  "02-concurrency": {
+    "id": "concurrency",
+    "title": "Concurrency",
+    "icon": "🧵",
+    "accent": "#e5484d",
+    "blurb": "The Java Memory Model, locks, executors, CompletableFuture and virtual threads — where most senior loops get hard."
+  },
+  "03-spring-core": {
+    "id": "spring-core",
+    "title": "Spring Internals",
+    "icon": "🌱",
+    "accent": "#6db33f",
+    "blurb": "IoC container, bean lifecycle, AOP proxies, transactions and Boot auto-configuration from the inside."
+  },
+  "04-spring-boot": {
+    "id": "spring-boot",
+    "title": "Spring Boot in Production",
+    "icon": "🚀",
+    "accent": "#3e9bff",
+    "blurb": "API design, JPA performance, security, testing, observability and running Boot well on Kubernetes."
+  },
+  "05-microservices": {
+    "id": "microservices",
+    "title": "Microservices & Distributed",
+    "icon": "🕸️",
+    "accent": "#a35cff",
+    "blurb": "Sagas, outbox, resilience, Kafka, caching and the platform decisions behind real distributed systems."
+  },
+  "06-grpc": {
+    "id": "grpc",
+    "title": "gRPC & Protobuf",
+    "icon": "🔌",
+    "accent": "#db2777",
+    "blurb": "Protobuf encoding and schema evolution, gRPC services in Spring Boot, deadlines, error codes, streaming and load balancing in production."
+  },
+  "07-aws": {
+    "id": "aws",
+    "title": "Java on AWS",
+    "icon": "☁️",
+    "accent": "#0891b2",
+    "blurb": "Lambda vs containers for the JVM, SQS/SNS/DynamoDB patterns, IAM, networking, multi-AZ resilience and cost — the AWS questions Java seniors get."
+  },
+  "08-containers": {
+    "id": "containers",
+    "title": "Docker & Kubernetes",
+    "icon": "🐳",
+    "accent": "#4f46e5",
+    "blurb": "Small, fast, cache-friendly Java images, zero-downtime rollouts on Kubernetes, and sizing the JVM for requests, limits and autoscaling."
+  },
+  "09-design-leadership": {
+    "id": "design-leadership",
+    "title": "Design & Leadership",
+    "icon": "🧭",
+    "accent": "#14b8a6",
+    "blurb": "Patterns and architecture, system design rounds, and the behavioral signals that separate senior from staff."
+  }
+}
