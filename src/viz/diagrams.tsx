@@ -105,7 +105,41 @@ interface TreeSpec {
   root: TreeNode;
 }
 
-export type DiagramSpec = FlowSpec | StatesSpec | LayersSpec | SegmentsSpec | TreeSpec;
+interface ComicChar {
+  /** a face or object emoji */
+  emoji: string;
+  name: string;
+  say?: string;
+  tone?: Tone;
+}
+interface ComicTable {
+  label?: string;
+  badge?: string;
+  tone?: Tone;
+  cap: number;
+  /** bin index → keys in that bin */
+  items?: Record<string, string[]>;
+  highlight?: number[];
+  locked?: number[];
+  moved?: number[];
+}
+interface ComicPanel {
+  title: string;
+  /** narrator caption at the top of the panel */
+  scene?: string;
+  chars: ComicChar[];
+  tables?: ComicTable[];
+  lost?: string[];
+  /** what's really going on, in plain technical terms */
+  fact: string;
+}
+interface ComicSpec {
+  type: 'comic';
+  title: string;
+  panels: ComicPanel[];
+}
+
+export type DiagramSpec = FlowSpec | StatesSpec | LayersSpec | SegmentsSpec | TreeSpec | ComicSpec;
 
 /* ------------------------------------------------------------------ */
 /* Shared bits                                                         */
@@ -746,6 +780,155 @@ function TreeView({ spec }: { spec: TreeSpec }) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Comic strip (a story told in panels, for visual learners)            */
+/* ------------------------------------------------------------------ */
+
+function ComicTableSketch({ t }: { t: ComicTable }) {
+  const cols = Math.min(t.cap, 8);
+  return (
+    <div className={`dg-comic-table t-${t.tone ?? 'none'}`}>
+      {(t.label || t.badge) && (
+        <div className="dg-comic-table-head">
+          {t.label && <span>{t.label}</span>}
+          {t.badge && <b>{t.badge}</b>}
+        </div>
+      )}
+      <div className="dg-comic-bins" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+        {Array.from({ length: t.cap }, (_, i) => {
+          const keys = t.items?.[String(i)] ?? [];
+          const cls = [t.highlight?.includes(i) && 'hl', t.locked?.includes(i) && 'locked', t.moved?.includes(i) && 'moved'].filter(Boolean).join(' ');
+          return (
+            <div key={i} className={`dg-comic-bin ${cls}`}>
+              <small>
+                {i}
+                {t.locked?.includes(i) ? ' 🔒' : ''}
+              </small>
+              {t.moved?.includes(i) ? (
+                <span className="dg-comic-fwd" title="moved: a ForwardingNode points to the new table">
+                  <span className="long">moved →</span>
+                  <span className="short">→</span>
+                </span>
+              ) : keys.map((k) => <span key={k} className="dg-comic-key">{k}</span>)}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function ComicPanelView({ p, n, total }: { p: ComicPanel; n: number; total: number }) {
+  return (
+    <div className="dg-comic-panel">
+      <div className="dg-comic-ink" aria-hidden />
+      <div className="dg-comic-num">
+        {n}/{total} · {p.title}
+      </div>
+      {p.scene && <div className="dg-comic-scene">{p.scene}</div>}
+      <div className="dg-comic-cast">
+        {p.chars.map((c, i) => (
+          <div key={i} className={`dg-comic-char t-${c.tone ?? 'none'}`}>
+            {c.say ? (
+              <div className="dg-comic-bubble">
+                <div className="dg-comic-ink" aria-hidden />
+                <span>{c.say}</span>
+              </div>
+            ) : (
+              <div className="dg-comic-bubble empty" />
+            )}
+            <div className="dg-comic-face" aria-hidden>
+              {c.emoji}
+            </div>
+            <div className="dg-comic-name">{c.name}</div>
+          </div>
+        ))}
+      </div>
+      {p.tables?.map((t, i) => <ComicTableSketch key={i} t={t} />)}
+      {p.lost && p.lost.length > 0 && (
+        <div className="dg-comic-lost">
+          lost forever: {p.lost.map((k) => <s key={k}>{k}</s>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Comic({ spec }: { spec: ComicSpec }) {
+  const [i, setI] = useState(0);
+  const [all, setAll] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const n = spec.panels.length;
+  useEffect(() => {
+    if (!playing) return;
+    if (i >= n - 1) {
+      setPlaying(false);
+      return;
+    }
+    const id = window.setTimeout(() => setI((x) => x + 1), 4200);
+    return () => window.clearTimeout(id);
+  }, [playing, i, n]);
+  const p = spec.panels[i];
+  return (
+    <Frame
+      title={spec.title}
+      kind="comic"
+      toolbar={
+        <>
+          {!all && (
+            <>
+              <button type="button" className="dg-btn" aria-label="Previous panel" disabled={i === 0} onClick={() => (setPlaying(false), setI(i - 1))}>
+                ‹
+              </button>
+              <button type="button" className="dg-btn primary" onClick={() => (i >= n - 1 ? (setI(0), setPlaying(true)) : setPlaying(!playing))}>
+                {playing ? '❚❚ Pause' : i >= n - 1 ? '↺ Replay' : '▶ Play'}
+              </button>
+              <button type="button" className="dg-btn" aria-label="Next panel" disabled={i === n - 1} onClick={() => (setPlaying(false), setI(i + 1))}>
+                ›
+              </button>
+              <span className="dg-comic-dots" aria-hidden>
+                {spec.panels.map((_, k) => (
+                  <button key={k} type="button" className={k === i ? 'on' : ''} onClick={() => (setPlaying(false), setI(k))} tabIndex={-1} />
+                ))}
+              </span>
+            </>
+          )}
+          <button type="button" className="dg-btn" onClick={() => (setPlaying(false), setAll(!all))}>
+            {all ? 'One panel at a time' : 'Show all panels'}
+          </button>
+        </>
+      }
+      detail={
+        all ? (
+          <Hint>Each panel’s “what’s really going on” note is under it.</Hint>
+        ) : (
+          <>
+            <b>🔍 What’s really going on</b>
+            <p>
+              <Rich text={p.fact} />
+            </p>
+          </>
+        )
+      }
+    >
+      {all ? (
+        <div className="dg-comic-grid">
+          {spec.panels.map((q, k) => (
+            <div key={k}>
+              <ComicPanelView p={q} n={k + 1} total={n} />
+              <p className="dg-comic-fact">
+                🔍 <Rich text={q.fact} />
+              </p>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <ComicPanelView p={p} n={i + 1} total={n} />
+      )}
+    </Frame>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 
 export function Diagram({ source }: { source: string }) {
   let spec: DiagramSpec;
@@ -765,6 +948,8 @@ export function Diagram({ source }: { source: string }) {
       return <Segments spec={spec} />;
     case 'tree':
       return <TreeView spec={spec} />;
+    case 'comic':
+      return <Comic spec={spec} />;
     default:
       return <pre className="diagram">Unknown diagram type</pre>;
   }

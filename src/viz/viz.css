@@ -1608,3 +1608,239 @@
   font-size: 0.8rem;
   color: #8b98a8;
 }
+
+/* ---------------- comic strip ---------------- */
+.dg-comic-panel {
+  --paper: #fffdf5;
+  position: relative;
+  /* same wobble as the ink outline, so the paper never pokes out past it */
+  border-radius: 255px 14px 225px 16px / 16px 225px 14px 255px;
+  padding: 14px 14px 12px;
+  margin: 4px;
+  background: var(--paper);
+  color: #1f2328;
+  font-family: 'Patrick Hand', 'Comic Sans MS', 'Segoe Print', cursive;
+  font-size: 1.05rem;
+  line-height: 1.25;
+}
+/* hand-drawn border: irregular radii make the outline wobble like ink */
+.dg-comic-ink {
+  position: absolute;
+  inset: 0;
+  border: 2.5px solid #1f2328;
+  border-radius: 255px 14px 225px 16px / 16px 225px 14px 255px;
+  pointer-events: none;
+}
+.dg-comic-num {
+  font-size: 0.82rem;
+  color: #6b7280;
+  margin-bottom: 6px;
+  position: relative;
+}
+.dg-comic-scene {
+  position: relative;
+  display: inline-block;
+  background: #fde68a;
+  border: 2px solid #1f2328;
+  border-radius: 3px 12px 4px 10px / 10px 4px 12px 3px;
+  padding: 3px 10px;
+  margin-bottom: 10px;
+  transform: rotate(-0.6deg);
+}
+.dg-comic-cast {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-around;
+  align-items: flex-end;
+  gap: 10px 14px;
+}
+.dg-comic-char {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1 1 92px;
+  max-width: 240px;
+  min-width: 0;
+}
+.dg-comic-bubble {
+  position: relative;
+  background: #fff;
+  padding: 7px 11px;
+  margin-bottom: 12px;
+  text-align: center;
+  min-height: 2.4em;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  overflow-wrap: break-word;
+}
+.dg-comic-bubble .dg-comic-ink {
+  border-radius: 40% 30% 42% 34% / 50% 46% 54% 48%;
+  border-width: 2px;
+}
+.dg-comic-bubble::after {
+  content: '';
+  position: absolute;
+  bottom: -11px;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  background: #fff;
+  border-right: 2px solid #1f2328;
+  border-bottom: 2px solid #1f2328;
+  transform: translateX(-50%) rotate(40deg) skewX(12deg);
+}
+.dg-comic-bubble.empty {
+  visibility: hidden;
+}
+.dg-comic-bubble span {
+  position: relative;
+}
+.dg-comic-face {
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  font-size: 2.1rem;
+  border: 2.5px solid #1f2328;
+  border-radius: 52% 48% 50% 46% / 48% 52% 46% 50%;
+  background: #f3f4f6;
+}
+.dg-comic-char.t-ok .dg-comic-face {
+  background: #dcfce7;
+}
+.dg-comic-char.t-bad .dg-comic-face {
+  background: #fee2e2;
+}
+.dg-comic-char.t-warn .dg-comic-face {
+  background: #fef3c7;
+}
+.dg-comic-char.t-info .dg-comic-face {
+  background: #dbeafe;
+}
+.dg-comic-name {
+  margin-top: 4px;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.dg-comic-table {
+  position: relative;
+  margin-top: 12px;
+}
+.dg-comic-table-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.9rem;
+  margin-bottom: 3px;
+}
+.dg-comic-table.t-bad .dg-comic-table-head b {
+  color: #b91c1c;
+}
+.dg-comic-table.t-ok .dg-comic-table-head b {
+  color: #15803d;
+}
+.dg-comic-bins {
+  display: grid;
+  gap: 4px;
+  container-type: inline-size;
+}
+.dg-comic-fwd .short {
+  display: none;
+}
+@container (max-width: 340px) {
+  .dg-comic-fwd .long {
+    display: none;
+  }
+  .dg-comic-fwd .short {
+    display: inline;
+    font-size: 1rem;
+  }
+}
+.dg-comic-bin {
+  min-height: 40px;
+  border: 2px solid #1f2328;
+  border-radius: 3px 7px 4px 6px / 6px 3px 7px 4px;
+  padding: 1px 3px 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  background: #fff;
+}
+.dg-comic-bin small {
+  font-size: 0.72rem;
+  color: #6b7280;
+  line-height: 1;
+}
+.dg-comic-bin.hl {
+  background: #dbeafe;
+}
+.dg-comic-bin.locked {
+  background: #fef3c7;
+  border-color: #b45309;
+}
+.dg-comic-bin.moved {
+  background: repeating-linear-gradient(-45deg, #fff, #fff 5px, #f3f4f6 5px, #f3f4f6 10px);
+}
+.dg-comic-key {
+  font-size: 0.82rem;
+  line-height: 1.1;
+  background: #e9d5ff;
+  border-radius: 3px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.dg-comic-fwd {
+  font-size: 0.72rem;
+  color: #b45309;
+  line-height: 1.05;
+}
+.dg-comic-lost {
+  position: relative;
+  margin-top: 10px;
+  color: #b91c1c;
+}
+.dg-comic-lost s {
+  margin-left: 6px;
+  background: #fee2e2;
+  padding: 0 5px;
+  border-radius: 3px;
+}
+.dg-comic-dots {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.dg-comic-dots button {
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-strong);
+  background: transparent;
+  cursor: pointer;
+}
+.dg-comic-dots button.on {
+  background: var(--dg-accent);
+  border-color: var(--dg-accent);
+}
+.dg-comic-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 14px;
+}
+.dg-comic-fact {
+  margin: 6px 6px 0;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .dg-comic-panel {
+    filter: brightness(0.93);
+  }
+}
+:root[data-theme='dark'] .dg-comic-panel {
+  filter: brightness(0.93);
+}

@@ -23,6 +23,407 @@ summary: The same hash table, built two ways — how put, get, resize, size, nul
 
 **The one-line rule:** a `HashMap` must never be modified while another thread can access it. If more than one thread writes — or one writes while others read — use a `ConcurrentHashMap` (or an immutable map published safely).
 
+## ☕ The gossip version (with pictures)
+
+> **EXCLUSIVE: HashMap caught losing guests at the Thread Party — while ConcurrentHashMap's crew didn't drop a single coat 💅**
+
+**The party.** Sources inside the JVM confirm that HashMap — fast, gorgeous, famously allergic to locks — threw a party and invited four threads. Big mistake. T1 and T2 strolled up to the *same empty hook* (bin 3) at the *exact same moment*. Both saw it empty. Both hung their coat. Only T2's coat is still there. "I *definitely* put `a4` there," a visibly shaken T1 told reporters. HashMap's `size()` still counts both coats. Denial, much?
+
+**The moving-day meltdown.** When the cloakroom hit 75% full, *two* threads decided to move everyone into a bigger room at once. Each built their own room. Only one got the keys. Everything in the other room? Gone. And insiders whisper about the Java 7 years, when a coat chain looped into a circle and one poor `get()` walked in circles forever at 100% CPU. The neighbours called the on-call engineer.
+
+**Meanwhile, across town.** ConcurrentHashMap runs a *very* different house. Empty hook? You claim it with one atomic grab (a **CAS**) — if two threads grab at once, one wins and the other shrugs and tries again. Busy hook? A tiny lock on *that hook only*; everyone else keeps partying. Just looking? No lock at all. And on moving day *everyone* carries boxes, leaving little "moved →" notes (**ForwardingNodes**) so nobody gets lost.
+
+**The null drama.** HashMap still lets a mysterious `null` guest in — always on hook 0. ConcurrentHashMap? "No nulls. If `get()` says null, it means *not here*. I don't do ambiguity." Iconic.
+
+**Spotted:** Hashtable, still locking the *entire building* for every single coat, like it's 1996.
+
+**The verdict.** Home alone with one thread? HashMap is your fun friend. Anyone else invited? You bring ConcurrentHashMap home to meet your parents.
+
+Prefer pictures? Here's the whole scandal as a comic. Every panel has a "🔍 what's really going on" note, so the drama never strays from the facts.
+
+```diagram
+{
+ "type": "comic",
+ "title": "The Thread Party: a HashMap vs ConcurrentHashMap scandal",
+ "panels": [
+  {
+   "title": "The party starts",
+   "scene": "HashMap's place. Four threads arrive at once.",
+   "chars": [
+    {
+     "emoji": "😎",
+     "name": "HashMap",
+     "say": "No locks, no rules. Let's GO!"
+    },
+    {
+     "emoji": "🧵",
+     "name": "T1",
+     "say": "Ooh, bin 3 is free!",
+     "tone": "info"
+    },
+    {
+     "emoji": "🧵",
+     "name": "T2",
+     "say": "Bin 3 is free!",
+     "tone": "info"
+    }
+   ],
+   "tables": [
+    {
+     "cap": 8,
+     "items": {
+      "1": [
+       "c1"
+      ],
+      "5": [
+       "d2"
+      ]
+     },
+     "highlight": [
+      3
+     ],
+     "label": "HashMap's table"
+    }
+   ],
+   "fact": "T1 and T2 both read `tab[3] == null` in the same instant. HashMap has no CAS and no lock, so nothing stops both of them from writing."
+  },
+  {
+   "title": "The overwrite",
+   "scene": "Two coats. One hook.",
+   "chars": [
+    {
+     "emoji": "😱",
+     "name": "T1",
+     "say": "WHERE is my a4?!",
+     "tone": "bad"
+    },
+    {
+     "emoji": "😏",
+     "name": "T2",
+     "say": "My b5 is hanging right there."
+    },
+    {
+     "emoji": "🙈",
+     "name": "HashMap",
+     "say": "size() says 4. Probably fine.",
+     "tone": "warn"
+    }
+   ],
+   "tables": [
+    {
+     "cap": 8,
+     "items": {
+      "1": [
+       "c1"
+      ],
+      "3": [
+       "b5"
+      ],
+      "5": [
+       "d2"
+      ]
+     },
+     "highlight": [
+      3
+     ],
+     "label": "HashMap's table"
+    }
+   ],
+   "lost": [
+    "a4"
+   ],
+   "fact": "Plain writes: the last write wins. `a4` was overwritten and is unreachable, but both threads ran `size++`, so `size()` now counts an entry that isn't there."
+  },
+  {
+   "title": "Moving-day meltdown",
+   "scene": "75% full! Two threads start moving house at once.",
+   "chars": [
+    {
+     "emoji": "🏗️",
+     "name": "T3",
+     "say": "I'll build the new table!"
+    },
+    {
+     "emoji": "🏗️",
+     "name": "T4",
+     "say": "No, I'LL build it!"
+    },
+    {
+     "emoji": "😵",
+     "name": "HashMap",
+     "say": "Whose table do I keep??",
+     "tone": "bad"
+    }
+   ],
+   "tables": [
+    {
+     "cap": 16,
+     "items": {
+      "1": [
+       "c1"
+      ],
+      "3": [
+       "b5"
+      ],
+      "6": [
+       "e7"
+      ],
+      "10": [
+       "d2"
+      ]
+     },
+     "label": "T3's new table",
+     "badge": "published ✓",
+     "tone": "ok"
+    },
+    {
+     "cap": 16,
+     "items": {
+      "1": [
+       "c1"
+      ],
+      "3": [
+       "b5"
+      ],
+      "4": [
+       "f9"
+      ],
+      "10": [
+       "d2"
+      ]
+     },
+     "label": "T4's new table",
+     "badge": "thrown away 🗑️",
+     "tone": "bad"
+    }
+   ],
+   "lost": [
+    "f9"
+   ],
+   "fact": "Each resizing thread copies into its own new array; whichever assigns `table` last wins, and entries the other thread put into its copy vanish. Before Java 8, head insertion during a racing resize could even form a cycle, so `get` looped forever."
+  },
+  {
+   "title": "Meanwhile, across town",
+   "scene": "Same four threads. ConcurrentHashMap's house.",
+   "chars": [
+    {
+     "emoji": "🧘",
+     "name": "ConcurrentHashMap",
+     "say": "Empty hook? Grab it atomically, darling."
+    },
+    {
+     "emoji": "✋",
+     "name": "T1",
+     "say": "CAS ✓  a4 is in bin 3!",
+     "tone": "ok"
+    },
+    {
+     "emoji": "🔁",
+     "name": "T2",
+     "say": "My CAS failed… retrying.",
+     "tone": "warn"
+    }
+   ],
+   "tables": [
+    {
+     "cap": 8,
+     "items": {
+      "1": [
+       "c1"
+      ],
+      "3": [
+       "a4"
+      ],
+      "5": [
+       "d2"
+      ]
+     },
+     "highlight": [
+      3
+     ],
+     "label": "ConcurrentHashMap's table"
+    }
+   ],
+   "fact": "`casTabAt(tab, 3, null, node)` succeeds for exactly one thread. The loser re-reads the bin, finds it occupied and moves on to the locked path. Nothing is overwritten."
+  },
+  {
+   "title": "One tiny lock per hook",
+   "scene": "Bin 3 is busy now.",
+   "chars": [
+    {
+     "emoji": "🔒",
+     "name": "T2",
+     "say": "synchronized(bin 3): mine for a sec.",
+     "tone": "ok"
+    },
+    {
+     "emoji": "⏳",
+     "name": "T3",
+     "say": "I'll wait for bin 3…",
+     "tone": "warn"
+    },
+    {
+     "emoji": "🏃",
+     "name": "T4",
+     "say": "I'm on bin 6. Zero waiting!",
+     "tone": "ok"
+    }
+   ],
+   "tables": [
+    {
+     "cap": 8,
+     "items": {
+      "1": [
+       "c1"
+      ],
+      "3": [
+       "a4",
+       "b5"
+      ],
+      "5": [
+       "d2"
+      ],
+      "6": [
+       "e7"
+      ]
+     },
+     "locked": [
+      3
+     ],
+     "highlight": [
+      6
+     ],
+     "label": "ConcurrentHashMap's table"
+    }
+   ],
+   "fact": "A write to a non-empty bin locks only that bin's first node. Threads writing to other bins never wait, and `get` never locks at all (it uses `volatile` reads)."
+  },
+  {
+   "title": "Moving day, together",
+   "scene": "75% full. Everybody carries boxes.",
+   "chars": [
+    {
+     "emoji": "📦",
+     "name": "T1",
+     "say": "I'll move bins 6–7.",
+     "tone": "info"
+    },
+    {
+     "emoji": "📦",
+     "name": "T2",
+     "say": "Bins 4–5 are mine.",
+     "tone": "info"
+    },
+    {
+     "emoji": "🪧",
+     "name": "ConcurrentHashMap",
+     "say": "Leave a 'moved →' note on every old bin!"
+    }
+   ],
+   "tables": [
+    {
+     "cap": 8,
+     "items": {
+      "1": [
+       "c1"
+      ],
+      "3": [
+       "a4",
+       "b5"
+      ]
+     },
+     "moved": [
+      4,
+      5,
+      6,
+      7
+     ],
+     "label": "old table",
+     "badge": "being emptied"
+    },
+    {
+     "cap": 16,
+     "items": {
+      "5": [
+       "d2"
+      ],
+      "6": [
+       "e7"
+      ],
+      "13": [
+       "f9"
+      ]
+     },
+     "label": "nextTable (16 bins)",
+     "badge": "nothing lost ✓",
+     "tone": "ok"
+    }
+   ],
+   "fact": "Threads claim strides of bins (at least 16 in the JDK), copy them into `nextTable` and leave a `ForwardingNode` in each old bin. Readers follow it to the new table; writers that hit one help with the transfer."
+  },
+  {
+   "title": "The null drama",
+   "scene": "A mysterious guest named null arrives.",
+   "chars": [
+    {
+     "emoji": "🤷",
+     "name": "HashMap",
+     "say": "A null key? Sure, hook 0."
+    },
+    {
+     "emoji": "🙅",
+     "name": "ConcurrentHashMap",
+     "say": "NullPointerException. null means NOT HERE.",
+     "tone": "bad"
+    }
+   ],
+   "tables": [
+    {
+     "cap": 8,
+     "items": {
+      "0": [
+       "null"
+      ],
+      "1": [
+       "c1"
+      ]
+     },
+     "highlight": [
+      0
+     ],
+     "label": "HashMap's table"
+    }
+   ],
+   "fact": "HashMap allows one `null` key (always bin 0) and `null` values. ConcurrentHashMap forbids both, so `get(k) == null` can only mean \"absent\". Otherwise you'd need a second, racy `containsKey` call."
+  },
+  {
+   "title": "The verdict",
+   "scene": "Who wore it best?",
+   "chars": [
+    {
+     "emoji": "😎",
+     "name": "HashMap",
+     "say": "Me, when I'm home alone."
+    },
+    {
+     "emoji": "👑",
+     "name": "ConcurrentHashMap",
+     "say": "Me, whenever threads are invited.",
+     "tone": "ok"
+    },
+    {
+     "emoji": "👴",
+     "name": "Hashtable",
+     "say": "Back in my day we locked the whole building!",
+     "tone": "warn"
+    }
+   ],
+   "fact": "One thread → `HashMap`. Shared between threads → `ConcurrentHashMap` (or an immutable map published once). `Hashtable` and `Collections.synchronizedMap` use one lock for everything, and still need external locking to iterate."
+  }
+ ]
+}
+```
+
 ## Key terms
 
 | Term | Plain meaning |
