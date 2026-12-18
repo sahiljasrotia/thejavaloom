@@ -2,7 +2,7 @@
 slug: aws-security-resilience
 title: IAM, Networking & Resilience on AWS
 level: Expert
-readTime: 22
+readTime: 30
 tags: IAM, STS, VPC, Secrets Manager, KMS, multi-AZ, Aurora, cost
 summary: How IAM really decides allow vs deny, how Java apps get credentials without keys, VPC and security-group basics, secrets and encryption, and designing Spring Boot services that survive an AZ failure without a surprise bill.
 ---
@@ -18,7 +18,123 @@ summary: How IAM really decides allow vs deny, how Java apps get credentials wit
 - **VPC** is the building's floor plan: public lobby (public subnets), staff-only floors (private subnets), guards at each door (**security groups**).
 - **Multi-AZ** is having offices in three buildings across town. If one building loses power, the others keep working — if you designed for it.
 
+**New to AWS?** Read *AWS in plain words* next. It explains each idea from zero. Senior-level detail sits under **Senior depth** headings.
+
 **The rule interviewers want to hear:** *an explicit deny always wins; otherwise you need at least one allow from a policy that applies, and every guard rail above you must allow it too. Everything else is an implicit deny.*
+
+## AWS in plain words
+
+This lesson covers three questions every AWS service has to answer. **Who is allowed to do what?** (IAM) **Who can reach whom on the network?** (VPC) **What happens when a data centre fails?** (multi-AZ). Press **▶ Play** to follow one AWS call from your Java code, then try the journeys where it goes wrong.
+
+```diagram
+{
+ "type": "flow",
+ "title": "What happens when your code calls s3.getObject()",
+ "logNote": "what happens, in order",
+ "nodes": [
+  { "id": "code", "label": "Your code: s3.getObject(\"invoices/42.pdf\")", "kind": "step", "detail": "A Spring Boot service running on ECS wants a file from an S3 bucket. Every AWS call must be signed with credentials." },
+  { "id": "role", "label": "SDK asks: which IAM role am I wearing?", "sub": "the ECS task role", "kind": "step", "detail": "The AWS SDK looks for credentials automatically. On ECS it finds the **task role** you attached to the service, so there is no password in your code or config." },
+  { "id": "sts", "label": "Temporary credentials from STS", "sub": "valid ~1 hour, refreshed for you", "kind": "ok", "detail": "AWS hands out a temporary badge for that role. If it ever leaks, it stops working within the hour." },
+  { "id": "keys", "label": "Access keys found in an env variable", "sub": "permanent, never expire", "kind": "bad", "detail": "Long-lived keys copied into config. They work, but they never expire, and they end up in Git, logs and screenshots." },
+  { "id": "net", "label": "Network: private subnet → VPC endpoint → S3", "kind": "step", "detail": "The container lives in a private subnet with no route from the internet. A **VPC endpoint** gives it a private path to S3 without going over the internet." },
+  { "id": "iam", "label": "IAM checks the policies", "sub": "is this role allowed s3:GetObject on this file?", "kind": "decision", "detail": "AWS looks at every policy that applies: the role's own policy, the bucket's policy, and any organisation-wide guard rails. An explicit Deny always wins; otherwise at least one Allow is needed." },
+  { "id": "ok", "label": "Allowed → file returned", "kind": "ok", "detail": "The call succeeds and CloudTrail records who did what." },
+  { "id": "denied", "label": "AccessDenied", "kind": "bad", "detail": "No policy allowed it (or one denied it). The error message usually says which kind of policy was the problem." },
+  { "id": "leak", "label": "Leaked key used by someone else", "kind": "bad", "detail": "Anyone holding the key can make the same calls, from anywhere, until someone notices and deletes it." }
+ ],
+ "variants": [
+  {
+   "label": "normal: role + allow",
+   "path": ["code", "role", "sts", "net", "iam", "ok"],
+   "tone": "ok",
+   "note": "No secrets stored anywhere, private network path, and a policy that allows exactly this bucket.",
+   "logs": [
+    "OrderService calls s3.getObject(\"invoices/42.pdf\")",
+    "SDK finds the ECS task role: orders-task-role",
+    "STS returns temporary credentials (expire 10:47)",
+    "Request leaves the private subnet through the S3 VPC endpoint",
+    "IAM: role policy allows s3:GetObject on arn:aws:s3:::acme-invoices/* → allow",
+    "200 OK, 84 KB PDF returned"
+   ]
+  },
+  {
+   "label": "policy too narrow",
+   "path": ["code", "role", "sts", "net", "iam", "denied"],
+   "tone": "bad",
+   "note": "The policy named the bucket (arn:aws:s3:::acme-invoices) but not the files in it (…/acme-invoices/*). Nothing allowed the call, so it's denied: an implicit deny.",
+   "logs": [
+    "OrderService calls s3.getObject(\"invoices/42.pdf\")",
+    "SDK finds the ECS task role",
+    "STS returns temporary credentials",
+    "Request goes through the VPC endpoint",
+    "IAM: role policy allows the bucket ARN only; the object ARN doesn't match → no allow",
+    "403 AccessDenied: no identity-based policy allows the s3:GetObject action"
+   ]
+  },
+  {
+   "label": "keys in env vars",
+   "path": ["code", "keys", "net", "iam", "ok", "leak"],
+   "tone": "bad",
+   "note": "It works, which is why people do it. But a permanent key is a permanent risk. Use roles.",
+   "logs": [
+    "OrderService calls s3.getObject(…)",
+    "SDK finds AWS_ACCESS_KEY_ID in the environment and uses it before the task role",
+    "Request goes through the VPC endpoint",
+    "IAM: the key's user has s3:* on * → allow",
+    "200 OK",
+    "Months later the same key turns up in a public repo and is used to download every bucket"
+   ]
+  }
+ ]
+}
+```
+
+**The ideas in this lesson, one at a time.**
+
+**IAM policy**
+- *What:* a JSON document listing what is allowed or denied: actions (`s3:GetObject`) on resources (`arn:aws:s3:::acme-invoices/*`).
+- *Like:* the list of doors written on an access badge.
+- *Why:* everything in AWS is denied unless a policy allows it.
+
+**IAM role**
+- *What:* an identity that has policies but no password. Services and people *assume* it and get temporary credentials.
+- *Like:* a visitor badge you pick up at reception and hand back at the end of the day.
+- *Why:* your ECS task, Lambda or pod gets permissions without anyone storing a secret.
+
+**STS (Security Token Service)**
+- *What:* the service that hands out those temporary credentials.
+- *Like:* the reception desk that prints the badges.
+- *Why:* credentials that expire on their own limit the damage when they leak.
+
+**VPC and subnets**
+- *What:* a VPC is your private network in AWS. A subnet is a slice of it in one AZ. **Public** subnets can be reached from the internet; **private** subnets can't.
+- *Like:* a building with a public lobby and staff-only floors.
+- *Why:* only the load balancer sits in the lobby. Your app and database live on staff-only floors.
+
+**Security group**
+- *What:* a firewall attached to each container, server or database: "allow port 5432 only from the app".
+- *Like:* a guard at each door who checks where you came from.
+- *Why:* even inside your own network, only the right things can talk to each other.
+
+**NAT gateway and VPC endpoint**
+- *What:* a NAT gateway lets private subnets make *outgoing* calls to the internet. A VPC endpoint is a private path straight to an AWS service such as S3.
+- *Like:* a staff-only exit, and a private corridor to the warehouse next door.
+- *Why:* private apps still need to call out. Endpoints are safer and often much cheaper than sending everything through NAT.
+
+**Secrets Manager and Parameter Store**
+- *What:* safe storage for passwords and config, which your app reads at startup.
+- *Like:* a locked key cabinet that only certain badges can open.
+- *Why:* no passwords in Git or in container images. Secrets Manager can also rotate database passwords automatically.
+
+**KMS (Key Management Service)**
+- *What:* AWS-managed encryption keys. Most services encrypt data at rest with one at the tick of a box.
+- *Like:* a bank vault holding the master keys, which never leave it.
+- *Why:* encryption without you having to store or protect key files.
+
+**Availability Zone (AZ) and Multi-AZ**
+- *What:* a Region has several AZs: separate data centres with their own power and network. Multi-AZ means running copies in at least two of them.
+- *Like:* offices in three buildings across town.
+- *Why:* when one building loses power, the others keep serving. A Multi-AZ database keeps a standby copy in another AZ and switches to it automatically.
 
 ## Key terms
 
@@ -40,6 +156,8 @@ summary: How IAM really decides allow vs deny, how Java apps get credentials wit
 | Availability Zone (AZ) | One or more isolated data centres in a region |
 
 ## How IAM evaluates a request
+
+> **In plain words:** for every AWS call, IAM collects all the policies that apply and answers three questions in order. **1. Does anything say "Deny"?** Then it's denied, full stop. **2. Do the company-wide guard rails allow it?** (Organisations can block, say, every region outside the EU.) **3. Does at least one policy say "Allow"?** If not, it's denied by default. Pick a scenario below and watch it go through the gates.
 
 ```diagram
 {
@@ -64,7 +182,9 @@ summary: How IAM really decides allow vs deny, how Java apps get credentials wit
 }
 ```
 
-The playground above runs a small policy evaluator over real-looking policies, step by step, including cross-account access and condition keys.
+The playground at the top of this lesson runs a small policy evaluator over real-looking policies, step by step, including cross-account access and condition keys.
+
+### Senior depth
 
 **Debugging AccessDenied:**
 
@@ -74,6 +194,10 @@ The playground above runs a small policy evaluator over real-looking policies, s
 4. Use **IAM Access Analyzer** policy validation and the **policy simulator**; CloudTrail shows the exact request.
 
 ## Credentials in Java: roles, never keys
+
+> **In plain words:** don't put AWS access keys in `application.yml` or in environment variables. Attach an IAM role to wherever the code runs (ECS task, Lambda, EKS pod, EC2 instance). The AWS SDK finds that role automatically and keeps temporary credentials refreshed. Your code just does `S3Client.create()`, with no credentials in sight.
+
+### Senior depth
 
 The AWS SDK for Java v2's `DefaultCredentialsProvider` tries, in order: Java system properties, environment variables, web identity token (IRSA), the shared profile files, container credentials (ECS task role, EKS Pod Identity), then the EC2 instance profile. In production you want one of the **role-based** sources to win — no access keys anywhere.
 
@@ -100,6 +224,8 @@ S3Client s3() {
 
 ## Secrets and encryption
 
+> **In plain words:** store database passwords and API keys in **Secrets Manager** (or **Parameter Store** for plain config), and let Spring load them at startup with one line of config. Data on disk in AWS is encrypted with **KMS** keys; for most services that's a checkbox. The only trap is that a KMS key has its own access policy, so a role that may read a bucket may still be unable to *decrypt* what's in it.
+
 - **Secrets Manager** for credentials that rotate (database passwords, API keys) — built-in rotation for RDS/Aurora. **Parameter Store** for configuration and simpler secrets (SecureString), cheaper.
 - **Spring Cloud AWS** loads them as properties at startup:
 
@@ -116,6 +242,8 @@ spring:
 - KMS key policies are resource policies: a role's IAM allow is useless if the key policy doesn't let the account (or the role) use the key.
 
 ## VPC networking for Java services
+
+> **In plain words:** think of three floors. **Public floor:** only the load balancer and the NAT gateway. **App floor:** your Spring Boot containers, reachable only from the load balancer. **Data floor:** the database, reachable only from the app. Each floor exists in two or three AZs. Security groups are the guards that enforce "only from X". Tap each layer below.
 
 ```diagram
 {
@@ -136,11 +264,17 @@ spring:
 }
 ```
 
+### Senior depth
+
 - **Security groups are stateful** (return traffic is allowed automatically) and can reference other security groups — the cleanest way to say "only the app may reach the database". **NACLs are stateless**, per subnet, and best left mostly default.
 - **Every subnet lives in one AZ.** For high availability, use at least two (preferably three) AZs for each tier.
 - **Cost traps:** NAT gateway data processing, and **cross-AZ traffic** (charged per GB in each direction) from chatty services or replicas in other AZs. VPC endpoints for S3/DynamoDB cut NAT costs to zero for those services.
 
 ## Surviving an AZ failure
+
+> **In plain words:** assume one of your data centres (AZs) will go dark one day. To survive it: run your app in at least two AZs behind the load balancer, keep enough spare capacity that the surviving AZs can carry the load, and use a Multi-AZ database that switches to its standby automatically. The Java-specific trap: the JVM and your connection pool may keep talking to the *old* database address after the switch, so tune them for fast failover.
+
+### Senior depth
 
 - **Load balancer + targets in ≥ 2 AZs.** ALB is multi-AZ; make sure ECS services/EKS deployments spread tasks across AZs (spread placement, topology spread constraints).
 - **Capacity for N−1:** with 3 AZs, size so the remaining two can carry the load (or let auto scaling add capacity quickly — it may compete with everyone else during a real AZ event).

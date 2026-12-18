@@ -2,7 +2,7 @@
 slug: aws-compute-java
 title: Running Java on AWS: Lambda, Containers & Cold Starts
 level: Advanced
-readTime: 22
+readTime: 30
 tags: AWS Lambda, SnapStart, ECS, Fargate, EKS, GraalVM, cold start
 summary: Choosing between EC2, ECS/Fargate, EKS and Lambda for JVM services, how Lambda's execution model creates cold starts, and the real fixes — SnapStart with priming, provisioned concurrency, native images — plus running the JVM well in containers.
 ---
@@ -19,6 +19,126 @@ summary: Choosing between EC2, ECS/Fargate, EKS and Lambda for JVM services, how
 - **Lambda** is a hotel room by the minute: nothing to manage, pay only while you're inside — but checking in (a **cold start**) takes time, and for a JVM app that check-in can take seconds.
 
 **The Java-specific problem:** a JVM is slow to start and slow at first (class loading, Spring context, JIT compilation), then fast for hours. Long-running containers amortise that. Lambda can pay it again on every new execution environment — the **cold start** — unless you design around it.
+
+**New to AWS?** Read the next chapter, *AWS in plain words*, first. It explains every service this lesson mentions, with no prior AWS knowledge assumed. Senior-level detail sits under **Senior depth** headings, so you can skip it on a first read.
+
+## AWS in plain words
+
+AWS is a very large shop of rentable building blocks: computers, databases, queues, storage, networking. You pay for what you use and nothing runs on hardware you own. A typical Spring Boot backend uses only a handful of them. Press **▶ Play** to follow one request through a typical setup, then try the other journeys.
+
+```diagram
+{
+ "type": "flow",
+ "title": "Follow one request through a Spring Boot app on AWS",
+ "logNote": "what happens, in order",
+ "nodes": [
+  { "id": "user", "label": "User's browser or phone", "kind": "step", "detail": "Somebody opens your app. Everything below happens because of this one click." },
+  { "id": "r53", "label": "Route 53", "sub": "DNS: name → address", "kind": "step", "detail": "AWS's phone book. It turns `api.shop.com` into the address of your load balancer or API Gateway." },
+  { "id": "alb", "label": "Load balancer (ALB)", "sub": "spreads traffic", "kind": "step", "detail": "A traffic cop at the front door. It sends each request to a healthy copy of your app and stops sending to copies that fail health checks." },
+  { "id": "apigw", "label": "API Gateway", "sub": "front door for functions", "kind": "step", "detail": "A managed front door for HTTP APIs. Often used in front of Lambda: it handles routing, throttling and auth, then calls the function." },
+  { "id": "ecs", "label": "Spring Boot on ECS Fargate", "sub": "always-on containers", "kind": "ok", "detail": "Your normal Spring Boot app, packaged as a container image and kept running by ECS. Fargate means you never see or patch the servers underneath." },
+  { "id": "lambda", "label": "Lambda function", "sub": "runs only when called", "kind": "ok", "detail": "A small piece of Java code that AWS starts when an event arrives and freezes when it's idle. You pay per call. Starting it from nothing is the cold start." },
+  { "id": "rds", "label": "RDS (PostgreSQL)", "sub": "managed SQL database", "kind": "step", "detail": "A normal relational database that AWS installs, backs up and patches for you." },
+  { "id": "sqs", "label": "SQS queue", "sub": "to-do list for later work", "kind": "step", "detail": "A queue: one part of the system drops a message in, another picks it up later. The user doesn't have to wait for slow work." },
+  { "id": "s3", "label": "S3 bucket", "sub": "file storage", "kind": "step", "detail": "Unlimited storage for files (images, PDFs, exports). It can raise an event when a new file lands, which can start a Lambda." },
+  { "id": "cw", "label": "CloudWatch", "sub": "logs, metrics, alarms", "kind": "step", "detail": "Where your logs and metrics go. Lambda's cold starts show up here as `Init Duration` in each REPORT line." }
+ ],
+ "variants": [
+  {
+   "label": "load my orders (containers)",
+   "path": ["user", "r53", "alb", "ecs", "rds", "cw"],
+   "tone": "ok",
+   "note": "The classic path: DNS → load balancer → an always-running Spring Boot container → database. The JVM has been warm for days, so it's fast.",
+   "logs": [
+    "User taps “My orders” → GET https://api.shop.com/orders",
+    "Route 53 answers: api.shop.com is the load balancer",
+    "ALB picks one of 4 healthy Spring Boot containers",
+    "OrderController runs on a container that's been up for 3 days (warm JVM)",
+    "SELECT * FROM orders WHERE customer_id = ? → 12 rows from RDS",
+    "Log line + latency metric land in CloudWatch: 38 ms"
+   ]
+  },
+  {
+   "label": "place an order (queue)",
+   "path": ["user", "r53", "alb", "ecs", "rds", "sqs", "lambda", "cw"],
+   "tone": "info",
+   "note": "The user gets “order placed” immediately. The slow work (email, invoice) happens later in a Lambda that reads from the queue.",
+   "logs": [
+    "User taps “Place order” → POST /orders",
+    "Route 53 → load balancer",
+    "ALB → a Spring Boot container",
+    "OrderController validates the cart and prices it (warm JVM)",
+    "Order saved in RDS inside a transaction",
+    "Message “order 981 placed” dropped on the SQS queue; user sees ✓ in 60 ms",
+    "A Lambda picks the message up a moment later and sends the confirmation email",
+    "Both write logs to CloudWatch"
+   ]
+  },
+  {
+   "label": "upload a photo (Lambda)",
+   "path": ["user", "r53", "apigw", "lambda", "s3", "lambda", "cw"],
+   "tone": "warn",
+   "note": "Spiky, occasional work suits Lambda. If no warm copy of the function exists, the first call waits for a cold start.",
+   "logs": [
+    "User uploads a profile photo",
+    "Route 53 → API Gateway",
+    "API Gateway checks the request size and auth, then calls the upload Lambda",
+    "No warm copy of the function exists → cold start, ~4 s on a plain JVM, then the handler runs",
+    "Lambda stores the file in S3",
+    "S3 raises “new file” → a second Lambda makes a thumbnail",
+    "CloudWatch shows Init Duration: 3,900 ms for the cold call"
+   ]
+  }
+ ]
+}
+```
+
+**The services in this lesson, one at a time.** Each has three lines: what it is, what it's like, and why you'd use it.
+
+**Region and Availability Zone (AZ)**
+- *What:* a Region is a geographic area (e.g. Frankfurt). An AZ is one of the separate data centres inside it, each with its own power and network.
+- *Like:* a city (Region) with three separate buildings (AZs).
+- *Why:* run copies of your app in two or three AZs so a fire or power cut in one building doesn't take you down.
+
+**EC2**
+- *What:* a virtual machine you rent by the second.
+- *Like:* renting an empty apartment: you install everything and fix everything.
+- *Why:* full control (special hardware, huge heaps), but you patch the OS and handle scaling yourself.
+
+**Container image and ECR**
+- *What:* your app plus its JVM and OS libraries packed into one file (a Docker image). ECR is AWS's private store for those images.
+- *Like:* a sealed suitcase with everything the app needs; ECR is the luggage room.
+- *Why:* the same image runs on your laptop, in CI and in production.
+
+**ECS and Fargate**
+- *What:* ECS keeps a chosen number of copies of your container running and replaces any that die. Fargate is the "no servers to see" option: AWS provides the machine for each container.
+- *Like:* a building manager who makes sure four copies of your shop are always open.
+- *Why:* the simplest way to run a normal, always-on Spring Boot service on AWS.
+
+**EKS**
+- *What:* Kubernetes, run by AWS. Kubernetes does what ECS does, using the industry-standard tool.
+- *Like:* the same building manager, but following a rulebook that every cloud understands.
+- *Why:* teams that already use Kubernetes, or need its ecosystem (Helm, operators, service mesh).
+
+**Lambda**
+- *What:* you upload a function. AWS runs it only when an event arrives (an HTTP call, a queue message, a new file), and you pay per call.
+- *Like:* a hotel room booked by the minute. Nothing to manage, but checking in takes time.
+- *Why:* event handlers, scheduled jobs and spiky or mostly idle APIs. The catch for Java is the **cold start**: the first call to a fresh copy must start the JVM and Spring.
+
+**Load balancer (ALB) and API Gateway**
+- *What:* front doors. The ALB spreads HTTP traffic across your containers. API Gateway is a managed HTTP front door most often placed in front of Lambda.
+- *Like:* a receptionist who sends each visitor to a free desk.
+- *Why:* users get one stable address while copies of your app come and go.
+
+**CloudWatch**
+- *What:* AWS's logs, metrics and alarms.
+- *Like:* the dashboard and the black-box recorder.
+- *Why:* everything you measure, including Lambda cold starts (`Init Duration`), shows up here.
+
+**IAM role**
+- *What:* a set of permissions that your app *wears*, such as "may read this bucket". No passwords or keys are stored in the app.
+- *Like:* a staff badge that opens certain doors.
+- *Why:* this is how your container or Lambda is allowed to call other AWS services. Lesson 3 covers it in depth.
 
 ## Key terms
 
@@ -40,6 +160,8 @@ summary: Choosing between EC2, ECS/Fargate, EKS and Lambda for JVM services, how
 | Graviton | AWS's ARM CPUs; usually better price-performance for the JVM |
 
 ## Choosing where a Java service runs
+
+> **In plain words:** if your app is busy all day, keep it running in containers (ECS/Fargate or EKS). The JVM warms up once and stays fast. If it sits idle most of the time, or wakes up only for events, Lambda is cheaper and needs no servers, but the first request to a fresh copy is slow. Pick a journey below to see the decision.
 
 ```diagram
 {
@@ -72,9 +194,19 @@ summary: Choosing between EC2, ECS/Fargate, EKS and Lambda for JVM services, how
 | Limits | — | — | — | 15 min, 10 GB memory, 1 request per environment |
 | Best for | Special needs, huge steady scale | Most Spring Boot services | Kubernetes-standard platforms | Events, glue, spiky/idle workloads |
 
+**Rule of thumb for interviews:** "Steady traffic goes to containers. Spiky or event-driven work goes to Lambda. Kubernetes only when the organisation already runs it."
+
 ## The JVM in containers (ECS, EKS)
 
-The usual container rules from the JVM lesson apply, plus a few AWS specifics:
+> **In plain words:** in ECS you say "this container gets 1 vCPU and 2 GB". The JVM must fit its heap *and* everything else inside that 2 GB, or AWS kills the container. When you deploy a new version, the load balancer should stop sending traffic to the old copy and let it finish its in-flight requests before it shuts down. Most production problems here come from getting those two things wrong.
+
+**The basics:**
+
+- **Memory:** set the container's memory limit and let the JVM take about 75% of it for the heap (`-XX:MaxRAMPercentage=75`). The rest is needed for threads, class metadata and buffers.
+- **Shutdown:** turn on `server.shutdown=graceful` so Spring finishes in-flight requests when ECS asks it to stop.
+- **Permissions:** give the container an IAM role (the *task role*). Never put AWS keys in environment variables.
+
+### Senior depth
 
 - **Size the heap from the task's memory:** `-XX:MaxRAMPercentage=75` and set the ECS task (or pod) memory limit. The JVM reads the cgroup limit; heap + metaspace + thread stacks + direct buffers must fit or the task is killed (`OutOfMemoryError: Container killed due to memory usage`, exit code 137).
 - **CPU:** Fargate task CPU (0.25–16 vCPU) is what the JVM sees via cgroups. With fewer than 2 vCPUs (or under ~1.8 GB) the JVM picks SerialGC; set `-XX:+UseG1GC` (or ZGC) explicitly, and consider `-XX:ActiveProcessorCount` if CPU is throttled.
@@ -84,6 +216,10 @@ The usual container rules from the JVM lesson apply, plus a few AWS specifics:
 - **Permissions:** the app's AWS access comes from the **task role** (ECS) or **IRSA / EKS Pod Identity** (EKS) — never from access keys in environment variables.
 
 ## Lambda's execution model and the cold start
+
+> **In plain words:** Lambda keeps a pool of *copies* of your function (AWS calls each copy an **execution environment**). Each copy serves **one request at a time**. If a free, already-started copy exists, the request runs at once: a **warm start**. If not, Lambda must create a new copy: start a tiny VM, start the JVM, build the Spring context, and only then run your code. That wait is the **cold start**. For Spring Boot it can be 3–6 seconds. Copies that sit idle for a while are thrown away, so the next request is cold again. The playground at the top of this lesson shows exactly this, one request at a time.
+
+The bar below breaks a cold start into its parts. Switch between the three start-up styles to see which part each fix removes.
 
 ```diagram
 {
@@ -130,13 +266,23 @@ What happens on a request:
 3. Each environment handles **one request at a time**. Concurrency needed ≈ requests per second × average duration: 200 req/s × 0.1 s = 20 environments. A burst from 20 to 200 req/s needs ~180 new environments — 180 cold starts at once.
 4. Idle environments are reclaimed after an unspecified time (often minutes), so sparse traffic means a high share of cold starts.
 
-Important details:
+### Senior depth
 
 - **Memory buys CPU.** Lambda allocates CPU proportional to memory: about 1 vCPU at 1,769 MB, up to 6 vCPUs at 10,240 MB. A JVM at 512 MB has a fraction of a vCPU and cold-starts far more slowly. Java functions are often *cheaper* at 1–2 GB because they finish faster.
 - **The init phase is billed** for on-demand functions (since August 2025), and has a 10-second limit before Lambda retries initialisation as part of the invocation.
 - **Do expensive set-up in init, once:** SDK clients, connection pools, the Spring context — stored in static or instance fields and reused by every warm invocation.
 
 ## Reducing cold starts
+
+> **In plain words:** there are three main fixes, and each attacks the wait differently.
+>
+> - **SnapStart:** do the slow start-up once, take a photo (snapshot) of the ready-to-go memory, and start new copies from that photo. Free for Java.
+> - **Provisioned concurrency:** pay to keep N copies always started. No cold start for the first N simultaneous requests; request N+1 is still cold.
+> - **GraalVM native image:** compile the app to a native program ahead of time, so there is no JVM to start. Fastest, but harder to build.
+>
+> Plus the free one: **do less at start-up** (fewer libraries, more memory so the start-up gets more CPU).
+
+### Senior depth
 
 **1. SnapStart (no extra charge for Java).** When you publish a version, Lambda runs your init phase, snapshots the micro-VM's memory and disk, and caches it. A cold start restores the snapshot instead of initialising again.
 
@@ -182,9 +328,11 @@ SnapStart rules worth knowing:
 
 **4. Do less.** Fewer dependencies, no classpath scanning of huge packages, lazy beans, the lightweight AWS CRT or URLConnection HTTP client for the SDK instead of Apache, `-XX:+TieredCompilation -XX:TieredStopAtLevel=1` (via `JAVA_TOOL_OPTIONS`) for short-lived functions, and consider a lighter framework or plain handlers for tiny functions.
 
-The playground above lets you compare these strategies under steady, bursty and sparse traffic.
+The playground at the top of this lesson lets you try each fix: compare *Fix: SnapStart*, *Fix: keep 3 containers warm* and *Fix: GraalVM native image*.
 
 ## Lambda and databases
+
+> **In plain words:** a normal Spring Boot service keeps a small pool of, say, 10 database connections. With Lambda, *every copy* of the function opens its own connections. A burst that creates 500 copies opens 500+ connections and can knock over the database. The fix is a connection "middleman" (RDS Proxy) and a cap on how many copies may run at once.
 
 Each environment opens its own connections, and a burst of 500 environments means 500 × pool-size connections to your database.
 
