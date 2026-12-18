@@ -6,6 +6,12 @@ import { progress, useProgress } from '../store';
 import { VIZ } from '../viz/registry';
 import { NotFound } from './NotFound';
 
+/** Scroll so the 2-minute card deck (or the steps, before it renders) sits just under the sticky header. */
+function scrollToDeck() {
+  const el = document.querySelector('.dg-bite')?.closest('.dg') ?? document.getElementById('lesson-steps');
+  if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 76 });
+}
+
 class VizBoundary extends Component<{ children: ReactNode }, { err: boolean }> {
   state = { err: false };
   static getDerivedStateFromError() {
@@ -194,7 +200,23 @@ export function TopicPage() {
     const last = ref.topic.sectionTitles.length + 1;
     const saved = loadLessons()[ref.topic.slug];
     const clampStep = (n: number) => Math.max(0, Math.min(last, Math.floor(Number(n) || 0)));
-    const start = location.hash === '#questions' ? last : clampStep(saved?.step ?? 0);
+    const quick = ref.topic.sectionTitles.findIndex((t) => t.startsWith('⚡'));
+    const start =
+      location.hash === '#questions' ? last : location.hash === '#quick' && quick >= 0 ? quick : clampStep(saved?.step ?? 0);
+    if (location.hash === '#quick') {
+      setShowAllState(false);
+      // the playground above loads lazily and pushes the steps down, so keep them in view
+      // until the page settles, and stop as soon as the reader scrolls on their own
+      let userMoved = false;
+      const stop = () => (userMoved = true);
+      window.addEventListener('wheel', stop, { once: true, passive: true });
+      window.addEventListener('touchmove', stop, { once: true, passive: true });
+      for (const ms of [60, 400, 900, 1600]) {
+        window.setTimeout(() => {
+          if (!userMoved) scrollToDeck();
+        }, ms);
+      }
+    }
     const seen = new Set<number>((saved?.visited ?? []).map(clampStep));
     seen.add(start);
     setStep(start);
@@ -235,6 +257,7 @@ export function TopicPage() {
   const viz = VIZ[topic.slug];
   const safeStep = Math.min(step, steps.length - 1);
   const current = steps[safeStep];
+  const quickIdx = steps.findIndex((s) => s.title.startsWith('⚡'));
 
   return (
     <div className="page topic-page lesson" style={{ ['--accent' as string]: category.accent }}>
@@ -255,6 +278,19 @@ export function TopicPage() {
             {viz && <span className="muted">🎛 {viz.label}</span>}
           </div>
           <p className="lede">{topic.summary}</p>
+          {quickIdx >= 0 && (
+            <button
+              type="button"
+              className="btn quick-btn"
+              onClick={() => {
+                setShowAll(() => false);
+                go(quickIdx, false);
+                window.setTimeout(scrollToDeck, 60);
+              }}
+            >
+              ⚡ Short on time? Get it in 2 minutes
+            </button>
+          )}
           <div className="tags">
             {topic.tags.map((t) => (
               <span key={t} className="tag">

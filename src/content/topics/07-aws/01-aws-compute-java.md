@@ -7,6 +7,83 @@ tags: AWS Lambda, SnapStart, ECS, Fargate, EKS, GraalVM, cold start
 summary: Choosing between EC2, ECS/Fargate, EKS and Lambda for JVM services, how Lambda's execution model creates cold starts, and the real fixes — SnapStart with priming, provisioned concurrency, native images — plus running the JVM well in containers.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Java on AWS in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🏨",
+   "title": "4 ways to run Java on AWS",
+   "text": "**EC2** = rent an apartment. **ECS/Fargate** = serviced apartment. **EKS** = run the whole building. **Lambda** = hotel room by the minute.",
+   "punch": "The less you manage, the less you control."
+  },
+  {
+   "emoji": "🔥",
+   "title": "Busy all day? Containers.",
+   "text": "Spring Boot on **ECS Fargate** warms up once and stays fast for days. Most Spring Boot APIs live here.",
+   "punch": "Steady traffic → containers.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "💤",
+   "title": "Idle or spiky? Lambda.",
+   "text": "**Lambda** runs your code only when something happens: an HTTP call, a queue message, a new file. You pay per call, and nothing while it's idle.",
+   "punch": "Events and bursts → Lambda.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🥶",
+   "title": "The catch: cold starts",
+   "text": "Each Lambda copy handles **one request at a time**. No free copy? AWS builds a new one: start a VM, start the JVM, start Spring. That's **~4 seconds** of waiting.",
+   "punch": "Cold start = the user waits for Java to boot.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "📸",
+   "title": "Fix 1: SnapStart",
+   "text": "Boot once, take a **snapshot** of the ready-to-go memory, and start new copies from that snapshot. Free for Java. About 4 s → 0.6 s.",
+   "punch": "Don't boot. Restore.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🧊",
+   "title": "Fix 2 and 3",
+   "text": "**Provisioned concurrency:** pay to keep N copies warm (request N+1 is still cold). **GraalVM native image:** no JVM at all, ~0.3 s start, but slower builds.",
+   "tone": "info"
+  },
+  {
+   "emoji": "💪",
+   "title": "Weird but true: more memory = cheaper",
+   "text": "Lambda gives CPU in proportion to memory. A JVM at 512 MB crawls; at 2 GB it finishes ~3× faster, so the bill often goes *down*.",
+   "punch": "Java Lambdas love memory.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "🗄️",
+   "title": "Don't drown the database",
+   "text": "500 Lambda copies = 500+ database connections. Put **RDS Proxy** in front, keep the pool at 1–2, and cap concurrency.",
+   "tone": "warn"
+  }
+ ],
+ "quiz": {
+  "q": "Your Spring Boot API on Lambda is usually fast, but about 1 in 30 requests takes 5 seconds. Most likely cause?",
+  "options": [
+   "Cold starts: new copies booting the JVM and Spring",
+   "Garbage-collection pauses",
+   "A slow database",
+   "API Gateway throttling"
+  ],
+  "answer": 0,
+  "why": "Occasional multi-second requests on Lambda = new copies booting. Check `Init Duration` in CloudWatch, then fix with SnapStart or provisioned concurrency."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** on AWS you choose how much of the server you manage — from whole virtual machines (EC2) to containers someone else schedules (ECS/Fargate, EKS) to functions that exist only while a request runs (Lambda) — and the JVM's slow start and warm-up make that choice matter more for Java than for most languages.

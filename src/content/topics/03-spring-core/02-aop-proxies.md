@@ -7,6 +7,66 @@ tags: AOP, JDK proxy, CGLIB, self-invocation, aspects
 summary: JDK dynamic proxies vs CGLIB, how Spring weaves @Transactional/@Cacheable/@Async, the self-invocation trap and writing production-grade aspects.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Spring AOP in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🎭",
+   "title": "Spring wraps your bean",
+   "text": "`@Transactional`, `@Cacheable`, `@Async`: Spring hands out a **proxy** that runs extra code around your real method."
+  },
+  {
+   "emoji": "🔧",
+   "title": "Two kinds of proxy",
+   "text": "**JDK proxy:** implements your interface. **CGLIB:** subclasses your class (Boot's default). That's why `final` methods can't be advised.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🪞",
+   "title": "The self-invocation trap",
+   "text": "`this.save()` inside the same class skips the proxy, so **no transaction, no cache, no async**. The #1 Spring interview gotcha.",
+   "punch": "Self-calls bypass the proxy.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "🛠️",
+   "title": "Fixes",
+   "text": "Move the method to another bean (best), inject yourself lazily, or use `TransactionTemplate` for programmatic control.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "📖",
+   "title": "The vocabulary",
+   "text": "**Aspect** = the module. **Advice** = the code that runs (before/after/around). **Pointcut** = where it applies. **Join point** = the method call.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🔢",
+   "title": "Order matters",
+   "text": "Retry outside the transaction = each attempt gets a fresh transaction. Inside = retrying a doomed one. Set `@Order` deliberately.",
+   "tone": "warn"
+  }
+ ],
+ "quiz": {
+  "q": "`placeOrder()` calls `this.audit()`, which is annotated with @Transactional(REQUIRES_NEW). Does audit get its own transaction?",
+  "options": [
+   "Yes, always",
+   "No: the self-call skips the proxy",
+   "Only with JDK proxies",
+   "Only if audit is public"
+  ],
+  "answer": 1,
+  "why": "The annotation is applied by the proxy; `this` is the raw object. Move audit() to a separate bean."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** Spring adds behaviour like transactions, caching, security and retries by putting a *proxy* object in front of your bean — callers talk to the proxy, the proxy runs the extra behaviour, then calls your real method.

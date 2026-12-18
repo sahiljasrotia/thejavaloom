@@ -7,6 +7,66 @@ tags: JVM, heap, metaspace, JIT, classloading
 summary: How the JVM loads, links, executes and stores your code — heap generations, metaspace, stacks, JIT tiers and class loaders — explained at the depth a senior interview expects.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "The JVM in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🏭",
+   "title": "The JVM is a factory",
+   "text": "`.class` files come in, a **class loader** brings them in, the **interpreter** runs them, and the **JIT** compiles the hot parts to machine code.",
+   "punch": "Load → run → make the hot paths fast."
+  },
+  {
+   "emoji": "🧱",
+   "title": "Heap vs stack",
+   "text": "**Heap:** all your objects, shared by every thread, cleaned by the GC. **Stack:** one per thread, holding method calls and local variables. Recursion that never ends? `StackOverflowError`.",
+   "tone": "info"
+  },
+  {
+   "emoji": "📚",
+   "title": "Metaspace",
+   "text": "Class metadata lives *outside* the heap, in **Metaspace**. Generating classes in a loop (proxies, reloading) can leak it even when the heap looks fine.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "🔥",
+   "title": "Why Java gets faster after a while",
+   "text": "Code starts interpreted. Hot methods get compiled by **C1** (quick), then **C2** (heavily optimised). That's why the first requests are slow and benchmarks need warm-up.",
+   "punch": "Warm-up is the JIT doing its job."
+  },
+  {
+   "emoji": "👨‍👩‍👧",
+   "title": "Class loaders ask their parent first",
+   "text": "Each loader asks its parent before loading a class itself (**parent delegation**). That stops your code from replacing `java.lang.String`."
+  },
+  {
+   "emoji": "🐳",
+   "title": "Containers: heap is not total memory",
+   "text": "Your pod uses heap **+** metaspace **+** thread stacks **+** direct buffers. Set `-XX:MaxRAMPercentage=75`, not 100, or Kubernetes kills it (OOMKilled).",
+   "punch": "Leave room outside the heap.",
+   "tone": "bad"
+  }
+ ],
+ "quiz": {
+  "q": "A pod with a 2 GB memory limit and `-Xmx2g` keeps getting OOMKilled, but heap usage looks fine. Why?",
+  "options": [
+   "The GC is too slow",
+   "Kubernetes has a bug",
+   "Heap + metaspace + threads + buffers add up to more than 2 GB",
+   "The JIT is disabled"
+  ],
+  "answer": 2,
+  "why": "The container limit covers the whole process, not just the heap. Size the heap to ~75% of the limit."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** the JVM is a program that loads your bytecode, keeps your objects in memory it manages for you, and gradually rewrites your hottest code into optimised machine code while it runs.

@@ -7,6 +7,67 @@ tags: saga, outbox, CQRS, event sourcing, DDD, consistency
 summary: Service boundaries with DDD, database-per-service, keeping data consistent without 2PC — sagas, transactional outbox, idempotent consumers, CQRS and event sourcing trade-offs.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Microservice data patterns in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🤔",
+   "title": "Do you even need microservices?",
+   "text": "They buy independent deploys and scaling, and cost you distributed-systems pain. A modular monolith is often the right start.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "🗄️",
+   "title": "One database per service",
+   "text": "No shared tables. That gives autonomy, but no cross-service transactions. So how do you stay consistent?",
+   "tone": "info"
+  },
+  {
+   "emoji": "🧩",
+   "title": "Saga",
+   "text": "A chain of local transactions. If step 3 fails, run **compensations** (refund, release stock) for steps 2 and 1.",
+   "punch": "No 2PC. Compensate instead.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "📤",
+   "title": "Transactional outbox",
+   "text": "Write the business row **and** an event row in the same DB transaction. A relay publishes the events later. Never “saved but not published”.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🔁",
+   "title": "Idempotent consumers",
+   "text": "Events arrive at least once. Record processed event IDs, so a redelivery does nothing.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "🪞",
+   "title": "CQRS",
+   "text": "Separate write models from read models (built from events). Fast, tailored reads; the cost is eventual consistency.",
+   "tone": "info"
+  }
+ ],
+ "quiz": {
+  "q": "The order service saves an order and then publishes to Kafka, but sometimes crashes in between. Fix?",
+  "options": [
+   "Publish first, then save",
+   "Use 2PC with Kafka",
+   "Retry forever",
+   "Transactional outbox: save the order and the event in one DB transaction, relay later"
+  ],
+  "answer": 3,
+  "why": "Two systems can't commit atomically. The outbox makes the event part of the DB transaction; a relay delivers it at least once."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** once each service owns its own database, you can no longer wrap a business operation in one transaction — so you design it as a sequence of local transactions connected by reliable messages, with undo steps for when something fails.

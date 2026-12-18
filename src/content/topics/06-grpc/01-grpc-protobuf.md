@@ -7,6 +7,67 @@ tags: gRPC, Protocol Buffers, HTTP/2, schema evolution, streaming
 summary: How gRPC really works — Protobuf's wire format, HTTP/2 framing, the four RPC types, and the schema-evolution rules that decide whether a deploy breaks every client.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "gRPC & Protobuf in 2 minutes",
+ "cards": [
+  {
+   "emoji": "📄",
+   "title": "The contract comes first",
+   "text": "You write a `.proto` file (messages + services) and generate Java client and server code from it. Both sides share one schema.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🔢",
+   "title": "Field numbers, not names",
+   "text": "On the wire, Protobuf sends **field number + value**, never the name. That's why it's small and fast, and why numbers are sacred.",
+   "punch": "The number IS the field."
+  },
+  {
+   "emoji": "🚫",
+   "title": "Never reuse a number",
+   "text": "Delete a field? Mark its number `reserved`. Reuse it with a new meaning and old clients read the wrong data, silently.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "✅",
+   "title": "Safe changes",
+   "text": "Adding new fields with new numbers is safe: old code ignores unknown fields. Renaming is safe too (names aren't sent).",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🛣️",
+   "title": "Runs on HTTP/2",
+   "text": "Many calls share **one connection** as separate streams. Fast, but it confuses simple load balancers (see the production lesson).",
+   "tone": "info"
+  },
+  {
+   "emoji": "4️⃣",
+   "title": "Four call types",
+   "text": "**Unary** (request → response), **server streaming**, **client streaming**, **bidirectional**.",
+   "punch": "Internal, low-latency, typed calls → gRPC. Public web APIs → REST.",
+   "tone": "ok"
+  }
+ ],
+ "quiz": {
+  "q": "You removed field `amount = 4` and later added `delivery_note = 4`. What happens with old clients?",
+  "options": [
+   "Old clients decode delivery_note bytes as amount: silent data corruption",
+   "Nothing, names differ",
+   "Compilation fails",
+   "gRPC rejects the call"
+  ],
+  "answer": 0,
+  "why": "Only the number is on the wire. Always `reserved 4;` when deleting a field."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** gRPC lets one service call a method on another service as if it were a local Java method. The contract is a `.proto` file, the data travels as compact binary Protocol Buffers, and the transport is HTTP/2.

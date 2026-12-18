@@ -7,6 +7,68 @@ tags: JMM, volatile, happens-before, visibility, reordering
 summary: Visibility, atomicity and ordering — why code that "obviously works" breaks on multicore CPUs, what volatile really guarantees and how safe publication works.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "The Java Memory Model in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🧠",
+   "title": "Each core has its own view",
+   "text": "CPU caches and compiler reordering mean one thread's write may **not be seen** by another thread, or may be seen out of order.",
+   "punch": "“It obviously works” isn't proof on a multicore CPU.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "3️⃣",
+   "title": "Three separate problems",
+   "text": "**Visibility:** do others see my write? **Atomicity:** is `count++` one step? (No, it's three.) **Ordering:** do things happen in the order I wrote them?",
+   "tone": "info"
+  },
+  {
+   "emoji": "➡️",
+   "title": "happens-before",
+   "text": "The JMM's promise: if A happens-before B, B sees everything A did. Unlocking → locking, a volatile write → a later read, `start()`, `join()` all create it.",
+   "punch": "No happens-before = no guarantee."
+  },
+  {
+   "emoji": "📣",
+   "title": "volatile",
+   "text": "Gives **visibility and ordering**, not atomicity. Perfect for a `running` flag. Useless for `count++` from many threads.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "⚛️",
+   "title": "Atomics and CAS",
+   "text": "`AtomicLong.incrementAndGet()` uses compare-and-swap: lock-free, safe counters. Under heavy contention, `LongAdder` is faster.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🛑",
+   "title": "The flag that never stopped",
+   "text": "A non-volatile `while (!stop)` loop can be optimised to `while (true)`. The other thread sets `stop = true`… forever ignored.",
+   "punch": "Cross-thread flags must be volatile.",
+   "tone": "bad"
+  }
+ ],
+ "quiz": {
+  "q": "Ten threads each run `counter++` 1,000 times on a `volatile int`. The total is below 10,000. Why?",
+  "options": [
+   "volatile is broken",
+   "The JIT removed some increments",
+   "Threads ran out of time",
+   "++ is read-modify-write; volatile doesn't make it atomic"
+  ],
+  "answer": 3,
+  "why": "Two threads read the same value and both write +1. Use AtomicInteger, LongAdder or a lock."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** on a multicore machine each thread can see a slightly out-of-date, reordered view of memory, and the Java Memory Model tells you exactly which actions (`volatile`, locks, thread start/join…) force one thread's writes to become visible to another.

@@ -7,6 +7,67 @@ tags: records, sealed, pattern matching, streams, LTS
 summary: The language and platform features that changed how senior engineers write Java — records, sealed types, pattern matching, switch expressions, streams done right and what landed in 21 and 25 LTS.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Modern Java in 2 minutes",
+ "cards": [
+  {
+   "emoji": "📅",
+   "title": "LTS versions to know",
+   "text": "**8** (lambdas, streams), **11**, **17** (records, sealed; Spring Boot 3 needs it), **21** (virtual threads, pattern matching), **25** (newest LTS).",
+   "punch": "Spring Boot 3 = Java 17+."
+  },
+  {
+   "emoji": "📝",
+   "title": "Records",
+   "text": "`record Money(BigDecimal amount, String currency) {}`: constructor, getters, equals, hashCode and toString for free. Immutable data carriers in one line.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🔐",
+   "title": "Sealed types",
+   "text": "`sealed interface Payment permits Card, Wallet, Bank`: the compiler knows *every* subtype. Add a new one and every non-exhaustive switch fails to compile.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🧩",
+   "title": "Pattern matching switch",
+   "text": "`switch (p) { case Card c -> …; case Wallet w -> …; }` with no `default` needed when the type is sealed. Goodbye instanceof chains.",
+   "punch": "Sealed + switch = safe exhaustive logic.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🌊",
+   "title": "Streams done right",
+   "text": "Great for transforming collections. Avoid side effects in `map`, don't reach for `parallel()` by default, and a plain loop is fine when it's clearer.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "🎁",
+   "title": "Optional",
+   "text": "Use it as a **return type** for “maybe no result”. Not for fields, not for parameters, and never call `get()` without checking.",
+   "tone": "warn"
+  }
+ ],
+ "quiz": {
+  "q": "You add a new subtype to a sealed interface. What happens to switch expressions over it that have no default?",
+  "options": [
+   "They silently skip the new case",
+   "They throw at runtime",
+   "Nothing changes",
+   "They fail to compile until you handle the new subtype"
+  ],
+  "answer": 3,
+  "why": "Exhaustiveness checking: the compiler knows all permitted subtypes, so a missing case is a compile error, not a production bug."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** modern Java (17–25) lets you describe your data precisely — records for plain data, sealed types for "one of these cases", and pattern matching to handle each case — with the compiler checking you didn't forget one.

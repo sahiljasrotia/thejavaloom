@@ -7,6 +7,67 @@ tags: synchronized, ReentrantLock, StampedLock, deadlock, AQS
 summary: Intrinsic vs explicit locks, read/write and optimistic locking, the AQS framework behind them, and diagnosing deadlocks and contention in production.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Locks & deadlocks in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🔒",
+   "title": "synchronized vs ReentrantLock",
+   "text": "`synchronized` is simple and released automatically. `ReentrantLock` adds `tryLock` with a timeout, interruptible waits, fairness and multiple conditions.",
+   "punch": "Need a timeout? ReentrantLock."
+  },
+  {
+   "emoji": "📖",
+   "title": "Read-write locks",
+   "text": "Many readers **or** one writer. Great when reads vastly outnumber writes. `StampedLock` adds optimistic reads that take no lock at all.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🧱",
+   "title": "AQS powers them all",
+   "text": "`ReentrantLock`, `Semaphore`, `CountDownLatch`: all built on **AbstractQueuedSynchronizer**, one state int plus a queue of waiting threads.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🧰",
+   "title": "Pick the right tool",
+   "text": "**CountDownLatch:** wait for N things, once. **Semaphore:** max N at a time. **CyclicBarrier:** N threads meet, repeatedly.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "💀",
+   "title": "Deadlock",
+   "text": "Thread 1 holds A and wants B. Thread 2 holds B and wants A. Both wait forever. A thread dump shows “Found one Java-level deadlock”.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "🔢",
+   "title": "The fix: lock ordering",
+   "text": "Always take locks in the **same global order** (e.g. lower account ID first). Or use `tryLock` with a timeout and back off.",
+   "punch": "Same order everywhere = no deadlock.",
+   "tone": "ok"
+  }
+ ],
+ "quiz": {
+  "q": "Transfers between accounts sometimes freeze the service. Each transfer locks `from` then `to`. Simplest fix?",
+  "options": [
+   "Use volatile balances",
+   "Always lock the account with the lower ID first",
+   "Add more threads",
+   "Use a bigger thread pool"
+  ],
+  "answer": 1,
+  "why": "A→B and B→A in parallel lock in opposite orders: a deadlock. A consistent global order makes a cycle impossible."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** a lock lets only one thread at a time touch shared state, and synchronizers (latches, semaphores, barriers) let threads wait for each other in specific patterns — the art is using the simplest one that's correct and never holding locks in an order that can deadlock.

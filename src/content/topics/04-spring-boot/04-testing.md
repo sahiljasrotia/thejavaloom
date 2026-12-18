@@ -7,6 +7,67 @@ tags: JUnit 5, Mockito, test slices, Testcontainers, contract tests
 summary: A test pyramid that actually works for microservices — slices, Testcontainers, context caching, contract tests and keeping a large suite fast and trustworthy.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Spring Boot testing in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🔺",
+   "title": "Lots of fast tests, few slow ones",
+   "text": "Many **unit tests** (plain Java, milliseconds), some **slice and integration tests**, very few end-to-end tests.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🔪",
+   "title": "Test slices",
+   "text": "`@WebMvcTest` loads only the web layer; `@DataJpaTest` only JPA. Faster than `@SpringBootTest` and more focused.",
+   "punch": "Load only what the test needs.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🐳",
+   "title": "Testcontainers",
+   "text": "Test against a **real** Postgres, Kafka or Redis in Docker. H2 hides SQL-dialect bugs until production.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "♻️",
+   "title": "Context caching",
+   "text": "Spring reuses the app context between tests with the same config. Every `@MockBean` variation creates a **new** context, so the suite gets slow.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "🤝",
+   "title": "Contract tests",
+   "text": "Consumer and provider agree on the API (Pact, Spring Cloud Contract). Catch breaking changes without spinning up the whole system.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🏛️",
+   "title": "Architecture tests",
+   "text": "ArchUnit: “controllers must not call repositories directly”. Rules that fail the build instead of a code review.",
+   "tone": "ok"
+  }
+ ],
+ "quiz": {
+  "q": "Your test suite starts 40 Spring contexts and takes 25 minutes. The most likely culprit?",
+  "options": [
+   "Too many unit tests",
+   "Testcontainers is slow",
+   "Many different @MockBean/@TestPropertySource combinations breaking context caching",
+   "JUnit 5"
+  ],
+  "answer": 2,
+  "why": "Each unique context configuration is built from scratch. Standardise test base classes so contexts are reused."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** a good test suite gives you confidence to change code quickly — so you want many fast tests of logic, enough integration tests against *real* infrastructure to catch wiring and SQL bugs, and a few end-to-end checks — while keeping the whole thing fast enough to run on every commit.

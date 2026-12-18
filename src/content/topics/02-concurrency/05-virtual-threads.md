@@ -7,6 +7,66 @@ tags: Loom, virtual threads, pinning, StructuredTaskScope, ScopedValue
 summary: Project Loom from the inside — mounting, carrier threads, pinning, when virtual threads help (and don't), Spring Boot integration and structured concurrency.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Virtual threads in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🪶",
+   "title": "Threads that cost almost nothing",
+   "text": "Virtual threads are managed by the JVM, not the OS. You can have **millions**. They borrow a real (carrier) thread only while running."
+  },
+  {
+   "emoji": "⏸️",
+   "title": "Blocking becomes cheap",
+   "text": "When a virtual thread waits on I/O, it **unmounts** and the carrier runs someone else. Simple blocking code scales like async code.",
+   "punch": "Write blocking code. Get async scale.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🙅",
+   "title": "Doesn't speed up CPU work",
+   "text": "Number crunching still needs real cores. Virtual threads help when threads mostly **wait** (HTTP, DB, queues).",
+   "tone": "warn"
+  },
+  {
+   "emoji": "📌",
+   "title": "Pinning",
+   "text": "Blocking inside `synchronized` (before Java 24) or native code **pins** the carrier, so it can't run others. Prefer `ReentrantLock` in hot paths on older JDKs.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "🚰",
+   "title": "Don't pool them, limit the resource",
+   "text": "Never pool virtual threads. Protect the database with a **Semaphore** or the connection pool size, not with thread count.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "🌱",
+   "title": "Spring Boot: one line",
+   "text": "`spring.threads.virtual.enabled=true` (Boot 3.2+) runs Tomcat requests, `@Async` and more on virtual threads.",
+   "tone": "ok"
+  }
+ ],
+ "quiz": {
+  "q": "After switching to virtual threads, 10,000 concurrent requests overwhelm the database. Best fix?",
+  "options": [
+   "Go back to a 200-thread pool",
+   "Pool the virtual threads",
+   "Increase carrier threads",
+   "Limit DB access with the connection pool or a Semaphore"
+  ],
+  "answer": 3,
+  "why": "Virtual threads remove the thread cap that used to protect downstream systems. Limit the scarce resource itself."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** a virtual thread is a very cheap thread managed by the JVM; when it waits for I/O it steps aside and frees the real OS thread underneath, so you can write simple blocking code and still handle tens of thousands of concurrent requests.

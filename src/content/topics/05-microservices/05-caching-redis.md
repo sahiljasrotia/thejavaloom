@@ -7,6 +7,67 @@ tags: cache-aside, Redis, Caffeine, invalidation, stampede, distributed lock
 summary: Cache patterns, Spring's cache abstraction, invalidation and consistency, stampede protection, Redis data structures and the truth about distributed locks.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Caching & Redis in 2 minutes",
+ "cards": [
+  {
+   "emoji": "📦",
+   "title": "Cache-aside",
+   "text": "Read the cache → miss → read the DB → store in the cache with a TTL. On write: update the DB, then **delete** the cache entry.",
+   "tone": "info"
+  },
+  {
+   "emoji": "⏳",
+   "title": "Always set a TTL",
+   "text": "Every cached value eventually expires. It limits staleness and memory. Add jitter so keys don't all expire at once.",
+   "punch": "No TTL = stale forever.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "🐘",
+   "title": "Stampede",
+   "text": "A hot key expires → 1,000 requests miss at once → all hit the DB → it melts. Fix: single-flight locking, early refresh, stale-while-revalidate.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "🧰",
+   "title": "Redis is more than key-value",
+   "text": "Sorted sets (leaderboards), hashes, streams, HyperLogLog (unique counts), counters with `INCR`, rate limiting with Lua.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🔐",
+   "title": "Distributed locks: careful",
+   "text": "A Redis lock can expire while you still hold it (GC pause!). For correctness, use **fencing tokens** or a database constraint.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "🏠",
+   "title": "Local or Redis?",
+   "text": "Local (Caffeine): nanoseconds, but per-instance copies. Redis: shared, but a network hop. Often both: L1 local + L2 Redis.",
+   "tone": "info"
+  }
+ ],
+ "quiz": {
+  "q": "A popular product's cache entry expires and the database CPU spikes to 100%. What is this, and the fix?",
+  "options": [
+   "Cache pollution; add more memory",
+   "A memory leak; restart Redis",
+   "A hot partition; shard the DB",
+   "A cache stampede; let one request rebuild while the others wait or get slightly stale data"
+  ],
+  "answer": 3,
+  "why": "Every request missed at once and went to the DB. Single-flight or early refresh means only one request rebuilds the value."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** a cache keeps copies of expensive-to-get data close by so most requests skip the slow path — the hard parts are deciding when copies go stale, and what happens when many requests miss at the same moment.

@@ -7,6 +7,68 @@ tags: Resilience4j, circuit breaker, bulkhead, retry, rate limiting
 summary: Surviving partial failure — timeout budgets, safe retries with jittered back-off, circuit breakers, bulkheads, rate limiting and load shedding with Resilience4j and Spring Boot.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Resilience in 2 minutes",
+ "cards": [
+  {
+   "emoji": "💥",
+   "title": "Something is always failing",
+   "text": "In a distributed system, slow is worse than down: slow calls hold threads until everything stops.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "⏱️",
+   "title": "Timeouts first",
+   "text": "Every remote call gets a connect timeout and a read timeout, sized from the downstream's p99, inside the caller's own budget.",
+   "punch": "No timeout = no resilience.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🔁",
+   "title": "Retries: careful",
+   "text": "Retry only idempotent calls, a few times, with **exponential backoff + jitter**. Retries at every layer multiply into a retry storm.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "⚡",
+   "title": "Circuit breaker",
+   "text": "Too many failures → **open**: fail fast without calling. After a wait → **half-open**: try a few. Success → **closed**.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🚢",
+   "title": "Bulkheads",
+   "text": "Separate thread pools or semaphores per dependency, so slow recommendations can't sink checkout.",
+   "punch": "Isolate the blast radius.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🎁",
+   "title": "Useful fallbacks",
+   "text": "Cached data, a default list, or a degraded page. Never a fallback that hides a failed payment.",
+   "tone": "info"
+  }
+ ],
+ "quiz": {
+  "q": "The recommendations service got slow and checkout went down with it. Which pattern prevents this most directly?",
+  "options": [
+   "More retries on recommendations",
+   "A timeout plus a bulkhead (and a circuit breaker) around the recommendations call",
+   "A bigger heap",
+   "Caching checkout"
+  ],
+  "answer": 1,
+  "why": "Checkout threads were stuck waiting. A timeout caps the wait, a bulkhead caps how many threads it can take, and the breaker stops calling it."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** in a distributed system something is always slow or broken, so every remote call needs a time limit, a careful retry policy, a way to stop calling a dependency that's down, and a plan B — otherwise one failing service drags down everything that depends on it.

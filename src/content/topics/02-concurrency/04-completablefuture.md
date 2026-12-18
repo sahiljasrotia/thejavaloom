@@ -7,6 +7,67 @@ tags: CompletableFuture, async, fan-out, timeouts, reactive
 summary: Composing async pipelines, fan-out/fan-in with timeouts, error handling semantics, executor choice, and how this compares to reactive (WebFlux) and virtual threads.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "CompletableFuture in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🧾",
+   "title": "A promise of a value",
+   "text": "`CompletableFuture<T>` = a result that arrives later. Chain steps instead of blocking: `thenApply`, `thenCompose`, `thenCombine`."
+  },
+  {
+   "emoji": "🔀",
+   "title": "Fan-out, fan-in",
+   "text": "Call price, stock and reviews **in parallel**, then `allOf(...)` to join them. Page time = the slowest call, not the sum.",
+   "punch": "3 × 300 ms in parallel ≈ 300 ms, not 900.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "⏱️",
+   "title": "Always set a timeout",
+   "text": "`orTimeout(500, ms)` or `completeOnTimeout(fallback, …)`. Without it, one slow service hangs the whole page.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "🧯",
+   "title": "Errors flow down the chain",
+   "text": "An exception skips the next steps until `exceptionally` or `handle`. Forget one and the error vanishes silently.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "🏊",
+   "title": "Choose the executor",
+   "text": "Async methods default to the shared **common ForkJoinPool**. Blocking I/O there starves everything else. Pass your own executor.",
+   "punch": "Blocking work → your own pool.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "🧵",
+   "title": "Or just use virtual threads",
+   "text": "Java 21: plain blocking code on virtual threads is often simpler than async chains, and just as scalable for I/O.",
+   "tone": "info"
+  }
+ ],
+ "quiz": {
+  "q": "A product page calls 4 services one after another (200, 300, 250, 400 ms). With CompletableFuture fan-out, roughly how long does it take?",
+  "options": [
+   "1,150 ms",
+   "100 ms",
+   "200 ms",
+   "About 400 ms"
+  ],
+  "answer": 3,
+  "why": "In parallel, total time ≈ the slowest call (400 ms) plus a little overhead."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** a `CompletableFuture` is a placeholder for a result that isn't ready yet, plus a chain of "when it's ready, do this next" steps — which lets you start several slow calls at once and combine their results.

@@ -7,6 +7,67 @@ tags: ApplicationContext, BeanPostProcessor, scopes, circular dependencies
 summary: How the ApplicationContext boots, the full bean lifecycle, post-processor extension points, scopes and proxies, and why circular dependencies are now an error.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Spring IoC in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🏗️",
+   "title": "Spring builds your objects",
+   "text": "You declare beans; the **ApplicationContext** creates them, wires their dependencies and manages their lifecycle. That's Inversion of Control."
+  },
+  {
+   "emoji": "🔄",
+   "title": "Bean lifecycle",
+   "text": "Instantiate → inject → `@PostConstruct` → **BeanPostProcessors** (this is where proxies get made) → ready → `@PreDestroy` at shutdown.",
+   "tone": "info"
+  },
+  {
+   "emoji": "💉",
+   "title": "Constructor injection",
+   "text": "Final fields, impossible to build half-initialised, easy to test with plain `new`. Field injection hides dependencies.",
+   "punch": "Constructor injection, always.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "📦",
+   "title": "Scopes",
+   "text": "**Singleton** (default: one per context), **prototype** (new each time), **request/session** (web). Injecting a short scope into a singleton needs a proxy.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🔁",
+   "title": "Circular dependencies",
+   "text": "A needs B, B needs A. Since Boot 2.6 it's an **error** by default. Usually it means the design should be split.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "🎭",
+   "title": "@PostConstruct isn't proxied yet",
+   "text": "Calling a `@Transactional` method from `@PostConstruct` runs **without** a transaction. Use `ApplicationReadyEvent` instead.",
+   "punch": "Warm-up logic → ApplicationReadyEvent.",
+   "tone": "warn"
+  }
+ ],
+ "quiz": {
+  "q": "Where are AOP proxies (for @Transactional, @Async) created in the bean lifecycle?",
+  "options": [
+   "In the constructor",
+   "At the first method call",
+   "When the JAR is compiled",
+   "In a BeanPostProcessor, after initialisation"
+  ],
+  "answer": 3,
+  "why": "A BeanPostProcessor wraps the bean in a proxy after init. That's why self-calls and @PostConstruct don't go through it."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** instead of your classes creating their own dependencies with `new`, Spring reads a description of every object you need (a *bean definition*), creates them in the right order, wires them together, and manages their whole life — that is *Inversion of Control*.

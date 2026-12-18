@@ -1691,3 +1691,20 @@ button {
     height: calc(var(--topbar-h) + env(safe-area-inset-top));
   }
 }
+
+.quick-btn {
+  margin: 4px 0 10px;
+  font-weight: 700;
+  background: color-mix(in srgb, #f5a524 18%, var(--bg-elev));
+  border-color: color-mix(in srgb, #f5a524 60%, transparent);
+}
+.hero-cta .quick-btn {
+  margin: 0;
+}
+.quick-note {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border-left: 4px solid #f5a524;
+  background: color-mix(in srgb, #f5a524 12%, var(--bg-elev));
+}

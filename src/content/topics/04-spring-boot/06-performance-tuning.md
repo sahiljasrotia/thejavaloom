@@ -7,6 +7,67 @@ tags: HikariCP, profiling, graceful shutdown, Kubernetes, capacity
 summary: A systematic approach to performance — measuring, profiling, connection pool sizing, Tomcat/thread tuning, graceful shutdown and running Spring Boot well on Kubernetes.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Performance tuning in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🔬",
+   "title": "Measure first",
+   "text": "Measure → hypothesise → change **one** thing → measure again. Use a profiler (async-profiler, JFR), not guesses.",
+   "punch": "No measurement, no tuning."
+  },
+  {
+   "emoji": "🗄️",
+   "title": "It's usually the database",
+   "text": "Slow queries, missing indexes, N+1, and a pool that's too small **or too big**. Check there first.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "🏊",
+   "title": "Pool sizing",
+   "text": "A Hikari pool of about **(cores × 2) + disks** per DB is often enough. 200 connections per instance overwhelms the database.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🧯",
+   "title": "Timeouts everywhere",
+   "text": "Without timeouts, one slow dependency eats every Tomcat thread and the whole service stops answering.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "🛑",
+   "title": "Graceful shutdown on Kubernetes",
+   "text": "`server.shutdown=graceful` plus a short `preStop` sleep, so the load balancer stops sending traffic before the pod dies.",
+   "punch": "No dropped requests on deploy.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "⚡",
+   "title": "Cheap wins",
+   "text": "Cache hot reads, batch writes, stream big responses, cut log noise, and size the JVM for the container.",
+   "tone": "ok"
+  }
+ ],
+ "quiz": {
+  "q": "A service falls over at 400 req/s with threads all stuck waiting. Profiling shows them waiting on a downstream HTTP call. First fix?",
+  "options": [
+   "Add more Tomcat threads",
+   "Increase the heap",
+   "Switch GC",
+   "Add connect and read timeouts (plus a circuit breaker) on the downstream call"
+  ],
+  "answer": 3,
+  "why": "Without timeouts, slow calls hold threads forever. More threads just delay the collapse."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** performance work is finding the *one* resource that limits throughput or latency right now (the bottleneck), fixing that, measuring again — and only then moving on.

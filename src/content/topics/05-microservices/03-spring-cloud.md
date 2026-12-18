@@ -7,6 +7,67 @@ tags: Spring Cloud Gateway, Config, discovery, Kubernetes, service mesh
 summary: Gateway, config, discovery and load balancing in the Spring Cloud ecosystem — and what to delegate to Kubernetes and a service mesh instead.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Spring Cloud in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🗺️",
+   "title": "Spring Cloud vs Kubernetes",
+   "text": "On Kubernetes, discovery, config and load balancing are often handled by the platform. Spring Cloud fills the gaps, or runs everything off-Kubernetes.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🚪",
+   "title": "Spring Cloud Gateway",
+   "text": "The front door: routing, auth, rate limits, retries and header tweaks. Reactive and non-blocking.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "⚙️",
+   "title": "Config",
+   "text": "Config Server, or Kubernetes ConfigMaps plus Secrets. Changing config should never require rebuilding the image.",
+   "tone": "info"
+  },
+  {
+   "emoji": "📞",
+   "title": "Calling other services",
+   "text": "Declarative HTTP clients (`@HttpExchange`, OpenFeign) plus client-side load balancing, with timeouts set explicitly.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🕸️",
+   "title": "Service mesh",
+   "text": "Istio or Linkerd move mTLS, retries and traffic splitting into a sidecar. Powerful, with real operational cost.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "🔀",
+   "title": "Zero-downtime schema change",
+   "text": "**Expand → migrate → contract:** add the new column, write both, backfill, switch reads, then drop the old one.",
+   "punch": "Never rename a column in one step.",
+   "tone": "ok"
+  }
+ ],
+ "quiz": {
+  "q": "How do you rename a database column without downtime when old and new app versions run side by side?",
+  "options": [
+   "ALTER TABLE RENAME during a deploy",
+   "Expand/contract: add the new column, dual-write, backfill, switch reads, drop the old one later",
+   "Stop all pods first",
+   "Use a view"
+  ],
+  "answer": 1,
+  "why": "During a rolling deploy both versions run. Every step must stay compatible with the version before it."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** a microservice platform needs a front door (API gateway), a way to find services, central configuration, safe deployments and secure service-to-service traffic — Spring Cloud provides Java building blocks for these, and Kubernetes or a service mesh often provides them at the platform level instead.

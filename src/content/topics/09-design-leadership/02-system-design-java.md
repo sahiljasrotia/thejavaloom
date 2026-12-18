@@ -7,6 +7,67 @@ tags: system design, LLD, HLD, rate limiter, URL shortener, scalability
 summary: A repeatable framework for HLD and LLD rounds, back-of-the-envelope maths, and worked designs (rate limiter, URL shortener, notification service) with Spring/Java implementation choices.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "System design rounds in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🗺️",
+   "title": "Follow a framework",
+   "text": "Requirements → estimates → API → data model → high-level design → deep dive → trade-offs. Say out loud where you are.",
+   "tone": "info"
+  },
+  {
+   "emoji": "❓",
+   "title": "Clarify first",
+   "text": "Who uses it, how many, read- or write-heavy, latency and consistency needs. 5 minutes of questions beats 40 minutes of the wrong design.",
+   "punch": "Requirements before boxes.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🧮",
+   "title": "Back-of-the-envelope",
+   "text": "1 day ≈ 100k seconds. 10M requests/day ≈ 115/s average; plan for 2–3× peak. Do the maths out loud.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🚦",
+   "title": "Rate limiter",
+   "text": "Token bucket in Redis with an atomic Lua script, keyed by user. Decide what happens when Redis is down: fail open or closed.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🔗",
+   "title": "URL shortener",
+   "text": "Generate an ID (counter + base62, or random + collision check), heavy caching for reads, 301 vs 302 decides whether you see analytics.",
+   "tone": "info"
+  },
+  {
+   "emoji": "⚖️",
+   "title": "Name the trade-offs",
+   "text": "Every choice costs something: consistency vs availability, cost vs latency. Seniors say what they'd give up, and why.",
+   "tone": "warn"
+  }
+ ],
+ "quiz": {
+  "q": "An interviewer says “design a notification service”. What's your first move?",
+  "options": [
+   "Clarify requirements: channels, volume, latency, delivery guarantees, preferences",
+   "Draw Kafka and microservices",
+   "Pick a database",
+   "Write the API in Java"
+  ],
+  "answer": 0,
+  "why": "Scope and numbers drive every later decision. Designing before clarifying is the most common reason candidates fail."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** a system design interview tests whether you can turn a vague product idea into a working architecture by asking the right questions, estimating the scale, sketching the main components, and then going deep on the one or two parts that are genuinely hard — while explaining your trade-offs.

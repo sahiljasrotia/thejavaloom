@@ -7,6 +7,67 @@ tags: gRPC, load balancing, Kubernetes, keepalive, flow control, service mesh
 summary: Why long-lived HTTP/2 connections defeat L4 load balancers, how client-side and proxy (L7) balancing fix it, connection lifecycle and keepalive, streaming back-pressure, graceful shutdown, and exposing gRPC to browsers.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "gRPC in production in 2 minutes",
+ "cards": [
+  {
+   "emoji": "⚖️",
+   "title": "Why L4 balancing fails",
+   "text": "gRPC keeps **one long-lived HTTP/2 connection**. An L4 load balancer balances *connections*, so every call sticks to one pod.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "📈",
+   "title": "Autoscaling that doesn't scale",
+   "text": "New pods start, but existing clients never open connections to them. They sit idle while old pods melt.",
+   "punch": "New pods get no traffic.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "🔀",
+   "title": "Fix: balance per request",
+   "text": "**Client-side** (headless service + `round_robin`), or an **L7 proxy** (Envoy, a mesh, a gRPC-aware ingress) that spreads each call.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "♻️",
+   "title": "Rotate connections",
+   "text": "Set `MAX_CONNECTION_AGE` on the server so clients reconnect regularly and discover new pods. Keepalive detects dead connections.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🌊",
+   "title": "Streaming back-pressure",
+   "text": "Don't push faster than the client reads. Use flow control (`isReady` / `onReadyHandler`) or you'll buffer gigabytes in memory.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "🌐",
+   "title": "Browsers can't speak raw gRPC",
+   "text": "Use **gRPC-Web** via a proxy, or transcode to JSON/REST at the gateway.",
+   "tone": "info"
+  }
+ ],
+ "quiz": {
+  "q": "You scaled a gRPC service from 3 to 10 pods, but CPU only rises on the original 3. Why?",
+  "options": [
+   "The new pods are broken",
+   "Clients keep their existing HTTP/2 connections; L4 balancing never moves calls to new pods",
+   "The HPA is misconfigured",
+   "Protobuf is CPU-heavy"
+  ],
+  "answer": 1,
+  "why": "Use per-request balancing (client-side or an L7 proxy) and MAX_CONNECTION_AGE so clients rediscover pods."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** load balancers decide where traffic goes **when a connection is opened**, but gRPC opens one connection and keeps it for hours — so unless you balance *per request*, every call from a client goes to the same server, forever.

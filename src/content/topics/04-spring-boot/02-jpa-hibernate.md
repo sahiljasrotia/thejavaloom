@@ -7,6 +7,67 @@ tags: JPA, Hibernate, N+1, persistence context, fetching, batching
 summary: Persistence context mechanics, entity states, the N+1 problem and its fixes, fetching strategies, batching, second-level cache and when to drop down to SQL.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "JPA performance in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🗃️",
+   "title": "The persistence context",
+   "text": "Within a transaction, Hibernate tracks every loaded entity. Change a field and it's saved at commit, with no `save()` needed (**dirty checking**).",
+   "tone": "info"
+  },
+  {
+   "emoji": "💣",
+   "title": "The N+1 problem",
+   "text": "Load 100 orders (1 query), touch `order.getCustomer()` in a loop: **100 more queries**. The #1 JPA performance bug.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "🎣",
+   "title": "Fix N+1",
+   "text": "`JOIN FETCH`, `@EntityGraph`, or `@BatchSize` / `default_batch_fetch_size` to load related rows in batches.",
+   "punch": "Fetch what you'll use, in one go.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🦥",
+   "title": "Make associations LAZY",
+   "text": "`@ManyToOne` defaults to EAGER. Set everything to **LAZY**, then fetch explicitly per use case.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "📦",
+   "title": "Batch your writes",
+   "text": "Set `hibernate.jdbc.batch_size` and avoid IDENTITY ids (they disable insert batching). 10,000 inserts: minutes → seconds.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🚪",
+   "title": "Know when to leave JPA",
+   "text": "Reports, bulk updates, complex SQL: use a projection, `JdbcClient` or jOOQ. JPA is for aggregates, not analytics.",
+   "tone": "info"
+  }
+ ],
+ "quiz": {
+  "q": "An orders page runs 501 queries for 500 orders. What's happening?",
+  "options": [
+   "Missing index",
+   "N+1: one query for orders, then one per order for a lazy association",
+   "The connection pool is too small",
+   "Second-level cache misses"
+  ],
+  "answer": 1,
+  "why": "Accessing a lazy relation inside a loop fires one query per row. Fetch it with JOIN FETCH, an entity graph or batch fetching."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** JPA/Hibernate keeps a *persistence context* — a short-lived, in-memory notebook of the entities you loaded in this transaction — and turns changes in that notebook into SQL when the transaction flushes.

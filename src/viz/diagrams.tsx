@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { renderInline } from '../markdown';
 import { useFitLabels } from './kit';
 
@@ -59,6 +59,27 @@ interface StatesSpec {
   start: string;
   states: StateNode[];
   transitions: Transition[];
+}
+
+interface Bite {
+  emoji: string;
+  title: string;
+  text: string;
+  /** one-line takeaway, shown highlighted */
+  punch?: string;
+  tone?: Tone;
+}
+interface BitesQuiz {
+  q: string;
+  options: string[];
+  answer: number;
+  why: string;
+}
+interface BitesSpec {
+  type: 'bites';
+  title: string;
+  cards: Bite[];
+  quiz?: BitesQuiz;
 }
 
 interface LayerItem {
@@ -139,7 +160,7 @@ interface ComicSpec {
   panels: ComicPanel[];
 }
 
-export type DiagramSpec = FlowSpec | StatesSpec | LayersSpec | SegmentsSpec | TreeSpec | ComicSpec;
+export type DiagramSpec = FlowSpec | StatesSpec | LayersSpec | SegmentsSpec | TreeSpec | ComicSpec | BitesSpec;
 
 /* ------------------------------------------------------------------ */
 /* Shared bits                                                         */
@@ -929,6 +950,121 @@ function Comic({ spec }: { spec: ComicSpec }) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Bites: a 2-minute card deck for short attention windows              */
+/* ------------------------------------------------------------------ */
+
+function Bites({ spec }: { spec: BitesSpec }) {
+  const total = spec.cards.length + (spec.quiz ? 1 : 0);
+  const [i, setI] = useState(0);
+  const [pick, setPick] = useState<number | null>(null);
+  const touch = useRef<number | null>(null);
+  const go = (n: number) => setI(Math.max(0, Math.min(total - 1, n)));
+  const card = i < spec.cards.length ? spec.cards[i] : null;
+  const quiz = !card ? spec.quiz : undefined;
+  const last = i === total - 1;
+
+  const onTap = (e: ReactMouseEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('button, a')) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    go(e.clientX - r.left < r.width * 0.3 ? i - 1 : i + 1);
+  };
+
+  return (
+    <Frame
+      title={spec.title}
+      kind="2 min"
+      toolbar={
+        <div className="dg-bites-bar" aria-hidden>
+          {Array.from({ length: total }, (_, k) => (
+            <span key={k} className={k < i ? 'done' : k === i ? 'on' : ''} onClick={() => go(k)} />
+          ))}
+        </div>
+      }
+      detail={
+        <div className="dg-bites-nav">
+          <button type="button" className="dg-btn" disabled={i === 0} onClick={() => go(i - 1)} aria-label="Previous card">
+            ‹ Back
+          </button>
+          <span className="dg-count">
+            {i + 1} / {total}
+          </span>
+          {last ? (
+            <button type="button" className="dg-btn" onClick={() => (setI(0), setPick(null))}>
+              ↺ Again
+            </button>
+          ) : (
+            <button type="button" className="dg-btn primary" onClick={() => go(i + 1)}>
+              Next ›
+            </button>
+          )}
+        </div>
+      }
+    >
+      <div
+        className={`dg-bite t-${card?.tone ?? (quiz ? 'info' : 'none')}`}
+        onClick={onTap}
+        onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
+        onTouchEnd={(e) => {
+          if (touch.current == null) return;
+          const dx = e.changedTouches[0].clientX - touch.current;
+          touch.current = null;
+          if (Math.abs(dx) > 40) go(dx < 0 ? i + 1 : i - 1);
+        }}
+        key={i}
+      >
+        {card && (
+          <>
+            <div className="dg-bite-emoji" aria-hidden>
+              {card.emoji}
+            </div>
+            <h4>{card.title}</h4>
+            <p>
+              <Rich text={card.text} />
+            </p>
+            {card.punch && (
+              <div className="dg-bite-punch">
+                <Rich text={card.punch} />
+              </div>
+            )}
+            {i === 0 && <div className="dg-bite-hint">tap or swipe →</div>}
+          </>
+        )}
+        {quiz && (
+          <>
+            <div className="dg-bite-emoji" aria-hidden>
+              🧠
+            </div>
+            <h4>Quick check</h4>
+            <p>
+              <Rich text={quiz.q} />
+            </p>
+            <div className="dg-bite-opts">
+              {quiz.options.map((o, k) => (
+                <button
+                  key={k}
+                  type="button"
+                  className={pick == null ? '' : k === quiz.answer ? 'right' : k === pick ? 'wrong' : 'dim'}
+                  onClick={() => setPick(k)}
+                  disabled={pick != null}
+                >
+                  <Rich text={o} />
+                </button>
+              ))}
+            </div>
+            {pick != null && (
+              <div className={`dg-bite-punch ${pick === quiz.answer ? '' : 'miss'}`}>
+                {pick === quiz.answer ? '✅ Nailed it. ' : '❌ Not quite. '}
+                <Rich text={quiz.why} />
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </Frame>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 
 export function Diagram({ source }: { source: string }) {
   let spec: DiagramSpec;
@@ -950,6 +1086,8 @@ export function Diagram({ source }: { source: string }) {
       return <TreeView spec={spec} />;
     case 'comic':
       return <Comic spec={spec} />;
+    case 'bites':
+      return <Bites spec={spec} />;
     default:
       return <pre className="diagram">Unknown diagram type</pre>;
   }

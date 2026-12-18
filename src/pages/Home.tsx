@@ -22,9 +22,16 @@ export function Home() {
           transfer, starve a thread pool, trigger N+1 queries, kill a Kafka consumer, start a retry storm — then
           read the deep dive and answer the questions interviewers ask senior and staff engineers.
         </p>
+        <p className="quick-note">
+          ⚡ <b>Short on focus time?</b> Every lesson starts with a 2-minute card version: one idea per card, then one
+          quick question.
+        </p>
         <div className="hero-cta">
           <Link className="btn primary" to={`/topic/${cta.topic.slug}`}>
             {done.length ? 'Continue' : 'Start'}: {cta.topic.title} →
+          </Link>
+          <Link className="btn quick-btn" to={`/topic/${cta.topic.slug}#quick`}>
+            ⚡ 2-minute version
           </Link>
           <Link className="btn" to="/topic/kafka-messaging">
             Open the Kafka playground

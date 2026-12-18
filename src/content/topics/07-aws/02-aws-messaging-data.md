@@ -7,6 +7,82 @@ tags: SQS, SNS, EventBridge, Kinesis, DynamoDB, Spring Cloud AWS, idempotency
 summary: At-least-once delivery done right — SQS visibility timeouts, DLQs, FIFO and partial batch failures, SNS fan-out and EventBridge routing, and DynamoDB data modelling with conditional writes, optimistic locking and hot-partition avoidance.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Queues & DynamoDB in 2 minutes",
+ "cards": [
+  {
+   "emoji": "📮",
+   "title": "Why queues?",
+   "text": "Placing an order shouldn't wait for email, invoices and the warehouse. Save the order, **drop a message**, reply instantly. Others do their part later.",
+   "punch": "Queues let the user stop waiting."
+  },
+  {
+   "emoji": "📥",
+   "title": "SQS = a tray of parcels",
+   "text": "A worker takes a message and SQS **hides** it (it doesn't delete it!). Worker finishes → deletes it. Worker dies → it reappears for someone else.",
+   "punch": "Receive ≠ delete.",
+   "tone": "info"
+  },
+  {
+   "emoji": "👯",
+   "title": "So duplicates WILL happen",
+   "text": "If a worker is slower than the hiding time (the **visibility timeout**, 30 s by default), a second worker gets the same message. Customer charged twice. 😬",
+   "punch": "Every consumer must be idempotent.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "🛡️",
+   "title": "How to be idempotent",
+   "text": "Before charging, write “order 981 charged” to DynamoDB **only if it isn't there yet**. A second copy of the message sees it and skips.",
+   "punch": "Same message twice = same result.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "☠️",
+   "title": "Poison messages → DLQ",
+   "text": "A message that always fails would loop forever. After N tries, SQS moves it to a **dead-letter queue**. Alarm on it, fix the bug, replay.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "📢",
+   "title": "SNS = loudspeaker",
+   "text": "Publish once and every subscribed queue gets a copy. Billing, email and the warehouse each get their **own queue**, so a slow one can't block the others.",
+   "punch": "SNS → one SQS queue per service."
+  },
+  {
+   "emoji": "🧭",
+   "title": "EventBridge vs Kinesis",
+   "text": "**EventBridge:** routing rules, like “big orders → fraud team”. **Kinesis:** an ordered, replayable log, like Kafka.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🗂️",
+   "title": "DynamoDB = pigeonholes",
+   "text": "Look up by key: instant at any size. Search everything (a **scan**): slow and costly. So write your queries down first, then design the keys.",
+   "punch": "Access patterns first, table second.",
+   "tone": "ok"
+  }
+ ],
+ "quiz": {
+  "q": "A payment worker sometimes charges customers twice. The visibility timeout is 30 s and the payment call sometimes takes 40 s. Best fix?",
+  "options": [
+   "Make the charge idempotent and raise the visibility timeout above the worst-case processing time",
+   "Switch to a FIFO queue",
+   "Delete the message before charging",
+   "Add more workers"
+  ],
+  "answer": 0,
+  "why": "The message reappeared while worker 1 was still busy. Idempotency stops the double charge; a longer timeout stops the second delivery. Deleting first would lose payments when a worker crashes."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** SQS is a to-do list that hands each item to one worker *for a limited time*, SNS and EventBridge broadcast an event to many listeners, and DynamoDB is a key-value database that is fast at any scale *only* if you design the keys around how you'll read the data.

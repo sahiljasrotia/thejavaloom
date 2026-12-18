@@ -7,6 +7,67 @@ tags: LinkedHashMap, LRU, TreeMap, red-black tree, NavigableMap, EnumMap, WeakHa
 summary: When hash order isn't enough — LinkedHashMap's insertion and access order (and the 5-line LRU cache), TreeMap's red-black tree and range queries, sets built on maps, and the specialised maps (EnumMap, IdentityHashMap, WeakHashMap) seniors are expected to know.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Ordered & sorted maps in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🔗",
+   "title": "LinkedHashMap remembers order",
+   "text": "A HashMap plus a doubly linked list through the entries. Iteration follows **insertion order**, or **access order** if you ask for it.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🧠",
+   "title": "LRU cache in 5 lines",
+   "text": "Access-order LinkedHashMap + override `removeEldestEntry` to return `size() > max`. The least recently used entry falls off automatically.",
+   "punch": "LRU cache = LinkedHashMap(…, true) + removeEldestEntry.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🌳",
+   "title": "TreeMap keeps keys sorted",
+   "text": "A **red-black tree**: get and put are O(log n). Keys stay sorted, so you can ask for the smallest, the largest, or the next key after X."
+  },
+  {
+   "emoji": "🎯",
+   "title": "Range queries",
+   "text": "`floorKey`, `ceilingKey`, `headMap`, `subMap`: “the price tier for 37 kg”, “all events between 9 and 10”. A HashMap can't do this.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "⚖️",
+   "title": "compareTo decides equality",
+   "text": "TreeMap uses your **Comparator**, not `equals`. Two players with the same score compare as equal, so one silently replaces the other.",
+   "punch": "Tie-break on a unique field.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "🧰",
+   "title": "Specialists",
+   "text": "**EnumMap:** an array indexed by enum, super fast. **IdentityHashMap:** compares with `==`. **WeakHashMap:** entries vanish when the key is no longer used elsewhere.",
+   "tone": "info"
+  }
+ ],
+ "quiz": {
+  "q": "A TreeMap<Player, Integer> sorted by score keeps losing players who have the same score. Why?",
+  "options": [
+   "TreeMap isn't thread-safe",
+   "hashCode() is wrong",
+   "The tree needs rebalancing",
+   "The comparator returns 0 for equal scores, so TreeMap treats them as the same key"
+  ],
+  "answer": 3,
+  "why": "Sorted maps use compareTo/compare for equality. Add a tie-breaker like player ID so different players never compare as 0."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** a `HashMap` finds things fast but has no meaningful order; `LinkedHashMap` adds a **linked list through the entries** to remember *when* things were added or used, and `TreeMap` stores keys in a **balanced search tree** so they're always sorted and you can ask range questions.

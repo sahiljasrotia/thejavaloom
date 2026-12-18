@@ -7,6 +7,68 @@ tags: "@Transactional", propagation, isolation, locking, rollback
 summary: How @Transactional actually works, propagation and isolation levels, rollback rules, optimistic vs pessimistic locking and the traps that cause data bugs in production.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Spring transactions in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🎭",
+   "title": "@Transactional is a proxy",
+   "text": "The proxy opens a transaction, calls your method, then commits, or rolls back on an exception. Self-calls skip it.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🔗",
+   "title": "Propagation",
+   "text": "**REQUIRED** (default): join the existing transaction or start one. **REQUIRES_NEW:** suspend it and start a fresh one (audit logs).",
+   "tone": "info"
+  },
+  {
+   "emoji": "⚠️",
+   "title": "Checked exceptions don't roll back",
+   "text": "By default only `RuntimeException` and `Error` trigger a rollback. Throw a checked exception and the data **commits**.",
+   "punch": "Use rollbackFor, or unchecked exceptions.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "👀",
+   "title": "Isolation",
+   "text": "READ COMMITTED (the usual default) still allows **lost updates**: two transactions read stock=1 and both sell it.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "🔐",
+   "title": "Locking",
+   "text": "**Optimistic:** `@Version` column, conflicts fail at commit (great for low contention). **Pessimistic:** `SELECT … FOR UPDATE` blocks others.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🐢",
+   "title": "Keep transactions short",
+   "text": "No HTTP calls inside a transaction: you hold DB connections and locks while waiting on the network.",
+   "punch": "Network calls outside the transaction.",
+   "tone": "warn"
+  }
+ ],
+ "quiz": {
+  "q": "Two requests buy the last item at the same time and stock goes to -1. Simplest robust fix?",
+  "options": [
+   "Add a @Version column (optimistic locking) or an atomic `UPDATE … WHERE stock > 0`",
+   "Make the method synchronized",
+   "Use REQUIRES_NEW",
+   "Increase the isolation timeout"
+  ],
+  "answer": 0,
+  "why": "Both read stock=1. A version check or a conditional update makes the second write fail instead of overselling. synchronized breaks with more than one instance."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** a transaction groups several database changes so they either all happen or none do, and `@Transactional` asks Spring to start, commit or roll back that group around your method — on the current thread, through a proxy.

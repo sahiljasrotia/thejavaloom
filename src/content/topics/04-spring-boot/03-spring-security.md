@@ -7,6 +7,67 @@ tags: Security, filter chain, OAuth2, JWT, resource server, method security
 summary: The filter chain architecture, authentication flow, stateless JWT resource servers, OAuth2/OIDC flows, method security and secure-by-default configuration in Spring Security 6.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Spring Security in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🚪",
+   "title": "A chain of filters",
+   "text": "Every request passes through the **SecurityFilterChain**: read credentials → authenticate → store in `SecurityContext` → authorise.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🧩",
+   "title": "Config is just beans",
+   "text": "Spring Security 6: define a `SecurityFilterChain` bean with the lambda DSL. `WebSecurityConfigurerAdapter` is gone.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🎫",
+   "title": "JWT resource server",
+   "text": "The API checks the token's **signature, issuer, audience and expiry** using the auth server's public keys (JWKS). No session needed.",
+   "punch": "Verify signature, issuer, audience and expiry. Every time.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🔑",
+   "title": "OAuth2 flows",
+   "text": "Users: **Authorization Code + PKCE**. Service to service: **Client Credentials**. Implicit and password grants are obsolete.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🛡️",
+   "title": "Method security",
+   "text": "`@PreAuthorize(\"hasRole('ADMIN') or #id == authentication.name\")` close to the business logic, not just URL rules.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🍪",
+   "title": "CSRF and CORS",
+   "text": "CSRF protects **cookie** sessions; disable it only for stateless token APIs. CORS is the browser asking permission: never `*` with credentials.",
+   "tone": "warn"
+  }
+ ],
+ "quiz": {
+  "q": "Which OAuth2 flow should a backend service use to call another backend service?",
+  "options": [
+   "Client Credentials",
+   "Implicit",
+   "Authorization Code + PKCE",
+   "Resource Owner Password"
+  ],
+  "answer": 0,
+  "why": "No user is involved: the service authenticates as itself with its client ID and secret (or a private key) and gets a token."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** Spring Security is a chain of servlet filters in front of your controllers that first works out *who* is calling (authentication) and then decides *whether they're allowed* (authorization) — URL by URL, and method by method.

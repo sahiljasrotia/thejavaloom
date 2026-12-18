@@ -7,6 +7,68 @@ tags: SOLID, strategy, factory, decorator, template method, hexagonal
 summary: The patterns that actually show up in senior codebases — and where Spring already implements them — plus SOLID applied pragmatically and hexagonal/clean architecture.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Design patterns in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🌱",
+   "title": "Spring is full of patterns",
+   "text": "**Proxy** (@Transactional), **Template** (JdbcTemplate), **Factory** (BeanFactory), **Observer** (events), **Singleton** (beans).",
+   "tone": "info"
+  },
+  {
+   "emoji": "🔀",
+   "title": "Strategy via DI",
+   "text": "Inject a `Map<String, PaymentHandler>` and look up the right one. Adding a payment type = one new class, no `switch` edits.",
+   "punch": "Replace switch-on-type with strategies.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🎁",
+   "title": "Decorator",
+   "text": "Wrap behaviour around an object (caching, metrics, retry) without a subclass for every combination.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🏗️",
+   "title": "Builder and immutability",
+   "text": "Many optional fields → a builder that produces an immutable object. Records cover the simple cases.",
+   "tone": "info"
+  },
+  {
+   "emoji": "⬡",
+   "title": "Hexagonal architecture",
+   "text": "The domain sits in the middle with **ports** (interfaces). Adapters (web, DB, Kafka) plug in around it. Test the core without Spring.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🚩",
+   "title": "Anti-patterns to call out",
+   "text": "God services, anaemic models, a pattern “because we might need it”, and deep inheritance trees.",
+   "punch": "Patterns solve problems; they aren't goals.",
+   "tone": "warn"
+  }
+ ],
+ "quiz": {
+  "q": "A 400-line switch on paymentType grows with every new provider. Best refactor?",
+  "options": [
+   "Strategy: one class per provider, injected as a Map by type",
+   "Split it into two switches",
+   "A Singleton",
+   "Inheritance from a base Payment class"
+  ],
+  "answer": 0,
+  "why": "Open/closed: new providers are new beans, not edits to a giant method. Each strategy is small and testable."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** design patterns are named, reusable answers to recurring design problems — and in a Spring codebase most of them are already built in, so the senior skill is recognising them and using them to keep code easy to change.

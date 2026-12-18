@@ -7,6 +7,67 @@ tags: ThreadPoolExecutor, ForkJoinPool, sizing, rejection, @Async
 summary: How ThreadPoolExecutor really schedules work, sizing pools with Little's Law, rejection policies, ForkJoin work-stealing and Spring's @Async and TaskExecutor gotchas.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Thread pools in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🏊",
+   "title": "Why pools",
+   "text": "Creating threads is expensive. A pool reuses a few threads and queues the work.",
+   "punch": "Never `new Thread()` per request."
+  },
+  {
+   "emoji": "🤯",
+   "title": "The surprising order",
+   "text": "ThreadPoolExecutor: core threads first → then the **queue** → only when the queue is full does it add threads up to max.",
+   "punch": "Unbounded queue = max threads never used.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "🚫",
+   "title": "When it's full: rejection",
+   "text": "**Abort** throws. **CallerRuns** makes the caller do the work (natural back-pressure). **Discard** silently drops it 😬.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🧮",
+   "title": "Sizing",
+   "text": "CPU-bound: about **cores** threads. I/O-bound: cores × (1 + wait/compute). Little's Law: concurrency = throughput × latency.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🍴",
+   "title": "ForkJoinPool",
+   "text": "Each thread has its own deque and **steals** work from busy ones. Powers parallel streams and the default for CompletableFuture's async methods.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🌱",
+   "title": "Spring @Async trap",
+   "text": "Configure your own `TaskExecutor` with a bounded queue and a name prefix. And `@Async` on a method called from the same class doesn't run async (proxies!).",
+   "tone": "bad"
+  }
+ ],
+ "quiz": {
+  "q": "A pool has core=10, max=100 and an unbounded LinkedBlockingQueue. Under load, how many threads run?",
+  "options": [
+   "10: tasks queue forever and max is never reached",
+   "100",
+   "It grows without limit",
+   "55 on average"
+  ],
+  "answer": 0,
+  "why": "Threads above core are added only when the queue rejects a task. An unbounded queue never rejects, so you stay at 10."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** a thread pool is a fixed team of workers plus a waiting line; how big the team is, how long the line may get, and what happens when both are full decide whether your service degrades gracefully or falls over.

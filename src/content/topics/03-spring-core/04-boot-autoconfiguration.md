@@ -7,6 +7,66 @@ tags: auto-configuration, conditions, starters, properties, profiles
 summary: What @SpringBootApplication expands to, how auto-configurations are discovered and conditionally applied, externalized config precedence and building your own starter.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Boot auto-configuration in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🎁",
+   "title": "@SpringBootApplication = 3 things",
+   "text": "`@Configuration` + `@ComponentScan` + `@EnableAutoConfiguration`. The last one does the magic."
+  },
+  {
+   "emoji": "📜",
+   "title": "Where the magic comes from",
+   "text": "Boot reads `META-INF/spring/…AutoConfiguration.imports` in every JAR: a list of config classes it *might* apply.",
+   "tone": "info"
+  },
+  {
+   "emoji": "❓",
+   "title": "Conditions decide",
+   "text": "`@ConditionalOnClass` (is the library there?), `@ConditionalOnMissingBean` (did you define your own?), `@ConditionalOnProperty`.",
+   "punch": "Your bean wins; Boot backs off.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🥇",
+   "title": "Config precedence",
+   "text": "Command line > environment variables > `application-{profile}.yml` > `application.yml`. That's how the same JAR runs everywhere.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🔍",
+   "title": "Debugging it",
+   "text": "Run with `--debug` for the **conditions report**: what matched, what didn't, and why. Or hit `/actuator/conditions`.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🗄️",
+   "title": "“Failed to configure a DataSource”",
+   "text": "A JDBC/JPA starter is on the classpath, so Boot wants a database, but there's no URL. Add the URL, or remove the starter.",
+   "tone": "bad"
+  }
+ ],
+ "quiz": {
+  "q": "You define your own ObjectMapper @Bean. What does Boot's Jackson auto-configuration do?",
+  "options": [
+   "Fails with a duplicate-bean error",
+   "Overrides yours",
+   "Backs off, thanks to @ConditionalOnMissingBean",
+   "Merges the two"
+  ],
+  "answer": 2,
+  "why": "Most auto-configs are guarded by @ConditionalOnMissingBean: define your own bean and Boot steps aside."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** Spring Boot looks at what's on your classpath, what beans you've defined and what properties you've set, and automatically configures sensible beans for everything else — and steps aside the moment you define your own.

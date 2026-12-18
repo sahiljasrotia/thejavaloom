@@ -7,6 +7,67 @@ tags: STAR, leadership, ownership, incidents, mentoring, influence
 summary: What senior/staff interview loops evaluate beyond code — ownership, technical leadership, incident handling, influencing without authority — and how to tell your stories with STAR+.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Leadership rounds in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🧗",
+   "title": "What changes at 9+ years",
+   "text": "They're testing **scope and influence**: did you shape decisions across teams, raise others, and own outcomes? Not just whether you can code.",
+   "tone": "info"
+  },
+  {
+   "emoji": "⭐",
+   "title": "STAR+",
+   "text": "**Situation, Task, Action, Result**, plus what you learned and would change. Keep the action part about **“I”**, not “we”.",
+   "punch": "Specific actions, measurable results.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "📚",
+   "title": "Build a story bank",
+   "text": "8–10 real stories (conflict, failure, incident, influence, mentoring, a big decision) that you can reuse for many questions.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🚨",
+   "title": "Incident stories",
+   "text": "Detect → mitigate first → communicate → root cause → blameless follow-ups that actually landed.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🤝",
+   "title": "Influence without authority",
+   "text": "Data, prototypes, writing it down (RFCs), finding allies, and disagree-and-commit when you're overruled.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🙋",
+   "title": "Ask good questions back",
+   "text": "“What would success look like in 6 months?” “How are technical decisions made here?” Curiosity signals seniority.",
+   "tone": "ok"
+  }
+ ],
+ "quiz": {
+  "q": "Which answer sounds most senior for “tell me about a conflict”?",
+  "options": [
+   "A specific disagreement, the data you gathered, how you aligned people, the measurable outcome, and what you'd do differently",
+   "“We disagreed but eventually it worked out.”",
+   "“I don't really have conflicts.”",
+   "“My manager decided.”"
+  ],
+  "answer": 0,
+  "why": "Specific, owned actions with a result and a reflection. Vague “we” stories and conflict-free claims are red flags."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** behavioural rounds check whether you can be trusted with more scope — making good decisions under ambiguity, leading people without formal authority, handling failure maturely, and connecting your technical work to business outcomes — and they judge that from the stories you tell.

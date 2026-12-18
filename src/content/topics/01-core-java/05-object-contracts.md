@@ -7,6 +7,67 @@ tags: equals, hashCode, immutability, generics, PECS, exceptions
 summary: equals/hashCode contracts, designing immutable types, type erasure, wildcards (PECS) and an exception strategy that scales across a large codebase.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "equals, generics & exceptions in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🤝",
+   "title": "equals and hashCode go together",
+   "text": "If two objects are `equals`, they **must** return the same `hashCode`. Break this and HashMap and HashSet quietly misbehave.",
+   "punch": "Override both or neither.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "👻",
+   "title": "The vanishing object",
+   "text": "Put an object in a HashSet, then change a field used in its hashCode. Now `contains` can't find it: it's sitting in the wrong bucket.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "🧊",
+   "title": "Immutable by design",
+   "text": "Final class, private final fields, no setters, defensive copies of mutable inputs (or just use a **record**). Free thread-safety.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🫥",
+   "title": "Type erasure",
+   "text": "Generics exist only at compile time. At runtime `List<String>` and `List<Integer>` are both just `List`, so you can't do `new T()` or `instanceof List<String>`.",
+   "tone": "info"
+  },
+  {
+   "emoji": "📥",
+   "title": "PECS",
+   "text": "**Producer Extends, Consumer Super.** Reading from it? `? extends T`. Writing into it? `? super T`. Example: `Collections.copy(List<? super T> dest, List<? extends T> src)`.",
+   "punch": "Read → extends. Write → super."
+  },
+  {
+   "emoji": "🚨",
+   "title": "Exception strategy",
+   "text": "Mostly unchecked exceptions, one handler at the edge (e.g. `@ControllerAdvice`), wrap with the cause, and never swallow `catch (Exception e) {}`.",
+   "tone": "ok"
+  }
+ ],
+ "quiz": {
+  "q": "An Order is in a HashSet. You change its status field, which is used in hashCode(). What does set.contains(order) return?",
+  "options": [
+   "Probably false: the object is in the bucket for its old hash",
+   "true, always",
+   "It throws ConcurrentModificationException",
+   "It depends on equals() only"
+  ],
+  "answer": 0,
+  "why": "HashSet looks in the bucket for the new hash and doesn't find it. Never mutate fields used in hashCode while the object is in a hash collection."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** `equals` and `hashCode` define what "the same object" means for your type, generics let the compiler check types for you (then disappear at runtime), and exceptions are how your code reports that something couldn't be done.

@@ -7,6 +7,66 @@ tags: GC, G1, ZGC, Shenandoah, tuning, heap dump
 summary: Generational theory, G1 vs ZGC vs Parallel, reading GC logs, choosing a collector for a workload and diagnosing memory leaks in production.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Garbage collection in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🗑️",
+   "title": "What the GC does",
+   "text": "It finds objects nothing can reach any more (starting from **GC roots**: thread stacks, static fields) and frees their memory.",
+   "punch": "Unreachable = garbage. Reference counts don't matter."
+  },
+  {
+   "emoji": "👶",
+   "title": "Most objects die young",
+   "text": "So the heap is split: a small **young generation** collected often and cheaply, and an **old generation** for long-lived objects, collected rarely.",
+   "tone": "info"
+  },
+  {
+   "emoji": "⏸️",
+   "title": "Stop-the-world pauses",
+   "text": "Some GC phases freeze every application thread (**STW**). Long pauses = latency spikes. Modern collectors do most of the work while your app keeps running.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "🎛️",
+   "title": "Pick a collector",
+   "text": "**G1:** the default, good balance. **ZGC:** sub-millisecond pauses for big heaps and strict latency. **Parallel:** max throughput for batch jobs.",
+   "punch": "Latency → ZGC. Throughput → Parallel. Unsure → G1."
+  },
+  {
+   "emoji": "📈",
+   "title": "Spotting a leak",
+   "text": "Heap usage *after* each full GC keeps climbing = something is holding references. Take a **heap dump** and look at what dominates it.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "🔧",
+   "title": "Tune in this order",
+   "text": "Turn on GC logs, size the heap, choose the collector, set a pause goal. Then measure. Most problems are allocation rate or a leak, not GC flags.",
+   "tone": "ok"
+  }
+ ],
+ "quiz": {
+  "q": "A low-latency API with a 16 GB heap has 300 ms pauses with G1. What's the most direct fix to try?",
+  "options": [
+   "Switch to the Serial GC",
+   "Call System.gc() every minute",
+   "Double the young generation",
+   "Try ZGC (generational), which keeps pauses under a millisecond"
+  ],
+  "answer": 3,
+  "why": "ZGC does nearly all its work concurrently, so pauses barely depend on heap size. Check GC logs and allocation rate too."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** the garbage collector finds objects your program can no longer reach and reuses their memory — and most of the engineering is about doing that without pausing your application for too long.

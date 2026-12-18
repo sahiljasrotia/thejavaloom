@@ -7,6 +7,67 @@ tags: HashMap, ConcurrentHashMap, CAS, resize, Hashtable, thread safety
 summary: The same hash table, built two ways — how put, get, resize, size, nulls and iteration differ between HashMap and ConcurrentHashMap, what goes wrong when a HashMap is shared between threads, and how to choose.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "HashMap vs ConcurrentHashMap in 2 minutes",
+ "cards": [
+  {
+   "emoji": "👯",
+   "title": "Same table, two rulebooks",
+   "text": "Both are arrays of buckets. **HashMap** assumes one thread. **ConcurrentHashMap** is built for many threads at once."
+  },
+  {
+   "emoji": "💀",
+   "title": "Sharing a HashMap",
+   "text": "Two threads `put` at once → updates silently lost, a corrupted table during resize, `size()` wrong. No exception warns you.",
+   "punch": "Shared + mutable = never a plain HashMap.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "🔓",
+   "title": "CHM reads never lock",
+   "text": "`get()` just reads volatile fields. Writes lock **only the bucket** they touch, and an empty bucket is filled with a single CAS.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🚚",
+   "title": "Resizing as a team",
+   "text": "When CHM grows, threads that come by *help move buckets* to the new table. Moved buckets get a forwarding marker, so reads still work.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🚫",
+   "title": "No nulls in CHM",
+   "text": "In a concurrent map, `get()` returning `null` must mean “absent”. Otherwise you couldn't tell “no key” from “key mapped to null”.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "⚛️",
+   "title": "Check-then-act still breaks",
+   "text": "`if (!map.containsKey(k)) map.put(k, v)` is two steps, so another thread can sneak in between. Use `computeIfAbsent`, `merge` or `putIfAbsent`.",
+   "punch": "One atomic call, not two.",
+   "tone": "bad"
+  }
+ ],
+ "quiz": {
+  "q": "Counting page views with `map.put(k, map.get(k) + 1)` on a ConcurrentHashMap undercounts. Fix?",
+  "options": [
+   "Switch to a HashMap",
+   "Use `map.merge(k, 1, Integer::sum)`",
+   "Wrap each call in try/catch",
+   "Increase the initial capacity"
+  ],
+  "answer": 1,
+  "why": "get + put is check-then-act; two threads read the same old value. `merge` does the read-modify-write atomically on that bucket."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** `ConcurrentHashMap` is the *same kind* of hash table as `HashMap` — an array of bins holding linked lists that turn into trees — but every read and write is engineered so that many threads can use it at once without losing entries, and without one big lock.

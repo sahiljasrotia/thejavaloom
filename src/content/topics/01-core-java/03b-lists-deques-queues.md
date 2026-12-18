@@ -7,6 +7,66 @@ tags: ArrayList, LinkedList, ArrayDeque, PriorityQueue, Big-O, cache locality
 summary: What really sits under ArrayList, LinkedList, ArrayDeque and PriorityQueue — growth and copying, why linked nodes lose to arrays on real hardware, the ring buffer behind every good queue, and the binary heap behind top-K and scheduling.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Lists & queues in 2 minutes",
+ "cards": [
+  {
+   "emoji": "📦",
+   "title": "ArrayList = growing array",
+   "text": "Full? It allocates an array **1.5× bigger** and copies everything over. Adding is amortised O(1); get by index is O(1).",
+   "punch": "Know the size? `new ArrayList<>(n)`."
+  },
+  {
+   "emoji": "🐌",
+   "title": "LinkedList rarely wins",
+   "text": "Each element is a separate node scattered around memory. Walking it misses the CPU cache constantly. In practice ArrayList wins even for middle inserts.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "🔁",
+   "title": "ArrayDeque = ring buffer",
+   "text": "Head and tail indexes chase each other around an array. Fast push and pop at **both ends**. It's the stack *and* queue you should use (not `Stack`).",
+   "tone": "ok"
+  },
+  {
+   "emoji": "⛰️",
+   "title": "PriorityQueue = binary heap",
+   "text": "The smallest item is always at the top. `offer` and `poll` are O(log n); `peek` is O(1). Iterating it does **not** give sorted order.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🏆",
+   "title": "Top-K trick",
+   "text": "Want the 10 largest of a million? Keep a **min-heap of size 10** and evict the smallest when a bigger item arrives. O(n log 10) instead of sorting everything.",
+   "punch": "Top-K = small heap of the opposite kind."
+  },
+  {
+   "emoji": "🐢",
+   "title": "The O(n²) trap",
+   "text": "`list.remove(0)` in a loop on an ArrayList shifts every element each time. Use an ArrayDeque, or iterate and build a new list.",
+   "tone": "warn"
+  }
+ ],
+ "quiz": {
+  "q": "You need a FIFO work queue used by a single thread. Best choice?",
+  "options": [
+   "ArrayDeque",
+   "LinkedList",
+   "Stack",
+   "Vector"
+  ],
+  "answer": 0,
+  "why": "ArrayDeque is a ring buffer: O(1) at both ends, cache-friendly, no per-node objects. (For multiple threads, use a BlockingQueue.)"
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** almost every list or queue in Java is either an **array** (fast to read, costly to grow or shift) or a chain of **linked nodes** (cheap to splice in theory, slow to walk in practice) — and on modern CPUs the array wins far more often than Big-O tables suggest.

@@ -7,6 +7,68 @@ tags: REST, ProblemDetail, validation, versioning, idempotency, pagination
 summary: Designing APIs that survive years of change — resource modelling, status codes, RFC 9457 errors, validation, versioning, pagination, idempotency keys and HTTP clients.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "REST API design in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🧭",
+   "title": "Nouns, not verbs",
+   "text": "`POST /orders`, `GET /orders/42`, `POST /orders/42/cancel` for actions. Status codes carry meaning: 201 created, 404 missing, 409 conflict, 422 invalid.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🧾",
+   "title": "One error format",
+   "text": "Use **RFC 9457 ProblemDetail** (built into Spring 6): `type`, `title`, `status`, `detail`, plus your own fields. Clients parse every error the same way.",
+   "punch": "Every error looks the same.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🛂",
+   "title": "DTOs, not entities",
+   "text": "Never return JPA entities: you leak internals, trigger lazy-loading errors and lock your DB schema to your API. Map to request and response records.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "📄",
+   "title": "Paginate everything",
+   "text": "Offset pages are simple but slow deep down and shift when data changes. **Cursor (keyset)** pagination is stable and fast for feeds.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🔁",
+   "title": "Idempotency keys",
+   "text": "The client sends `Idempotency-Key: abc` with a POST. A retry with the same key returns the **first** result instead of charging twice.",
+   "punch": "Retries must never double-charge.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🧬",
+   "title": "Evolve without breaking",
+   "text": "Adding fields is safe; removing or renaming breaks clients. Version (`/v2` or a header) only for real breaking changes.",
+   "tone": "warn"
+  }
+ ],
+ "quiz": {
+  "q": "A mobile client times out on POST /payments and retries. How do you avoid a double charge?",
+  "options": [
+   "Tell clients never to retry",
+   "Use PUT instead of POST",
+   "Idempotency-Key header: store the result per key and replay it on retry",
+   "Return 500 on the retry"
+  ],
+  "answer": 2,
+  "why": "The server remembers the key and the first response, so a retry gets the same answer without a second charge."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** a good REST API is a contract — predictable URLs, honest HTTP status codes, a consistent error format and safe retries — that clients can rely on for years while the code behind it changes.

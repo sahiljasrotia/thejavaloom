@@ -7,6 +7,68 @@ tags: ConcurrentHashMap, synchronizedMap, CopyOnWriteArrayList, BlockingQueue, L
 summary: Sharing collections between threads safely — synchronized wrappers vs ConcurrentHashMap, why check-then-act loses updates and how compute/merge fix it, copy-on-write lists, the BlockingQueue family, and the three iterator contracts (fail-fast, weakly consistent, snapshot).
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Concurrent collections in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🚦",
+   "title": "Synchronized wrappers = one big lock",
+   "text": "`Collections.synchronizedMap` locks the whole map for every call. Safe, but threads queue up, and iterating still needs a manual lock.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "🏎️",
+   "title": "Concurrent collections scale",
+   "text": "`ConcurrentHashMap` locks per bucket; reads take no lock. Many threads work in parallel.",
+   "punch": "Shared map → ConcurrentHashMap.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "⚛️",
+   "title": "Compound actions need atomic methods",
+   "text": "`get` then `put` loses updates even on a CHM. Use `compute`, `merge` or `computeIfAbsent`: one atomic operation.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "📸",
+   "title": "Copy-on-write",
+   "text": "`CopyOnWriteArrayList` copies the whole array on every write. Reads are free and never throw. Perfect for listener lists; terrible for busy writes.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🤝",
+   "title": "BlockingQueue = producer meets consumer",
+   "text": "`put` waits when the queue is full, `take` waits when it's empty. A **bounded** queue gives you back-pressure for free.",
+   "punch": "Always bound your queues.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🔁",
+   "title": "3 iterator contracts",
+   "text": "**Fail-fast** (HashMap): throws if changed. **Weakly consistent** (CHM): never throws, may or may not see changes. **Snapshot** (COW): sees the list as it was.",
+   "tone": "info"
+  }
+ ],
+ "quiz": {
+  "q": "Event listeners are registered once at startup and notified thousands of times a second from many threads. Best collection?",
+  "options": [
+   "ArrayList",
+   "CopyOnWriteArrayList",
+   "Collections.synchronizedList",
+   "LinkedList"
+  ],
+  "answer": 1,
+  "why": "Rare writes, constant reads: copy-on-write gives lock-free iteration with no ConcurrentModificationException."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** there are four ways to share a collection between threads — **lock all of it** (synchronized wrappers), **lock tiny parts of it** (ConcurrentHashMap), **never change it, only replace it** (copy-on-write and immutable collections), or **hand items over** (blocking queues) — and the bugs come from assuming that two thread-safe calls in a row are thread-safe together.

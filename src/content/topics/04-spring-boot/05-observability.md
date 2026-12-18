@@ -7,6 +7,67 @@ tags: Actuator, Micrometer, OpenTelemetry, tracing, logging, SLOs
 summary: Making Spring Boot services debuggable in production — health probes, Micrometer metrics and cardinality, distributed tracing with OpenTelemetry, structured logs and SLO-based alerting.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Observability in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🔭",
+   "title": "Three signals",
+   "text": "**Metrics:** is something wrong? **Traces:** where? **Logs:** why? Connect them with a shared trace ID.",
+   "tone": "info"
+  },
+  {
+   "emoji": "❤️",
+   "title": "Health probes",
+   "text": "Actuator **liveness** (restart me if I'm stuck) vs **readiness** (don't send me traffic yet). Don't put database checks in liveness.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "📊",
+   "title": "Metrics with Micrometer",
+   "text": "RED for services: **Rate, Errors, Duration**. Use percentile histograms for latency; averages hide pain.",
+   "punch": "Watch p99, not the average.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "💥",
+   "title": "Cardinality kills",
+   "text": "Never use a user ID or full URL as a metric tag: millions of time series and a melted monitoring bill. Use the URI template.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "🧵",
+   "title": "Distributed tracing",
+   "text": "OpenTelemetry passes a `traceparent` header across services. One request, one trace: see exactly which hop was slow.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🎯",
+   "title": "Alert on SLOs",
+   "text": "Alert on **error-budget burn** (“users are hurting”), not on CPU at 80%. Fewer, better pages.",
+   "tone": "info"
+  }
+ ],
+ "quiz": {
+  "q": "Should a readiness probe fail when the database is down?",
+  "options": [
+   "Never",
+   "Only liveness should fail",
+   "Often yes: stop sending traffic. But liveness should NOT, or Kubernetes restarts every pod for nothing",
+   "Both must fail"
+  ],
+  "answer": 2,
+  "why": "Readiness = can I serve traffic now. Liveness = am I broken beyond repair. A DB outage doesn't fix itself by restarting your pods."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** observability means you can answer "what is wrong, where, and why?" in production from the outside — using metrics to notice problems, traces to locate them across services, and logs to see exactly what happened.

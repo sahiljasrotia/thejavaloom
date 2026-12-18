@@ -7,6 +7,67 @@ tags: Kubernetes, Deployment, rolling update, PodDisruptionBudget, ConfigMap, Se
 summary: Running Spring Boot on Kubernetes without dropped requests — the pod lifecycle, how rolling updates really pace themselves (maxSurge, maxUnavailable, readiness), the termination race, PodDisruptionBudgets during node drains, and configuration and secrets done properly.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Kubernetes for Spring Boot in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🔄",
+   "title": "Rolling updates",
+   "text": "New pods start, old pods stop, a few at a time. `maxSurge` = extra pods allowed; `maxUnavailable` = how many may be down.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🚦",
+   "title": "Readiness gates the rollout",
+   "text": "A new pod gets traffic only when its **readiness** probe passes. A wrong probe means traffic hits Spring before it's started.",
+   "punch": "Readiness = “send me traffic now”.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🏁",
+   "title": "The termination race",
+   "text": "On delete, the pod gets SIGTERM **while** load balancers are still sending it traffic for a few seconds. Those requests get 502s.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "😴",
+   "title": "The fix",
+   "text": "A `preStop` sleep (5–10 s) so endpoints update first, then Spring's **graceful shutdown** finishes in-flight requests. Keep the total under `terminationGracePeriodSeconds`.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🧯",
+   "title": "PodDisruptionBudgets",
+   "text": "Node drains (upgrades) evict pods. A PDB like `minAvailable: 2` stops Kubernetes taking too many down at once.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🔐",
+   "title": "Config and secrets",
+   "text": "ConfigMaps for config, Secrets (or an external secrets manager) for passwords. Mount them; don't bake them into the image.",
+   "tone": "warn"
+  }
+ ],
+ "quiz": {
+  "q": "Every deploy causes a burst of 502 errors for a few seconds. Most likely fix?",
+  "options": [
+   "Increase replicas",
+   "Add a preStop sleep and enable graceful shutdown",
+   "Disable readiness probes",
+   "Use a Recreate strategy"
+  ],
+  "answer": 1,
+  "why": "The pod stopped while still receiving traffic. Sleep until endpoints update, then drain in-flight requests."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** Kubernetes is a control loop that keeps making reality match what you declared — "4 replicas of version 2, each with 1 CPU" — and almost every production problem comes from what happens *in between*: while pods start, while they stop, and while nodes are drained underneath them.

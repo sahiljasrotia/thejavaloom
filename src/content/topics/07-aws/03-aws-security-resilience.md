@@ -7,6 +7,79 @@ tags: IAM, STS, VPC, Secrets Manager, KMS, multi-AZ, Aurora, cost
 summary: How IAM really decides allow vs deny, how Java apps get credentials without keys, VPC and security-group basics, secrets and encryption, and designing Spring Boot services that survive an AZ failure without a surprise bill.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "AWS security & resilience in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🪪",
+   "title": "IAM = access badges",
+   "text": "Every AWS call is checked: who are you, what are you touching, are you allowed? **Nothing is allowed** unless a policy says so."
+  },
+  {
+   "emoji": "⛔",
+   "title": "The one rule",
+   "text": "An explicit **Deny** beats everything. Otherwise you need at least one **Allow**. No Allow at all = denied.",
+   "punch": "Deny > Allow > nothing (which also means deny).",
+   "tone": "bad"
+  },
+  {
+   "emoji": "🎟️",
+   "title": "Roles, never keys",
+   "text": "Don't put AWS keys in config. Attach a **role** to your ECS task, Lambda or pod. The SDK picks up temporary credentials that expire within the hour.",
+   "punch": "Leaked temporary creds die. Leaked keys don't.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🪣",
+   "title": "The classic AccessDenied",
+   "text": "`arn:aws:s3:::my-bucket` is the bucket. `arn:aws:s3:::my-bucket/*` is the files in it. Allow only the first and `getObject` fails.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "🔐",
+   "title": "Secrets and KMS",
+   "text": "Passwords go in **Secrets Manager**, and Spring loads them at startup. Data is encrypted with **KMS** keys, and each key has its own policy: you may read a file but not be allowed to decrypt it.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🏢",
+   "title": "VPC = a building",
+   "text": "Public lobby: the load balancer only. Staff floors: your app. Basement: the database. **Security groups** are the guards: “the DB accepts only the app.”"
+  },
+  {
+   "emoji": "💥",
+   "title": "One data centre will die",
+   "text": "Run in 2–3 **Availability Zones**, keep spare capacity, and use a **Multi-AZ** database that fails over by itself.",
+   "punch": "Design for N−1.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "☕",
+   "title": "The Java failover trap",
+   "text": "After a database failover, the JVM's DNS cache and your connection pool may still point at the dead database. Use a low DNS TTL plus the AWS JDBC Wrapper or RDS Proxy.",
+   "tone": "bad"
+  }
+ ],
+ "quiz": {
+  "q": "A role in account B has `s3:GetObject` on a bucket in account A, but still gets AccessDenied. Why?",
+  "options": [
+   "S3 is down",
+   "Cross-account access needs an Allow on both sides: B's role policy and A's bucket policy",
+   "The role needs AdministratorAccess",
+   "IAM changes take 24 hours to apply"
+  ],
+  "answer": 1,
+  "why": "Within one account, one Allow is enough. Across accounts, both the caller's policy and the resource's policy must allow it (and with KMS encryption, the key policy too)."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** on AWS every API call is checked against a set of policies (who you are, what you're touching, and the guard rails above you), your services should get short-lived credentials from roles instead of storing keys, and "highly available" means surviving the loss of a whole data centre (an Availability Zone).

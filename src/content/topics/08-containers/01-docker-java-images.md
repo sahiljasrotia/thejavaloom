@@ -7,6 +7,67 @@ tags: Docker, Dockerfile, layered jars, Buildpacks, Jib, distroless, CDS
 summary: Building small, secure, cache-friendly images for Spring Boot — how layers and the build cache really work, multi-stage builds, base-image choices, PID 1 and signals, JVM container awareness, and start-up tricks like CDS and AOT caches.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Docker images for Java in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🥞",
+   "title": "Images are layers",
+   "text": "Each Dockerfile step adds a layer. If a layer hasn't changed, Docker reuses the cached copy, and so does every step below it.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🔀",
+   "title": "Order matters",
+   "text": "Put what rarely changes (dependencies) **first** and your code **last**. Then a code change rebuilds and pushes one small layer, not 300 MB.",
+   "punch": "Slow-changing first, your code last.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🏗️",
+   "title": "Multi-stage builds",
+   "text": "Build with a full JDK + Maven, then copy only the result into a small **JRE** image. No compilers in production.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🧩",
+   "title": "Split the fat JAR",
+   "text": "Spring Boot's **layered JARs** (`java -Djarmode=tools … extract --layers`) put dependencies, snapshots and your classes in separate layers.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🛑",
+   "title": "PID 1 and SIGTERM",
+   "text": "Use exec form: `ENTRYPOINT [\"java\", …]`. A shell wrapper eats SIGTERM, so Java never shuts down gracefully and gets SIGKILLed.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "⚡",
+   "title": "Start faster",
+   "text": "Class Data Sharing / AOT cache (Java 24+ `-XX:AOTCache`), Spring AOT, or a native image. Seconds off every start.",
+   "tone": "ok"
+  }
+ ],
+ "quiz": {
+  "q": "Every deploy pushes a 400 MB image even for a one-line change. Best fix?",
+  "options": [
+   "Layer it: dependencies in their own early layer, app classes last (layered JARs + multi-stage)",
+   "Compress the image",
+   "Use Alpine",
+   "Push less often"
+  ],
+  "answer": 0,
+  "why": "The fat JAR is one layer, so any change invalidates all of it. Split dependencies out and only your few-KB classes change."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** a Docker image is a stack of read-only layers, each the result of one Dockerfile step, and every layer above the first one that changed has to be rebuilt, pushed and pulled again — so the order of your steps decides whether a one-line code change ships 300 KB or 300 MB.

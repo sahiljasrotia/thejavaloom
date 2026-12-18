@@ -7,6 +7,67 @@ tags: Kubernetes, requests, limits, CFS throttling, QoS, HPA, KEDA, ActiveProces
 summary: Sizing Java pods so they start fast, stay inside their memory and don't stall on CPU quotas — requests vs limits, QoS classes and eviction, CFS throttling and the JVM, what the JVM thinks its CPU count is, and autoscaling JVM services without flapping.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "JVM resources on Kubernetes in 2 minutes",
+ "cards": [
+  {
+   "emoji": "📏",
+   "title": "Requests vs limits",
+   "text": "**Request** = what the scheduler reserves for you. **Limit** = the hard ceiling. Memory over the limit → OOMKilled. CPU over the limit → throttled.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🐌",
+   "title": "CPU throttling",
+   "text": "With a CPU limit, a burst (GC, JIT, startup) uses up your quota early in each 100 ms window, then you **freeze** until the next one.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "📉",
+   "title": "p99 spikes at 35% CPU",
+   "text": "Average CPU looks low, but throttled periods cause latency spikes. Check `container_cpu_cfs_throttled_periods_total`.",
+   "punch": "Low average CPU ≠ no throttling.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "🔢",
+   "title": "What the JVM thinks it has",
+   "text": "The JVM sizes GC threads and pools from the CPU limit. With a tiny limit it may pick SerialGC. Set the GC explicitly, or `-XX:ActiveProcessorCount`.",
+   "tone": "info"
+  },
+  {
+   "emoji": "💾",
+   "title": "Memory: request = limit",
+   "text": "Set memory request = limit for predictable behaviour, and heap at about 75% of it. Many teams skip CPU limits and keep CPU requests.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "📈",
+   "title": "Autoscaling JVMs",
+   "text": "Startup CPU spikes can trigger the HPA wrongly. Use a stabilisation window, scale on request rate or latency, and use startup probes.",
+   "tone": "warn"
+  }
+ ],
+ "quiz": {
+  "q": "A service at 35% average CPU has p99 latency spikes. What should you check first?",
+  "options": [
+   "Heap size",
+   "Network policy",
+   "CFS throttling caused by the CPU limit",
+   "DNS"
+  ],
+  "answer": 2,
+  "why": "Short bursts hit the quota and the container pauses until the next period. Raise or remove the CPU limit, or tune GC threads."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** a **request** is what Kubernetes *reserves* for your pod when it decides where to put it, a **limit** is the *ceiling* the kernel enforces while it runs — and the JVM, which bursts CPU at start-up and during GC, behaves very differently depending on where you put those two numbers.

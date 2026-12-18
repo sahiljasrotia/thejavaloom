@@ -7,6 +7,66 @@ tags: HashMap, ConcurrentHashMap, ArrayList, TreeMap, fail-fast
 summary: HashMap treeification, ConcurrentHashMap's lock-free reads, ArrayList growth, ordering guarantees and picking the right structure for performance.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Collections internals in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🗄️",
+   "title": "HashMap = array of buckets",
+   "text": "`hashCode()` picks a bucket. Keys in the same bucket form a list, which turns into a **red-black tree** once it holds 8+ entries.",
+   "punch": "Good hashCode = O(1). Bad hashCode = slow."
+  },
+  {
+   "emoji": "📏",
+   "title": "Resize at 75% full",
+   "text": "When size > capacity × 0.75, the table **doubles** and every entry moves. Know the size up front? Pre-size it and skip the resizes.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🔒",
+   "title": "ConcurrentHashMap",
+   "text": "Reads take no lock. Writes lock just **one bucket**. Many threads can work at once, and it never allows `null` keys or values.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "📋",
+   "title": "ArrayList beats LinkedList",
+   "text": "ArrayList stores items side by side in memory, which CPUs love. LinkedList chases pointers around memory. Even inserting in the middle is usually faster with ArrayList.",
+   "punch": "Default to ArrayList and ArrayDeque."
+  },
+  {
+   "emoji": "💥",
+   "title": "Fail-fast iterators",
+   "text": "Change a `HashMap` or `ArrayList` while looping over it and you get `ConcurrentModificationException`. Use `iterator.remove()` or `removeIf`.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "🧊",
+   "title": "Immutable collections",
+   "text": "`List.of()`, `Map.of()` and `copyOf()` are truly unmodifiable and reject `null`. `Collections.unmodifiableList` is just a read-only *view*: the original can still change.",
+   "tone": "info"
+  }
+ ],
+ "quiz": {
+  "q": "Every key in your HashMap returns the same hashCode(). What happens to get()?",
+  "options": [
+   "Nothing, it's still O(1)",
+   "Everything lands in one bucket, so lookups degrade to a tree walk (or a list scan)",
+   "It throws an exception",
+   "Keys silently overwrite each other"
+  ],
+  "answer": 1,
+  "why": "One bucket holds everything. Java 8+ treeifies it (O(log n)), which still beats a list but is far from O(1)."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** Java collections are a handful of data structures — arrays, linked nodes, hash tables, trees and skip lists — and choosing well means knowing which one sits underneath and what each operation really costs.

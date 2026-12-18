@@ -7,6 +7,67 @@ tags: Kafka, partitions, consumer groups, exactly-once, DLT, ordering
 summary: Kafka internals that matter for design — partitions, ordering, consumer groups and rebalancing, delivery semantics, exactly-once, retries with DLTs, schema evolution and Spring Kafka specifics.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "Kafka in 2 minutes",
+ "cards": [
+  {
+   "emoji": "📜",
+   "title": "A log, not a queue",
+   "text": "A topic is split into **partitions**: append-only logs. Messages stay for the retention period; consumers track their own offset.",
+   "tone": "info"
+  },
+  {
+   "emoji": "🔢",
+   "title": "Order is per partition",
+   "text": "Same key → same partition → in order. No ordering across partitions. Key by order ID to keep one order's events in sequence.",
+   "punch": "Ordering = choose the key.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "👥",
+   "title": "Consumer groups",
+   "text": "Each partition is read by **one** consumer in a group. 12 partitions = at most 12 parallel consumers per group.",
+   "tone": "info"
+  },
+  {
+   "emoji": "💾",
+   "title": "Don't lose writes",
+   "text": "Producer: `acks=all`, idempotence on, `min.insync.replicas=2` with replication factor 3.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🔁",
+   "title": "At-least-once is normal",
+   "text": "Commit offsets **after** processing; a crash or rebalance redelivers. So consumers must be idempotent.",
+   "tone": "warn"
+  },
+  {
+   "emoji": "☠️",
+   "title": "Retries and DLT",
+   "text": "Spring Kafka's `DefaultErrorHandler` retries with backoff, then sends the record to a **dead-letter topic** instead of blocking the partition.",
+   "tone": "info"
+  }
+ ],
+ "quiz": {
+  "q": "After every deploy, some customers get the same email twice. Most likely cause?",
+  "options": [
+   "Kafka is broken",
+   "acks=1 on the producer",
+   "Too many partitions",
+   "A rebalance redelivered records processed but not yet committed; the consumer isn't idempotent"
+  ],
+  "answer": 3,
+  "why": "Deploys trigger rebalances. Records processed after the last commit are delivered again. Deduplicate on an event ID."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** Kafka is a durable, append-only log split into partitions; producers add records to the end, consumers read at their own pace and remember how far they got (offsets), and ordering is guaranteed only within a partition.

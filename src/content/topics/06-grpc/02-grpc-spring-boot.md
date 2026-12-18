@@ -7,6 +7,67 @@ tags: Spring gRPC, grpc-java, deadlines, status codes, interceptors, testing
 summary: Building and calling gRPC services in Spring Boot — stubs, deadlines and cancellation that propagate across hops, the status-code error model, interceptors for auth and tracing, and fast in-process tests.
 ---
 
+## ⚡ 2-minute version
+
+One idea per card: tap, swipe or press **Next**. One quick question at the end.
+
+```diagram
+{
+ "type": "bites",
+ "title": "gRPC with Spring Boot in 2 minutes",
+ "cards": [
+  {
+   "emoji": "🧱",
+   "title": "Server = extend the generated base",
+   "text": "Implement the generated `…ImplBase`, write responses to the `StreamObserver`, then call `onCompleted()`. Spring registers it as a service.",
+   "tone": "info"
+  },
+  {
+   "emoji": "📞",
+   "title": "Clients = channel + stub",
+   "text": "A **channel** is a long-lived connection: create it once and reuse it. **Stubs** are cheap: blocking, async or future style.",
+   "punch": "One channel per target, reused.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "⏳",
+   "title": "Always set a deadline",
+   "text": "`stub.withDeadlineAfter(300, MILLISECONDS)`. gRPC has **no default timeout**: a stuck call can wait forever.",
+   "tone": "bad"
+  },
+  {
+   "emoji": "🔗",
+   "title": "Deadlines travel",
+   "text": "The remaining time propagates across hops, and cancellation too. If the user gives up, the whole chain stops working on it.",
+   "tone": "ok"
+  },
+  {
+   "emoji": "🚦",
+   "title": "Status codes, not exceptions",
+   "text": "Return `NOT_FOUND`, `INVALID_ARGUMENT`, `UNAVAILABLE`… Only retry `UNAVAILABLE` (and sometimes `DEADLINE_EXCEEDED` for idempotent calls).",
+   "tone": "info"
+  },
+  {
+   "emoji": "🧪",
+   "title": "Test in-process",
+   "text": "`InProcessServerBuilder` runs a real server in memory with no ports: fast tests that still exercise interceptors and serialisation.",
+   "tone": "ok"
+  }
+ ],
+ "quiz": {
+  "q": "A downstream gRPC service hangs and callers pile up for minutes. What was missing?",
+  "options": [
+   "A deadline on each call (gRPC has none by default)",
+   "A bigger thread pool",
+   "TLS",
+   "A newer protobuf version"
+  ],
+  "answer": 0,
+  "why": "Without a deadline the call waits indefinitely. Set one per call, sized within the caller's own budget."
+ }
+}
+```
+
 ## Start here: the mental model
 
 **In one sentence:** in Spring Boot a gRPC service is just a bean that extends the generated `ImplBase`, a client is a generated stub on top of a managed channel, and the three things that make it production-ready are **deadlines**, **proper status codes** and **interceptors**.
