@@ -1,265 +1,357 @@
-import { Group, Playground, Row, Seg, Slider, Spark, Toggle, addLog, fmt, useSim, type Scenario, type SimBase } from '../kit';
+import { useEffect, useRef, useState } from 'react';
+import { Btn, Group, Playground, Row, Seg, Toggle, fmt, type LogEntry, type Scenario } from '../kit';
 
-type Strategy = 'jvm' | 'snap' | 'native';
-type Traffic = 'steady' | 'burst' | 'sparse';
-interface Cfg {
-  strategy: Strategy;
-  priming: boolean;
-  memory: number;
-  provisioned: number;
-  traffic: Traffic;
+/* Lambda cold starts, told as a story you can drive with three buttons.
+   Every request needs a container. A free, warm container answers in ~50 ms; if none is free,
+   Lambda must create one first (the cold start). Times are illustrative for a Spring Boot function at 1 GB. */
+
+type Mode = 'jvm' | 'snap' | 'native';
+type PhaseKind = 'boot' | 'init' | 'first' | 'restore' | 'handle';
+interface Phase {
+  kind: PhaseKind;
+  from: number;
+  to: number;
 }
-const DEF: Cfg = { strategy: 'jvm', priming: false, memory: 1024, provisioned: 0, traffic: 'burst' };
-const IDLE_TICKS = 45; // idle environments get reclaimed (real Lambda: unspecified, often minutes)
-
-interface Env {
+interface Container {
   id: number;
-  lastUsed: number;
+  busyUntil: number; // relative to the current batch start
   provisioned: boolean;
-  born: number;
-  busyUntil: number; // absolute ms
+  cold: boolean; // created in the current batch
 }
-interface Sample {
-  lat: number;
-  n: number;
+interface Req {
+  id: number;
+  container: number;
+  cold: boolean;
+  phases: Phase[];
 }
-interface S extends SimBase {
-  cfg: Cfg;
-  envs: Env[];
-  nextId: number;
-  samples: Sample[][]; // per tick
-  reqHist: number[];
-  coldHist: number[];
-  billed: { gbs: number; pcGbs: number; reqs: number }[];
-  coldNow: number;
-  busyNow: number;
-}
-
-/* Illustrative model: CPU scales with memory (≈1 vCPU at 1,769 MB). */
-const cpuFactor = (mem: number) => Math.min(3.5, Math.max(0.7, 1769 / mem));
-function timings(c: Cfg) {
-  const f = cpuFactor(c.memory);
-  // CPU-bound work speeds up with memory until ~1 vCPU, then barely (single-threaded request handling)
-  const warm = (c.strategy === 'native' ? 90 : 100) * Math.max(f, 0.85);
-  const init = c.strategy === 'jvm' ? 2500 * f : c.strategy === 'snap' ? 380 * (0.8 + 0.2 * f) : 220 * (0.8 + 0.2 * f);
-  const first = c.strategy === 'jvm' ? 700 * f : c.strategy === 'snap' ? (c.priming ? 90 : 650 * f) : 25;
-  return { warm, init, first };
+interface S {
+  mode: Mode;
+  provisioned: boolean;
+  containers: Container[];
+  nextContainer: number;
+  batch: Req[];
+  nextReq: number;
+  coldTotal: number;
+  warmTotal: number;
+  last: number | null; // ms the last request in the batch took
+  explain: { title: string; text: string; tone: 'ok' | 'warn' | 'bad' | 'info' };
+  log: { level: LogEntry['level']; text: string }[];
 }
 
-function arrivals(c: Cfg, tick: number): number {
-  if (c.traffic === 'steady') return Math.round(60 * (0.9 + Math.random() * 0.2));
-  if (c.traffic === 'burst') return tick % 40 >= 30 && tick % 40 < 35 ? Math.round(400 * (0.9 + Math.random() * 0.2)) : Math.round(6 * (0.7 + Math.random() * 0.6));
-  return Math.random() < 0.06 ? 1 : 0; // ~1 request every 15–20 s
-}
+const PHASES: Record<PhaseKind, { label: string; color: string }> = {
+  boot: { label: 'start micro-VM + JVM', color: '#8a94a3' },
+  restore: { label: 'restore snapshot', color: '#3e9bff' },
+  init: { label: 'start Spring', color: '#e5484d' },
+  first: { label: 'first request (slow: JIT warm-up)', color: '#f5a524' },
+  handle: { label: 'handle request', color: '#6db33f' },
+};
+const COLD: Record<Mode, [PhaseKind, number][]> = {
+  jvm: [
+    ['boot', 700],
+    ['init', 3000],
+    ['first', 600],
+  ],
+  snap: [
+    ['restore', 450],
+    ['first', 120],
+  ],
+  native: [
+    ['boot', 150],
+    ['init', 100],
+    ['first', 30],
+  ],
+};
+const WARM_MS: Record<Mode, number> = { jvm: 50, snap: 50, native: 40 };
+const MODE_LABEL: Record<Mode, string> = { jvm: 'plain JVM', snap: 'SnapStart', native: 'native image' };
+const PROVISIONED = 3;
 
-const init = (cfg: Cfg = DEF): S => ({
-  tick: 0,
+const fresh = (mode: Mode = 'jvm', provisioned = false): S => ({
+  mode,
+  provisioned,
+  containers: provisioned ? Array.from({ length: PROVISIONED }, (_, i) => ({ id: i + 1, busyUntil: 0, provisioned: true, cold: false })) : [],
+  nextContainer: provisioned ? PROVISIONED + 1 : 1,
+  batch: [],
+  nextReq: 1,
+  coldTotal: 0,
+  warmTotal: 0,
+  last: null,
+  explain: provisioned
+    ? { title: `${PROVISIONED} containers are already warm`, text: 'Provisioned concurrency keeps them initialised all day, so their first request is fast. You pay for them even when no request comes.', tone: 'info' }
+    : { title: 'No containers yet', text: 'Lambda creates containers only when requests arrive. Press “Send 1 request” to see what happens to the very first one.', tone: 'info' },
   log: [],
-  cfg,
-  envs: Array.from({ length: cfg.provisioned }, (_, i) => ({ id: i, lastUsed: 0, provisioned: true, born: -1, busyUntil: 0 })),
-  nextId: cfg.provisioned,
-  samples: [],
-  reqHist: [],
-  coldHist: [],
-  billed: [],
-  coldNow: 0,
-  busyNow: 0,
 });
 
-function step(s0: S): S {
-  let s: S = { ...s0, tick: s0.tick + 1, envs: s0.envs.map((e) => ({ ...e })) };
-  const c = s.cfg;
-  const t = timings(c);
-  const n = arrivals(c, s.tick);
-  const t0 = s.tick * 1000;
-  // reclaim on-demand environments that have been idle for a while
-  const before = s.envs.length;
-  s.envs = s.envs.filter((e) => e.provisioned || s.tick - e.lastUsed <= IDLE_TICKS || e.busyUntil > t0);
-  if (s.envs.length < before && c.traffic !== 'burst') s = addLog(s, 'info', `${before - s.envs.length} idle environment(s) reclaimed`);
-  // requests arrive spread over the second; each needs a FREE environment (one request at a time).
-  // An environment that is still initialising is busy — so bursts during cold starts need many more.
-  let cold = 0;
-  let warmN = 0;
-  let initMs = 0;
-  const coldLat = t.init + t.first + t.warm;
+const secs = (ms: number) => (ms >= 1000 ? `${fmt(ms / 1000, ms >= 10000 ? 0 : 1)} s` : `${fmt(ms)} ms`);
+
+function send(s0: S, n: number): S {
+  // a new batch: everything idle from before is free now (time has passed)
+  const containers = s0.containers.map((c) => ({ ...c, busyUntil: 0, cold: false }));
+  let nextContainer = s0.nextContainer;
+  let nextReq = s0.nextReq;
+  const batch: Req[] = [];
+  const log: S['log'] = [];
   for (let i = 0; i < n; i++) {
-    const at = t0 + (i * 1000) / Math.max(1, n);
-    let best: Env | null = null;
-    for (const e of s.envs) {
-      if (e.busyUntil <= at && (!best || Number(e.provisioned) > Number(best.provisioned) || (e.provisioned === best.provisioned && e.lastUsed > best.lastUsed))) best = e;
-    }
-    if (best) {
-      best.busyUntil = at + t.warm;
-      best.lastUsed = s.tick;
-      warmN++;
+    const arrive = i * 2; // a burst: requests arriving within a few milliseconds
+    const free = containers.find((c) => c.busyUntil <= arrive);
+    if (free) {
+      const end = arrive + WARM_MS[s0.mode];
+      free.busyUntil = end;
+      batch.push({ id: nextReq, container: free.id, cold: false, phases: [{ kind: 'handle', from: arrive, to: end }] });
+      log.push({ level: 'ok', text: `request ${nextReq} → container ${free.id} was free and warm → answered in ${secs(end - arrive)}` });
     } else {
-      s.envs.push({ id: s.nextId++, lastUsed: s.tick, provisioned: false, born: s.tick, busyUntil: at + coldLat });
-      cold++;
-      initMs += t.init + t.first;
+      const c: Container = { id: nextContainer++, busyUntil: 0, provisioned: false, cold: true };
+      let t = arrive;
+      const phases = COLD[s0.mode].map(([kind, ms]) => {
+        const p = { kind, from: t, to: t + ms };
+        t += ms;
+        return p;
+      });
+      c.busyUntil = t;
+      containers.push(c);
+      batch.push({ id: nextReq, container: c.id, cold: true, phases });
+      log.push({ level: 'err', text: `request ${nextReq} → no free container → Lambda creates container ${c.id} (cold start) → answered in ${secs(t - arrive)}` });
     }
+    nextReq++;
   }
-  const samples: Sample[] = [];
-  if (cold) samples.push({ lat: coldLat, n: cold });
-  if (warmN) samples.push({ lat: t.warm * (0.85 + Math.random() * 0.3), n: warmN });
-  s.samples = [...s.samples, samples].slice(-90);
-  s.reqHist = [...s.reqHist, n].slice(-60);
-  s.coldHist = [...s.coldHist, cold].slice(-90);
-  s.coldNow = cold;
-  s.busyNow = s.envs.filter((e) => e.busyUntil > t0).length;
-  const gb = c.memory / 1024;
-  // on-demand: duration + (since Aug 2025) the init phase is billed; provisioned envs bill allocation all the time
-  const onDemandMs = n * t.warm + initMs;
-  s.billed = [...s.billed, { gbs: (onDemandMs / 1000) * gb, pcGbs: c.provisioned * gb, reqs: n }].slice(-90);
-  if (cold >= 20) s = addLog(s, 'warn', `Burst: ${n} req/s while new environments are still initialising → ${cold} cold starts of ~${fmt(coldLat / 1000, 1)} s`);
-  else if (cold > 0 && c.traffic === 'sparse') s = addLog(s, 'warn', `Request after an idle period: cold start ${fmt(coldLat)} ms (the environment had been reclaimed)`);
-  else if (cold > 0 && s.tick % 5 === 0) s = addLog(s, 'info', `${cold} cold start(s) of ~${fmt(coldLat)} ms`);
-  return s;
+  const cold = batch.filter((r) => r.cold).length;
+  const warm = batch.length - cold;
+  const coldTime = batch.find((r) => r.cold);
+  const coldMs = coldTime ? coldTime.phases[coldTime.phases.length - 1].to - coldTime.phases[0].from : 0;
+  const lastReq = batch[batch.length - 1];
+  const last = lastReq.phases[lastReq.phases.length - 1].to - lastReq.phases[0].from;
+
+  let explain: S['explain'];
+  if (n === 1 && cold) {
+    explain = {
+      title: `Cold start: ${secs(coldMs)} for one request`,
+      text:
+        s0.mode === 'jvm'
+          ? 'No container existed, so Lambda had to create one: start a tiny VM and the JVM, then start Spring (create every bean), then run the first request while the JIT compiler is still warming up. Only after all that does the user get an answer.'
+          : s0.mode === 'snap'
+            ? 'With SnapStart, Lambda restores a snapshot of a container that already started Spring, so the slow “start Spring” phase is skipped. Still a cold start, but a short one.'
+            : 'A native image is already compiled machine code: no JVM to start and no JIT warm-up, so even a brand-new container answers quickly.',
+      tone: s0.mode === 'jvm' ? 'bad' : 'warn',
+    };
+  } else if (n === 1) {
+    explain = { title: `Warm: ${secs(last)}`, text: 'A container from the earlier request was still alive and idle, so Lambda reused it. No start-up at all — this is how most requests are served when traffic is steady.', tone: 'ok' };
+  } else if (cold === 0) {
+    explain = { title: `All ${n} requests warm`, text: `There were enough warm containers for every request, so all ${n} answered in about ${secs(WARM_MS[s0.mode])}.`, tone: 'ok' };
+  } else {
+    explain = {
+      title: `${cold} of ${n} requests hit a cold start`,
+      text: `A container handles one request at a time. ${warm ? `${warm} request${warm > 1 ? 's' : ''} found a free warm container; the` : 'The'} other ${cold} arrived while every container was busy, so Lambda created ${cold} new container${cold > 1 ? 's' : ''} and each of those users waited ${secs(coldMs)}.${s0.mode === 'jvm' ? ' Bursts are where cold starts hurt most.' : ` With ${MODE_LABEL[s0.mode]} that’s short — the plain JVM takes about 4.3 s for the same thing.`}`,
+      tone: s0.mode === 'jvm' ? 'bad' : 'warn',
+    };
+  }
+  return { ...s0, containers, nextContainer, nextReq, batch, coldTotal: s0.coldTotal + cold, warmTotal: s0.warmTotal + warm, last, explain, log: [...s0.log, ...log] };
 }
 
-function weightedPct(samples: Sample[], p: number) {
-  const all = samples.filter((x) => x.n > 0).sort((a, b) => a.lat - b.lat);
-  const total = all.reduce((a, x) => a + x.n, 0);
-  if (!total) return 0;
-  let acc = 0;
-  for (const x of all) {
-    acc += x.n;
-    if (acc >= (p / 100) * total) return x.lat;
-  }
-  return all[all.length - 1].lat;
+function wait15(s: S): S {
+  const kept = s.containers.filter((c) => c.provisioned);
+  const removed = s.containers.length - kept.length;
+  return {
+    ...s,
+    containers: kept.map((c) => ({ ...c, busyUntil: 0, cold: false })),
+    batch: [],
+    explain: {
+      title: removed ? `${removed} idle container${removed > 1 ? 's' : ''} removed` : 'Nothing to remove',
+      text: kept.length
+        ? `Lambda shuts down containers that sit idle for a while (the exact time isn’t documented; often minutes). The ${kept.length} provisioned containers stay warm because you pay to keep them.`
+        : 'Lambda shuts down containers that sit idle for a while (the exact time isn’t documented; often minutes). The next request will be a cold start again — this is why low-traffic functions feel slow.',
+      tone: 'info',
+    },
+    log: [...s.log, { level: 'info', text: `15 minutes with no traffic → ${removed} idle container${removed === 1 ? '' : 's'} shut down` }],
+  };
+}
+
+function Timeline({ batch, play }: { batch: Req[]; play: number }) {
+  if (!batch.length) return <p className="vz-muted" style={{ margin: 0 }}>Send a request to see its timeline.</p>;
+  const max = Math.max(1000, ...batch.map((r) => r.phases[r.phases.length - 1].to)) * 1.03;
+  const pct = (v: number) => `${(Math.min(v, play) / max) * 100}%`;
+  return (
+    <div style={{ display: 'grid', gap: 5 }}>
+      {batch.map((r) => {
+        const start = r.phases[0].from;
+        const end = r.phases[r.phases.length - 1].to;
+        const done = play >= end;
+        return (
+          <div key={r.id} className="lam-row">
+            <span className="lam-label" style={{ fontSize: '0.74rem', lineHeight: 1.25 }}>
+              <b>request {r.id}</b>
+              <br />
+              <span className="vz-muted">
+                container {r.container} {r.cold ? '(new)' : '(warm)'}
+              </span>
+            </span>
+            <div className="lam-bar" style={{ position: 'relative', height: 22, background: 'var(--bg-soft)', borderRadius: 5, overflow: 'hidden' }}>
+              {r.phases.map((p, i) =>
+                play > p.from ? (
+                  <span
+                    key={i}
+                    className="vz-fit"
+                    title={`${PHASES[p.kind].label}: ${secs(p.to - p.from)}`}
+                    style={{
+                      position: 'absolute',
+                      left: pct(p.from),
+                      width: `calc(${pct(p.to)} - ${pct(p.from)})`,
+                      top: 0,
+                      bottom: 0,
+                      background: PHASES[p.kind].color,
+                      color: '#0f1720',
+                      fontSize: '0.64rem',
+                      fontWeight: 700,
+                      lineHeight: '22px',
+                      paddingLeft: 5,
+                      borderRight: '1px solid rgba(0,0,0,.2)',
+                    }}
+                  >
+                    {PHASES[p.kind].label}
+                  </span>
+                ) : null,
+              )}
+            </div>
+            <b className="lam-time" style={{ fontSize: '0.78rem', textAlign: 'right', color: done ? (r.cold ? 'var(--pg-bad)' : 'var(--pg-ok)') : 'var(--text-faint)' }}>{done ? secs(end - start) : '…'}</b>
+          </div>
+        );
+      })}
+      <div className="lam-row lam-axis" style={{ fontSize: '0.66rem', color: 'var(--text-faint)' }}>
+        <span className="lam-label" />
+        <span className="lam-bar" style={{ display: 'flex', justifyContent: 'space-between' }}>
+          <span>0 s</span>
+          <span>{secs(max / 2)}</span>
+          <span>{secs(max)}</span>
+        </span>
+        <span className="lam-time" />
+      </div>
+    </div>
+  );
 }
 
 export default function LambdaLab() {
-  const sim = useSim(() => init(), step);
-  const { state: s, setState } = sim;
-  const c = s.cfg;
-  const setCfg = (p: Partial<Cfg>) =>
-    setState((x) => {
-      const cfg = { ...x.cfg, ...p };
-      let envs = x.envs;
-      if (p.provisioned !== undefined) {
-        const od = envs.filter((e) => !e.provisioned);
-        envs = [...Array.from({ length: cfg.provisioned }, (_, i) => ({ id: 10_000 + i, lastUsed: x.tick, provisioned: true, born: -1, busyUntil: 0 })), ...od];
-      }
-      if (p.strategy && p.strategy === 'snap' && cfg.provisioned) {
-        cfg.provisioned = 0;
-        envs = envs.filter((e) => !e.provisioned);
-        return addLog({ ...x, cfg, envs }, 'warn', 'SnapStart can’t be combined with provisioned concurrency → provisioned set to 0');
-      }
-      return { ...x, cfg, envs };
-    });
-  const runWith = (p: Partial<Cfg>) => {
-    sim.reset(init({ ...DEF, ...p }));
-    setTimeout(() => {
-      sim.setSpeed(4);
-      sim.setRunning(true);
-    }, 60);
-  };
+  const [s, setS] = useState<S>(() => fresh());
+  const [play, setPlay] = useState(0); // animation playhead in simulated ms
+  const raf = useRef(0);
+  const batchMax = s.batch.length ? Math.max(...s.batch.map((r) => r.phases[r.phases.length - 1].to)) : 0;
 
-  const flat = s.samples.flat();
-  const total = flat.reduce((a, x) => a + x.n, 0);
-  const coldTotal = s.coldHist.slice(-90).reduce((a, b) => a + b, 0);
-  const coldPct = total ? (Math.min(coldTotal, total) / total) * 100 : 0;
-  const p50 = weightedPct(flat, 50);
-  const p99 = weightedPct(flat, 99);
-  const t = timings(c);
-  const reqs = s.billed.reduce((a, b) => a + b.reqs, 0);
-  const cost = s.billed.reduce((a, b) => a + b.gbs * 0.0000166667 + b.pcGbs * 0.0000041667, 0) + reqs * 0.0000002;
-  const perMillion = reqs ? (cost / reqs) * 1e6 : 0;
-  const prov = s.envs.filter((e) => e.provisioned).length;
-  const warmOD = s.envs.length - prov;
+  // animate each batch over ~2.5 s of real time (short warm batches over ~0.6 s)
+  useEffect(() => {
+    cancelAnimationFrame(raf.current);
+    if (!batchMax) return;
+    const duration = batchMax > 1000 ? 2500 : 600;
+    const t0 = performance.now();
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - t0) / duration);
+      setPlay(k * batchMax * 1.03);
+      if (k < 1) raf.current = requestAnimationFrame(tick);
+    };
+    setPlay(0);
+    raf.current = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf.current);
+  }, [s.batch, batchMax]);
 
+  const run = (steps: ((x: S) => S)[], start: S) => setS(steps.reduce((acc, f) => f(acc), start));
   const scenarios: Scenario[] = [
-    { id: 'jvm-512', label: 'Spring Boot on plain JVM, 512 MB, bursty', tag: 'basics', note: 'At 512 MB the function gets under a third of a vCPU, so a cold start takes ~11 s. During a burst every new request lands while the new environments are still initialising, so Lambda keeps creating more: thousands of cold starts.', run: () => runWith({ memory: 512 }) },
-    { id: 'jvm-2048', label: 'Same, 2,048 MB', tag: 'basics', note: 'More memory = more CPU. Cold starts roughly halve, warm requests get faster, and cost per million requests barely moves (it can even drop).', run: () => runWith({ memory: 2048 }) },
-    { id: 'sparse', label: 'Sparse traffic (1 request every ~20 s)', tag: 'gotcha', note: 'Environments are reclaimed after being idle, so with sparse traffic a large share of requests are cold.', run: () => runWith({ traffic: 'sparse', memory: 2048 }) },
-    { id: 'snap', label: 'SnapStart, no priming', tag: 'fix', note: 'The initialised environment is restored from a snapshot: no Spring context start-up. The first request is still slow because classes load and the JIT warms up after restore.', run: () => runWith({ strategy: 'snap', memory: 2048 }) },
-    { id: 'snap-prime', label: 'SnapStart + priming in beforeCheckpoint', tag: 'fix', note: 'Priming runs your hot code paths before the snapshot, so the restored JVM is already warm. Cold starts drop to a few hundred ms, at no extra charge for Java.', run: () => runWith({ strategy: 'snap', priming: true, memory: 2048 }) },
-    { id: 'pc', label: 'Provisioned concurrency = 20', tag: 'fix', note: '20 environments are always initialised. Base traffic never cold-starts — but bursts that need more than 20 at once spill over to on-demand environments, which do. And you pay for the 20 all day.', run: () => runWith({ provisioned: 20, memory: 2048 }) },
-    { id: 'native', label: 'GraalVM native image', tag: 'fix', note: 'No JVM start, no JIT warm-up: cold starts of a few hundred ms. The cost is in the build (long, reflection config) and lower peak throughput.', run: () => runWith({ strategy: 'native', memory: 1024 }) },
+    { id: 'first', label: 'The very first request', tag: 'basics', note: 'No container exists yet, so this request pays for the whole start-up: VM + JVM, then Spring, then a slow first request.', run: () => run([(x) => send(x, 1)], fresh('jvm')) },
+    { id: 'second', label: '…then a second request', tag: 'basics', note: 'The container from the first request is still alive, so the second one is answered in ~50 ms.', run: () => run([(x) => send(x, 1), (x) => send(x, 1)], fresh('jvm')) },
+    { id: 'burst', label: '10 requests at the same moment', tag: 'basics', note: 'One warm container can only take one request at a time, so 9 of the 10 trigger cold starts.', run: () => run([(x) => send(x, 1), (x) => send(x, 10)], fresh('jvm')) },
+    { id: 'idle', label: 'Quiet for 15 minutes, then a request', tag: 'gotcha', note: 'Idle containers are shut down, so the next request is cold again.', run: () => run([(x) => send(x, 1), wait15, (x) => send(x, 1)], fresh('jvm')) },
+    { id: 'snap', label: 'Fix: SnapStart', tag: 'fix', note: 'Cold starts still happen, but restoring a snapshot skips starting Spring: well under a second.', run: () => run([(x) => send(x, 10)], fresh('snap')) },
+    { id: 'prov', label: 'Fix: keep 3 containers warm', tag: 'fix', note: 'Provisioned concurrency: 3 containers are always ready, so 3 requests of the burst are fast — the other 7 still cold-start.', run: () => run([(x) => send(x, 10)], fresh('jvm', true)) },
+    { id: 'native', label: 'Fix: GraalVM native image', tag: 'fix', note: 'No JVM start and no JIT warm-up: a new container answers in about a quarter of a second.', run: () => run([(x) => send(x, 10)], fresh('native')) },
   ];
 
-  const cells = s.envs.slice(0, 160);
+  const alive = s.containers.length;
+  const busyNow = (c: Container) => s.batch.some((r) => r.container === c.id && play >= r.phases[0].from && play < r.phases[r.phases.length - 1].to);
+  const bootingNow = (c: Container) => s.batch.some((r) => r.container === c.id && r.cold && play < r.phases[r.phases.length - 1].to);
+
   return (
     <Playground
-      id="lambda-cold-start"
+      id="lambda-story"
       title="Lambda cold starts"
-      sim={{ ...sim, tick: s.tick, tickLabel: 'second' }}
+      showScenarioNote={false}
       metrics={[
-        { label: 'cold starts', value: `${fmt(coldPct, 1)}%`, tone: coldPct > 5 ? 'bad' : coldPct > 0.5 ? 'warn' : 'ok' },
-        { label: 'p50', value: `${fmt(p50)} ms` },
-        { label: 'p99', value: p99 >= 1000 ? `${fmt(p99 / 1000, 1)} s` : `${fmt(p99)} ms`, tone: p99 > 2000 ? 'bad' : p99 > 600 ? 'warn' : 'ok' },
-        { label: 'cold start time', value: `${fmt((t.init + t.first) / 1000, 2)} s`, tone: t.init + t.first > 2000 ? 'bad' : t.init + t.first > 700 ? 'warn' : 'ok' },
-        { label: 'environments', value: `${warmOD}${prov ? ` + ${prov} prov.` : ''}` },
-        { label: 'est. $ per 1M requests', value: `$${fmt(perMillion, 2)}` },
+        { label: 'last request took', value: s.last == null ? '—' : secs(s.last), tone: s.last == null ? '' : s.last > 1000 ? 'bad' : s.last > 200 ? 'warn' : 'ok' },
+        { label: 'cold starts', value: s.coldTotal, tone: s.coldTotal ? 'bad' : '' },
+        { label: 'warm requests', value: s.warmTotal, tone: s.warmTotal ? 'ok' : '' },
+        { label: 'containers alive', value: alive },
       ]}
       stage={
         <>
-          <div className="vz-box">
+          <div className={`pg-note`} style={{ borderColor: s.explain.tone === 'bad' ? 'var(--pg-bad)' : s.explain.tone === 'warn' ? 'var(--pg-warn)' : s.explain.tone === 'ok' ? 'var(--pg-ok)' : undefined }}>
+            <b>{s.explain.title}</b>
+            <span>{s.explain.text}</span>
+          </div>
+
+          <div className="vz-box" style={{ marginTop: 10 }}>
             <div className="vz-box-title">
-              <span>Execution environments · {s.busyNow} busy this second</span>
-              <span className="vz-muted">one request at a time each</span>
+              <span>Containers ({MODE_LABEL[s.mode]})</span>
+              <span className="vz-muted">each one handles one request at a time</span>
             </div>
-            <div className="vz-flex" style={{ gap: 3, minHeight: 30 }}>
-              {cells.length === 0 && <span className="vz-muted">No environments yet — press ▶ Run.</span>}
-              {cells.map((e) => {
-                const isNew = e.born === s.tick && !e.provisioned;
-                const busy = e.busyUntil > s.tick * 1000;
-                const cls = isNew ? 'bad' : e.provisioned ? (busy ? 'info' : 'info ghost') : busy ? 'ok' : 'ghost';
-                return <span key={e.id} className={`vz-cell ${cls}`} style={{ minWidth: 12, width: 12, height: 12, padding: 0, borderRadius: 3 }} title={isNew ? 'cold start' : e.provisioned ? 'provisioned' : busy ? 'warm, busy' : 'warm, idle'} />;
+            <div className="vz-flex" style={{ gap: 8, minHeight: 58 }}>
+              {!alive && <span className="vz-muted">none yet — Lambda creates them when requests arrive</span>}
+              {s.containers.map((c) => {
+                const booting = bootingNow(c);
+                const busy = busyNow(c);
+                const cls = booting ? 'warn' : busy ? 'info' : 'ok';
+                return (
+                  <div key={c.id} className={`vz-stage ${cls}`} style={{ flex: '0 0 auto', minWidth: 96, textAlign: 'center', padding: '6px 8px' }}>
+                    <div style={{ fontSize: '1.3rem', lineHeight: 1 }}>📦</div>
+                    <b style={{ fontSize: '0.74rem' }}>container {c.id}</b>
+                    <small>{booting ? 'starting up…' : busy ? 'busy' : c.provisioned ? 'warm (provisioned)' : 'warm, idle'}</small>
+                  </div>
+                );
               })}
-              {s.envs.length > cells.length && <span className="vz-muted">+{s.envs.length - cells.length}</span>}
             </div>
+          </div>
+
+          <div className="vz-box" style={{ marginTop: 10 }}>
+            <div className="vz-box-title">
+              <span>What each request waited for</span>
+              <span className="vz-muted">illustrative times · Spring Boot · 1 GB</span>
+            </div>
+            <Timeline batch={s.batch} play={play} />
             <div className="vz-legend" style={{ marginTop: 8 }}>
-              <span>
-                <i style={{ background: 'var(--pg-bad)' }} />
-                cold start now
-              </span>
-              <span>
-                <i style={{ background: 'var(--pg-ok)' }} />
-                warm, busy
-              </span>
-              <span>
-                <i style={{ border: '1px dashed var(--border-strong)' }} />
-                warm, idle (reclaimed after a while)
-              </span>
-              <span>
-                <i style={{ background: 'var(--pg-info)' }} />
-                provisioned
-              </span>
+              {(s.mode === 'snap' ? (['restore', 'first', 'handle'] as PhaseKind[]) : (['boot', 'init', 'first', 'handle'] as PhaseKind[])).map((k) => (
+                <span key={k}>
+                  <i style={{ background: PHASES[k].color }} />
+                  {PHASES[k].label}
+                </span>
+              ))}
             </div>
-          </div>
-          <div className="vz-grid-2" style={{ marginTop: 10 }}>
-            <Spark label="requests per second" data={s.reqHist} color="#3e9bff" />
-            <Spark label="cold starts per second" data={s.coldHist} color="#e5484d" />
-          </div>
-          <div className="vz-legend" style={{ marginTop: 6 }}>
-            <span>
-              Cold start = init {fmt(t.init)} ms + first request {fmt(t.first)} ms · warm request ≈ {fmt(t.warm)} ms. Illustrative numbers for a Spring Boot function; costs use x86 list prices and include billed init.
-            </span>
           </div>
         </>
       }
       scenarios={scenarios}
       controls={
         <>
-          <Group title="Function">
-            <Row label="start-up">
-              <Seg value={c.strategy} options={['jvm', 'snap', 'native'] as const} labels={{ jvm: 'plain JVM', snap: 'SnapStart', native: 'native' }} onChange={(v) => setCfg({ strategy: v })} />
+          <Group title="Do something">
+            <Row label="">
+              <span className="vz-flex">
+                <Btn kind="primary" onClick={() => setS((x) => send(x, 1))}>
+                  Send 1 request
+                </Btn>
+                <Btn onClick={() => setS((x) => send(x, 10))}>Send 10 at once</Btn>
+                <Btn onClick={() => setS(wait15)}>⏱ Wait 15 minutes</Btn>
+              </span>
             </Row>
-            {c.strategy === 'snap' && <Toggle label="priming in beforeCheckpoint" checked={c.priming} onChange={(v) => setCfg({ priming: v })} />}
-            <Row label="memory">
-              <Seg value={c.memory} options={[512, 1024, 2048, 3008] as const} labels={{ 512: '512', 1024: '1024', 2048: '2048', 3008: '3008 MB' }} onChange={(v) => setCfg({ memory: v })} />
-            </Row>
-            <Slider label="provisioned concurrency" value={c.provisioned} min={0} max={80} step={5} onChange={(v) => setCfg({ provisioned: c.strategy === 'snap' ? 0 : v })} />
           </Group>
-          <Group title="Traffic">
-            <Row label="pattern">
-              <Seg value={c.traffic} options={['steady', 'burst', 'sparse'] as const} onChange={(v) => setCfg({ traffic: v })} />
+          <Group title="How the function starts">
+            <Row label="start-up">
+              <Seg value={s.mode} options={['jvm', 'snap', 'native'] as const} labels={MODE_LABEL} onChange={(m) => setS(fresh(m, m === 'snap' ? false : s.provisioned))} />
+            </Row>
+            <Toggle label={`keep ${PROVISIONED} containers warm (provisioned concurrency)`} checked={s.provisioned} onChange={(v) => setS(fresh(v && s.mode === 'snap' ? 'jvm' : s.mode, v))} />
+            <span className="vz-muted" style={{ fontSize: '0.72rem' }}>
+              SnapStart and provisioned concurrency can’t be combined. Changing these starts over.
+            </span>
+            <Row label="">
+              <Btn kind="ghost" onClick={() => setS(fresh(s.mode, s.provisioned))}>
+                ↺ Start over
+              </Btn>
             </Row>
           </Group>
         </>
       }
-      log={s.log}
+      log={s.log.map((l, i) => ({ t: i + 1, level: l.level, text: l.text })).reverse()}
     />
   );
 }

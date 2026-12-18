@@ -341,9 +341,11 @@ export interface PlaygroundProps {
     tickLabel?: string;
   };
   footer?: ReactNode;
+  /** set false when the stage already explains each scenario's outcome */
+  showScenarioNote?: boolean;
 }
 
-export function Playground({ id, title, metrics, stage, controls, scenarios, log, sim, footer }: PlaygroundProps) {
+export function Playground({ id, title, metrics, stage, controls, scenarios, log, sim, footer, showScenarioNote = true }: PlaygroundProps) {
   const { tried, mark } = useTried(id);
   const [active, setActive] = useState<Scenario | null>(null);
   const [tag, setTag] = useState('all');
@@ -398,7 +400,7 @@ export function Playground({ id, title, metrics, stage, controls, scenarios, log
 
       <div className={`pg-body ${controls || scenarios ? '' : 'no-side'}`}>
         <div className="pg-stage">
-          {active && (
+          {active && showScenarioNote && (
             <div className="pg-note">
               <b>💡 {active.label}</b>
               <span>{active.note}</span>

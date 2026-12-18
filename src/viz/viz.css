@@ -1844,3 +1844,31 @@
 :root[data-theme='dark'] .dg-comic-panel {
   filter: brightness(0.93);
 }
+
+/* Lambda timeline rows: label | bar | time, stacking label above the bar on phones */
+.lam-row {
+  display: grid;
+  grid-template-columns: minmax(96px, 150px) minmax(0, 1fr) 62px;
+  gap: 8px;
+  align-items: center;
+}
+@media (max-width: 560px) {
+  .lam-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'label time' 'bar bar';
+    row-gap: 3px;
+  }
+  .lam-row .lam-label {
+    grid-area: label;
+  }
+  .lam-row .lam-time {
+    grid-area: time;
+  }
+  .lam-row .lam-bar {
+    grid-area: bar;
+  }
+  .lam-axis .lam-label,
+  .lam-axis .lam-time {
+    display: none;
+  }
+}
