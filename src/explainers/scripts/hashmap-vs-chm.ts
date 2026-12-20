@@ -135,7 +135,7 @@ const intro = {
     emo('e', 440, 450, '🧥 🎫 🪝 🧵 🔒', 52, { w: 400, keys: enter(2.2) }),
   ],
   say: [
-    [0.4, 'HashMap vs ConcurrentHashMap, explained from zero in about ten minutes.'],
+    [0.4, 'HashMap vs ConcurrentHashMap, explained from zero in about seven minutes.'],
     [4.5, 'No prior knowledge needed. Pause whenever you like: every chapter is marked on the timeline.'],
   ],
 } satisfies ExplainerSpec['scenes'][number];

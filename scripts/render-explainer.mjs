@@ -2,7 +2,8 @@
 /**
  * Export an animated explainer as a 1080p MP4 with burned-in subtitles, plus
  *   - <slug>.srt                  subtitles to upload to YouTube (or to turn captions on/off there)
- *   - <slug>-narration.txt        the voice-over script with timestamps, to record your own voice
+ *   - <slug>-narration.txt        the script with timestamps (a transcript, or to record your own voice)
+ * The voice-over from scripts/voice-explainer.ts (public/explainers/<slug>/voice.mp3) is added when present.
  *   - <slug>-youtube.txt          title, description and chapter list for YouTube
  *
  * Usage:  npm run build && node scripts/render-explainer.mjs hashmap-vs-concurrenthashmap [--fps 30] [--workers 3] [--no-burn]
@@ -157,8 +158,12 @@ await browser.close();
 const list = join(OUT, `.${slug}.parts.txt`);
 writeFileSync(list, parts.filter(existsSync).map((p) => `file '${p}'`).join('\n'));
 const mp4 = join(OUT, `${slug}.mp4`);
+const voiceFile = existsSync(join('public', 'explainers', slug, 'voice.mp3')) ? join('public', 'explainers', slug, 'voice.mp3') : null;
+console.log(voiceFile ? `\nAdding voice-over from ${voiceFile}` : '\nNo voice-over found (npm run voice:video): the MP4 will be silent.');
 await new Promise((res, rej) => {
-  const p = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', mp4], { stdio: 'inherit' });
+  // add the recorded voice-over (scripts/voice-explainer.ts) when there is one
+  const audio = voiceFile ? ['-i', voiceFile, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k'] : ['-c', 'copy'];
+  const p = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list, ...audio, '-movflags', '+faststart', mp4], { stdio: 'inherit' });
   p.on('close', (c) => (c === 0 ? res() : rej(new Error(`concat failed (${c})`))));
 });
 for (const p of [...parts, list]) rmSync(p, { force: true });

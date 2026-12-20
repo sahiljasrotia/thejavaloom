@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { allCaptions, captionAt, locate, STAGE_W, timeline, type ExplainerSpec } from './engine';
+import { allCaptions, captionAt, locate, STAGE_W, timeline, type ExplainerSpec, type VoiceTrack } from './engine';
 import { Stage, rich } from './Stage';
 import { canSpeak, estimateSeconds, loadVoicePref, pickVoice, saveVoicePref, speakable } from './narration';
 import './explainers.css';
@@ -47,8 +47,20 @@ declare global {
  * mode "inline": lesson tab / watch page, with controls and captions under the stage.
  * mode "render": stage only at a fixed scale with burned-in captions, driven by window.__explainer.seek (MP4 export).
  */
-export default function Player({ spec, mode = 'inline', renderScale = 1.5 }: { spec: ExplainerSpec; mode?: 'inline' | 'render'; renderScale?: number }) {
-  const tl = useMemo(() => timeline(spec), [spec]);
+export default function Player({
+  spec,
+  voice: voiceTrack,
+  mode = 'inline',
+  renderScale = 1.5,
+}: {
+  spec: ExplainerSpec;
+  voice?: VoiceTrack;
+  mode?: 'inline' | 'render';
+  renderScale?: number;
+}) {
+  const tl = useMemo(() => timeline(spec, voiceTrack), [spec, voiceTrack]);
+  /** recorded voice-over that matches this script (otherwise the device's own voice is used) */
+  const track = tl.voice;
   const render = mode === 'render';
   const [t, setT] = useState(() => {
     if (render) return 0;
@@ -59,7 +71,7 @@ export default function Player({ spec, mode = 'inline', renderScale = 1.5 }: { s
   const [rate, setRate] = useState(1);
   const [full, setFull] = useState(false);
   const [subs, setSubs] = useState(true);
-  const [voice, setVoice] = useState(() => !render && canSpeak && loadVoicePref());
+  const [voice, setVoice] = useState(() => !render && (!!track || canSpeak) && loadVoicePref());
   const [scale, setScale] = useState(render ? renderScale : 0.5);
   const wrap = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -72,6 +84,48 @@ export default function Player({ spec, mode = 'inline', renderScale = 1.5 }: { s
   const spoken = useRef(-1);
   const voiceRef = useRef(voice);
   voiceRef.current = voice;
+  // the recorded voice track; when it plays, the clock follows it so speech and picture stay in sync
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const audioFailed = useRef(false);
+  useEffect(() => {
+    if (!track || render) return;
+    const a = new Audio();
+    a.preload = 'metadata';
+    a.muted = !voiceRef.current;
+    a.addEventListener('error', () => (audioFailed.current = true));
+    a.src = track.src;
+    audio.current = a;
+    audioFailed.current = false;
+    return () => {
+      a.pause();
+      a.removeAttribute('src');
+      a.load();
+      audio.current = null;
+    };
+  }, [track, render]);
+  useEffect(() => {
+    if (!playing) audio.current?.pause();
+  }, [playing]);
+  useEffect(() => {
+    if (audio.current) audio.current.playbackRate = rate;
+  }, [rate]);
+  useEffect(() => {
+    if (audio.current) audio.current.muted = !voice;
+  }, [voice]);
+  /** start the voice track at `from`; must run inside the click handler so phones allow it */
+  const startAudio = (from: number) => {
+    const a = audio.current;
+    if (!a || audioFailed.current) return;
+    a.muted = !voiceRef.current;
+    a.playbackRate = rate;
+    try {
+      a.currentTime = from;
+    } catch {
+      /* not seekable yet: it starts from 0 and the clock below re-syncs */
+    }
+    // if the browser refuses, the video simply plays on without the voice
+    a.play().catch(() => {});
+  };
 
   // clock
   useEffect(() => {
@@ -82,8 +136,13 @@ export default function Player({ spec, mode = 'inline', renderScale = 1.5 }: { s
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       let next = tRef.current + dt * rate;
-      // with the voice on, hold at the end of a subtitle until the voice has finished saying it
-      if (voiceRef.current && speaking.current) {
+      const a = audio.current;
+      if (a && !audioFailed.current && !a.paused) {
+        // recorded voice: wait while it buffers, and follow it if the two drift apart
+        if (a.readyState < 3 || a.seeking) next = tRef.current;
+        else if (Math.abs(a.currentTime - next) > 0.2) next = a.currentTime;
+      } else if (voiceRef.current && speaking.current) {
+        // device voice: hold at the end of a subtitle until it has finished saying it
         const c = caps[capIndex(tRef.current)];
         if (c && next > c.to - 0.05) next = Math.max(tRef.current, c.to - 0.05);
       }
@@ -107,7 +166,7 @@ export default function Player({ spec, mode = 'inline', renderScale = 1.5 }: { s
   }, []);
   const ci = capIndex(t);
   useEffect(() => {
-    if (!voice || !playing || ci < 0 || ci === spoken.current) return;
+    if (track || !voice || !playing || ci < 0 || ci === spoken.current) return;
     spoken.current = ci;
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(speakable(caps[ci].text));
@@ -122,7 +181,7 @@ export default function Player({ spec, mode = 'inline', renderScale = 1.5 }: { s
       if (spoken.current === ci) speaking.current = false;
     };
     window.speechSynthesis.speak(u);
-  }, [ci, voice, playing, rate, caps]);
+  }, [ci, voice, playing, rate, caps, track]);
   useEffect(() => {
     if (!playing || !voice) stopVoice();
   }, [playing, voice, stopVoice]);
@@ -178,13 +237,29 @@ export default function Player({ spec, mode = 'inline', renderScale = 1.5 }: { s
   const seek = useCallback(
     (time: number) => {
       stopVoice();
-      setT(Math.max(0, Math.min(tl.duration, time)));
+      const to = Math.max(0, Math.min(tl.duration, time));
+      setT(to);
+      const a = audio.current;
+      if (a && !a.paused) {
+        try {
+          a.currentTime = to;
+        } catch {
+          /* ignore */
+        }
+      }
     },
     [tl.duration, stopVoice],
   );
   const toggle = () => {
-    if (!playing && t >= tl.duration - 0.05) setT(0);
-    setPlaying((p) => !p);
+    if (playing) {
+      audio.current?.pause();
+      setPlaying(false);
+      return;
+    }
+    const from = t >= tl.duration - 0.05 ? 0 : t;
+    setT(from);
+    startAudio(from);
+    setPlaying(true);
   };
   const toggleFull = async () => {
     try {
@@ -278,7 +353,7 @@ export default function Player({ spec, mode = 'inline', renderScale = 1.5 }: { s
         <button type="button" className="ex-btn" onClick={() => setRate(RATES[(RATES.indexOf(rate) + 1) % RATES.length])} aria-label="Playback speed">
           {rate}×
         </button>
-        {canSpeak && (
+        {(track || canSpeak) && (
           <button
             type="button"
             className={`ex-btn${voice ? ' is-on' : ''}`}
@@ -288,7 +363,7 @@ export default function Player({ spec, mode = 'inline', renderScale = 1.5 }: { s
             }}
             aria-pressed={voice}
             aria-label="Voice-over"
-            title="Voice-over (your device's voice)"
+            title={track ? 'Voice-over' : "Voice-over (your device's voice)"}
           >
             {voice ? '🔊' : '🔇'}
           </button>

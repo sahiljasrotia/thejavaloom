@@ -174,15 +174,37 @@ function pick(a: Actor): Partial<Props> {
 
 /* ---------------- timeline helpers ---------------- */
 
-/** comfortable reading (and speaking) pace for subtitles */
-const WORDS_PER_SEC = 2.5;
-const READ_PAD = 0.8;
+/**
+ * The whole video plays this much faster than the times written in the scripts
+ * (scripts stay readable in round numbers; viewers asked for a brisker pace).
+ */
+export const PACE = 1.25;
+
+/** without a recorded voice: give each subtitle enough time to be read */
+const WORDS_PER_SEC = 3;
+const READ_PAD = 0.6;
 export const readingTime = (text: string) => text.replace(/\*|`/g, '').trim().split(/\s+/).length / WORDS_PER_SEC + READ_PAD;
+/** with a recorded voice: the line's audio plus a short breath before the next one */
+const VOICE_GAP = 0.3;
 
 /**
- * Scripts are written in "authored" time. When a subtitle needs longer to read than the gap to the
- * next one, the scene holds on its last frame before the next subtitle (animations keep their natural
- * speed; the picture simply waits). A warp maps real playback time back to authored time.
+ * A pre-generated voice-over (scripts/voice-explainer.ts): one audio file for the whole video and the
+ * spoken length of every subtitle, in order. The timeline is built around these lengths, so the
+ * voice, the subtitles and the animation stay in sync in the player and in the exported MP4.
+ */
+export interface VoiceTrack {
+  src: string;
+  voice: string;
+  lines: { text: string; dur: number }[];
+}
+
+/** every subtitle in playback order */
+export const scriptLines = (spec: ExplainerSpec): string[] => spec.scenes.flatMap((s) => s.say.map(([, text]) => text));
+
+/**
+ * Scripts are written in "authored" time. Each subtitle gets the longer of its authored slot (sped up
+ * by PACE) and the time needed to say or read it; if it needs longer, the scene holds on its last
+ * frame before the next subtitle. A warp maps real playback time back to authored time.
  */
 interface Seg {
   /** authored start, real start, authored length, real length */
@@ -197,7 +219,7 @@ export interface Warp {
   dur: number;
 }
 
-function warpScene(s: Scene): Warp {
+function warpScene(s: Scene, need: (line: string, at: number) => number): Warp {
   const cuts = [0, ...s.say.map(([t]) => t).filter((t) => t > 0), s.dur];
   const segs: Seg[] = [];
   let r = 0;
@@ -205,18 +227,18 @@ function warpScene(s: Scene): Warp {
     const a = cuts[k];
     const la = cuts[k + 1] - a;
     const line = s.say.find(([t]) => t === a)?.[1];
-    const lr = Math.max(la, line ? readingTime(line) : 0);
+    const lr = Math.max(la / PACE, line ? need(line, a) : 0);
     segs.push({ a, r, la, lr });
     r += lr;
   }
   return { segs, dur: r };
 }
 
-/** real time within a scene → authored time (holds at the end of a segment while text is read) */
+/** real time within a scene → authored time (holds at the end of a segment while text is said/read) */
 export function authored(w: Warp, real: number): number {
   let seg = w.segs[0];
   for (const g of w.segs) if (real >= g.r) seg = g;
-  return seg.a + Math.min(real - seg.r, seg.la);
+  return seg.a + Math.min((real - seg.r) * PACE, seg.la);
 }
 
 export interface Timeline {
@@ -225,21 +247,32 @@ export interface Timeline {
   starts: number[];
   warps: Warp[];
   duration: number;
+  /** the voice track, if one was given and still matches the script word for word */
+  voice?: VoiceTrack;
 }
 
-export function timeline(spec: ExplainerSpec): Timeline {
+export function timeline(spec: ExplainerSpec, voice?: VoiceTrack): Timeline {
+  const lines = scriptLines(spec);
+  const track = voice && voice.lines.length === lines.length && voice.lines.every((l, i) => l.text === lines[i]) ? voice : undefined;
+  if (voice && !track && typeof console !== 'undefined') console.warn(`[explainer] voice-over for "${spec.slug}" is out of date with its script; re-run scripts/voice-explainer.ts`);
   const starts: number[] = [];
   const warps: Warp[] = [];
   let acc = 0;
+  let li = 0;
   for (const s of spec.scenes) {
     // keyframes must be in time order for sample(); sort once here
     for (const a of s.actors) a.keys?.sort((p, q) => p.t - q.t);
-    const w = warpScene(s);
+    const base = li;
+    const w = warpScene(s, (line, at) => {
+      if (!track) return readingTime(line);
+      return track.lines[base + s.say.findIndex(([t]) => t === at)].dur + VOICE_GAP;
+    });
+    li += s.say.length;
     starts.push(acc);
     warps.push(w);
     acc += w.dur;
   }
-  return { spec, starts, warps, duration: acc };
+  return { spec, starts, warps, duration: acc, voice: track };
 }
 
 /** which scene is playing at real time t, the real time inside it, and the authored time to draw */

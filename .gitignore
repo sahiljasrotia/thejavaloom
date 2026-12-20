@@ -7,3 +7,5 @@ dist
 
 # rendered explainer videos (scripts/render-explainer.mjs)
 exports/
+# Kokoro TTS model files (scripts/kokoro_tts.py)
+.kokoro/

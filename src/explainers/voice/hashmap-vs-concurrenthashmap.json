@@ -1,0 +1,338 @@
+{
+ "src": "/explainers/hashmap-vs-concurrenthashmap/voice.mp3?v=36dfbbbe0b",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "HashMap vs ConcurrentHashMap, explained from zero in about seven minutes.",
+   "dur": 4.914
+  },
+  {
+   "text": "No prior knowledge needed. Pause whenever you like: every chapter is marked on the timeline.",
+   "dur": 5.464
+  },
+  {
+   "text": "A **map** stores pairs: a **key** and a **value**. Think of a coat check.",
+   "dur": 3.481
+  },
+  {
+   "text": "You hand over your coat (the value) and get a ticket with your name on it (the key).",
+   "dur": 4.03
+  },
+  {
+   "text": "In Java that’s `put(key, value)`. Later, `get(key)` hands the value back.",
+   "dur": 4.068
+  },
+  {
+   "text": "Storing pairs is easy. The hard part is finding the right one fast, even when there are millions.",
+   "dur": 5.724
+  },
+  {
+   "text": "That’s the job of a **HashMap**. Let’s look behind the counter.",
+   "dur": 3.337
+  },
+  {
+   "text": "Behind the counter is a rack of numbered hooks. Java calls them **buckets**. This one has 8.",
+   "dur": 5.406
+  },
+  {
+   "text": "To choose a hook for the key \"Eve\", Java first turns the key into a number: its **hashCode**.",
+   "dur": 5.093
+  },
+  {
+   "text": "It mixes the bits a little, so that similar keys spread out better…",
+   "dur": 3.605
+  },
+  {
+   "text": "…then keeps just the last 3 bits, because there are 8 hooks. That gives hook number 5.",
+   "dur": 5.035
+  },
+  {
+   "text": "\"Ann\" works out to hook 0 and \"Bob\" to hook 4. Every key finds its hook the same way.",
+   "dur": 5.247
+  },
+  {
+   "text": "So a HashMap never searches. It calculates the hook number and goes straight there.",
+   "dur": 4.571
+  },
+  {
+   "text": "That’s why `get` and `put` take about the same time with 10 keys or 10 million.",
+   "dur": 4.444
+  },
+  {
+   "text": "What if two keys pick the same hook? Let’s add \"Ivy\".",
+   "dur": 2.953
+  },
+  {
+   "text": "Its hash also ends up at 5, so Ivy goes onto hook 5, right next to Eve.",
+   "dur": 4.787
+  },
+  {
+   "text": "That’s called a **collision**. Keys that share a hook are kept in a short list.",
+   "dur": 3.715
+  },
+  {
+   "text": "To find Ivy, Java goes to hook 5 and checks each key in that list with `equals()`.",
+   "dur": 4.806
+  },
+  {
+   "text": "If one hook ever collects 8 or more keys, the list turns into a small tree, so lookups stay fast.",
+   "dur": 5.918
+  },
+  {
+   "text": "A good `hashCode()` spreads keys across the hooks, so these lists stay very short.",
+   "dur": 4.365
+  },
+  {
+   "text": "Hooks fill up. A HashMap grows once it’s more than 75% full: here, more than 6 keys on 8 hooks.",
+   "dur": 7.076
+  },
+  {
+   "text": "Adding \"Kim\" makes 7 keys. Time to grow.",
+   "dur": 2.685
+  },
+  {
+   "text": "Java builds a new rack, twice as big: 16 hooks.",
+   "dur": 3.215
+  },
+  {
+   "text": "Then it moves every key across, using one more bit of each key’s hash to pick the new hook.",
+   "dur": 4.964
+  },
+  {
+   "text": "So each key either keeps its number or moves exactly 8 further. Ivy goes from 5 to 13.",
+   "dur": 6.06
+  },
+  {
+   "text": "Growing touches the whole table. With one thread, that’s fine. With two threads at once, it’s trouble.",
+   "dur": 5.533
+  },
+  {
+   "text": "Now the problem. Two threads, A and B, share one HashMap and call `put` at the same moment.",
+   "dur": 5.424
+  },
+  {
+   "text": "A wants to add \"Eli\" and B wants to add \"Tom\". Both keys belong on hook 3.",
+   "dur": 4.744
+  },
+  {
+   "text": "Both threads look at hook 3 at the same moment, and both see the same thing: empty.",
+   "dur": 4.716
+  },
+  {
+   "text": "Thread A hangs Eli on hook 3…",
+   "dur": 1.548
+  },
+  {
+   "text": "…and a split second later, Thread B, still sure the hook is empty, hangs Tom there instead. Eli is gone.",
+   "dur": 6.168
+  },
+  {
+   "text": "Both threads also added 1 to the size starting from 3, so it says 4 when it should be 5.",
+   "dur": 5.453
+  },
+  {
+   "text": "No exception, no warning, no log line. Just missing data that someone finds weeks later.",
+   "dur": 5.739
+  },
+  {
+   "text": "That’s a **race condition**. A HashMap assumes only one thread changes it at a time.",
+   "dur": 4.843
+  },
+  {
+   "text": "It gets worse when two threads decide to grow the map at the same time.",
+   "dur": 3.842
+  },
+  {
+   "text": "Each one builds its own new rack and starts moving keys into it.",
+   "dur": 3.452
+  },
+  {
+   "text": "Only one rack ends up being used. Every key that was moved into the other one is simply gone.",
+   "dur": 5.716
+  },
+  {
+   "text": "In Java 7 it was even worse: a list could turn into a loop, and `get()` would spin at 100% CPU forever.",
+   "dur": 7.665
+  },
+  {
+   "text": "ConcurrentHashMap fixes this. Same rack of hooks, plus three rules for sharing it.",
+   "dur": 5.06
+  },
+  {
+   "text": "Rule 1: to claim an **empty** hook, use one atomic step called compare-and-swap, or **CAS**.",
+   "dur": 5.738
+  },
+  {
+   "text": "Rule 2: to add to a hook that’s **already in use**, lock just that one hook, never the whole map.",
+   "dur": 5.268
+  },
+  {
+   "text": "Rule 3: **reading** never takes a lock. Let’s watch each rule in action.",
+   "dur": 4.28
+  },
+  {
+   "text": "The same race again, this time on a ConcurrentHashMap. A adds Eli and B adds Tom, both on hook 3.",
+   "dur": 6.471
+  },
+  {
+   "text": "Hook 3 is empty, so each thread tries a CAS: “put my key here, but *only if* the hook is still empty.”",
+   "dur": 6.373
+  },
+  {
+   "text": "The CPU lets only one CAS win. Thread A’s succeeds: Eli is on the hook.",
+   "dur": 5.186
+  },
+  {
+   "text": "Thread B’s CAS fails, because the hook isn’t empty any more. Nothing is damaged: B simply tries again.",
+   "dur": 6.533
+  },
+  {
+   "text": "This time the hook is in use, so B follows rule 2: it locks hook 3, and only hook 3.",
+   "dur": 5.435
+  },
+  {
+   "text": "While holding that lock, B adds Tom to the list, then unlocks.",
+   "dur": 3.432
+  },
+  {
+   "text": "The size is counted safely as well: 5, exactly as it should be.",
+   "dur": 4.317
+  },
+  {
+   "text": "Both keys kept. Nothing lost. And no other thread had to wait.",
+   "dur": 3.709
+  },
+  {
+   "text": "Because locks are per hook, threads writing to *different* hooks never wait for each other.",
+   "dur": 4.547
+  },
+  {
+   "text": "Here, four threads write to four different hooks at the very same moment. All four go ahead.",
+   "dur": 5.064
+  },
+  {
+   "text": "Now Thread E is holding the lock on hook 5, and another thread calls `get(\"Eve\")`…",
+   "dur": 4.631
+  },
+  {
+   "text": "…the reader doesn’t wait at all. Reads never lock: they see the most recent finished write.",
+   "dur": 4.77
+  },
+  {
+   "text": "That’s why ConcurrentHashMap stays fast under heavy traffic: most calls never block.",
+   "dur": 5.197
+  },
+  {
+   "text": "Growing works differently too. Instead of one thread doing all of it, threads share the work.",
+   "dur": 4.952
+  },
+  {
+   "text": "Each helper claims a range of hooks. Here, A takes hooks 4 to 7 and B takes 0 to 3.",
+   "dur": 5.785
+  },
+  {
+   "text": "They move keys into the new rack in parallel, locking one old hook at a time while they move it.",
+   "dur": 5.096
+  },
+  {
+   "text": "Every finished hook is left with a signpost pointing to the new rack, called a **ForwardingNode**.",
+   "dur": 4.98
+  },
+  {
+   "text": "A reader looking for Ivy lands on old hook 5, sees the signpost, and follows it to the new rack.",
+   "dur": 5.879
+  },
+  {
+   "text": "So the map keeps answering while it grows: no long pause, and no lost keys.",
+   "dur": 4.528
+  },
+  {
+   "text": "One more trap. ConcurrentHashMap makes each *single* call safe, but not the logic you build around it.",
+   "dur": 6.184
+  },
+  {
+   "text": "Counting page views like this: both threads read 41 at the same moment…",
+   "dur": 4.503
+  },
+  {
+   "text": "…both add 1, and both write 42. One page view just vanished.",
+   "dur": 4.293
+  },
+  {
+   "text": "Every call was thread-safe on its own. The read-then-write *combination* wasn’t.",
+   "dur": 4.562
+  },
+  {
+   "text": "The fix: let the map do it in one atomic step. `merge` adds 1 while holding that hook. Now it’s 43.",
+   "dur": 6.439
+  },
+  {
+   "text": "Same idea for `computeIfAbsent`, `compute` and `putIfAbsent`: one step, no gap for another thread.",
+   "dur": 6.452
+  },
+  {
+   "text": "Two smaller differences. ConcurrentHashMap refuses null keys and null values.",
+   "dur": 5.081
+  },
+  {
+   "text": "Why? If `get()` returns null, it has to mean “not there”. Otherwise you’d need a second check, and that’s a race.",
+   "dur": 5.962
+  },
+  {
+   "text": "And `size()` while other threads are writing is a snapshot: an estimate of a moving target.",
+   "dur": 5.107
+  },
+  {
+   "text": "For very large maps there’s `mappingCount()`, which does the same but returns a long.",
+   "dur": 4.788
+  },
+  {
+   "text": "So which one should you use?",
+   "dur": 1.298
+  },
+  {
+   "text": "Only one thread ever touches it, like a local variable? **HashMap**: fastest and simplest.",
+   "dur": 5.497
+  },
+  {
+   "text": "Shared and changed by several threads, like a cache or a counter? **ConcurrentHashMap**.",
+   "dur": 5.139
+  },
+  {
+   "text": "Shared but never changed after startup? An immutable map such as `Map.copyOf`: no locks needed.",
+   "dur": 6.289
+  },
+  {
+   "text": "And skip `Hashtable` and `synchronizedMap`: one big lock for everything makes every thread queue up.",
+   "dur": 5.668
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "A HashMap is a rack of hooks, and the key’s hashCode picks the hook.",
+   "dur": 3.704
+  },
+  {
+   "text": "Share a plain HashMap between threads that write, and you’ll silently lose data.",
+   "dur": 4.244
+  },
+  {
+   "text": "ConcurrentHashMap claims empty hooks with CAS and locks only the hook it’s changing.",
+   "dur": 5.293
+  },
+  {
+   "text": "Reads never lock, and growing is shared work that never blocks readers.",
+   "dur": 4.023
+  },
+  {
+   "text": "And for read-then-write logic, use `merge` or `compute`, never get-then-put.",
+   "dur": 4.552
+  },
+  {
+   "text": "Now try it yourself: race the threads in the HashMap vs ConcurrentHashMap lab on The Java Loom.",
+   "dur": 6.489
+  }
+ ]
+}

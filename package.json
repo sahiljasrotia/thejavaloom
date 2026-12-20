@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "og-images": "node scripts/og-images.mjs",
-    "render:video": "node scripts/render-explainer.mjs"
+    "render:video": "node scripts/render-explainer.mjs",
+    "voice:video": "npx -y tsx scripts/voice-explainer.ts"
   },
   "dependencies": {
     "@vercel/analytics": "^1.6.1",
