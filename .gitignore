@@ -4,3 +4,6 @@ dist
 .DS_Store
 .vercel
 *.tsbuildinfo
+
+# rendered explainer videos (scripts/render-explainer.mjs)
+exports/

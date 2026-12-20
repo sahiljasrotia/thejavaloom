@@ -1708,3 +1708,17 @@ button {
   border-left: 4px solid #f5a524;
   background: color-mix(in srgb, #f5a524 12%, var(--bg-elev));
 }
+.video-btn {
+  margin: 4px 0 10px 8px;
+  font-weight: 700;
+  background: color-mix(in srgb, #3e9bff 14%, var(--bg-elev));
+  border-color: color-mix(in srgb, #3e9bff 55%, transparent);
+}
+@media (max-width: 560px) {
+  .video-btn {
+    margin-left: 0;
+  }
+}
+.watch-page h1 {
+  margin: 6px 0 14px;
+}

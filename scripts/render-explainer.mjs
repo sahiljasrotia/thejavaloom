@@ -1,0 +1,169 @@
+#!/usr/bin/env node
+/**
+ * Export an animated explainer as a 1080p MP4 with burned-in subtitles, plus
+ *   - <slug>.srt                  subtitles to upload to YouTube (or to turn captions on/off there)
+ *   - <slug>-narration.txt        the voice-over script with timestamps, to record your own voice
+ *   - <slug>-youtube.txt          title, description and chapter list for YouTube
+ *
+ * Usage:  npm run build && node scripts/render-explainer.mjs hashmap-vs-concurrenthashmap [--fps 30] [--workers 3] [--no-burn]
+ * Needs:  ffmpeg on PATH, and Playwright with Chromium (npm i -D playwright && npx playwright install chromium).
+ * Output: exports/  (git-ignored)
+ */
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const args = process.argv.slice(2);
+const slug = args.find((a) => !a.startsWith('--'));
+const opt = (name, dflt) => {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? args[i + 1] : dflt;
+};
+if (!slug) {
+  console.error('usage: node scripts/render-explainer.mjs <lesson-slug> [--fps 30] [--workers 3] [--no-burn] [--url http://localhost:4173]');
+  process.exit(1);
+}
+const FPS = Number(opt('fps', 30));
+const WORKERS = Math.max(1, Number(opt('workers', 3)));
+const BURN = !args.includes('--no-burn');
+const OUT = resolve('exports');
+const PORT = 4179;
+
+const require = createRequire(import.meta.url);
+let chromium;
+try {
+  ({ chromium } = require('playwright'));
+} catch {
+  console.error('Playwright not found. Run: npm i -D playwright && npx playwright install chromium');
+  process.exit(1);
+}
+
+/* ---------- serve dist/ unless a URL was given ---------- */
+let server;
+let base = opt('url');
+if (!base) {
+  if (!existsSync('dist/index.html')) {
+    console.error('dist/ is missing: run `npm run build` first (or pass --url).');
+    process.exit(1);
+  }
+  server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
+  base = `http://localhost:${PORT}`;
+  for (let i = 0; i < 60; i++) {
+    try {
+      if ((await fetch(base)).ok) break;
+    } catch {
+      /* not up yet */
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+}
+const stop = () => server?.kill();
+process.on('exit', stop);
+process.on('SIGINT', () => process.exit(130));
+
+const pageUrl = `${base}/watch/${slug}?render=1&scale=1.5${BURN ? '' : '&burn=0'}`;
+
+async function openStage(browser) {
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+  await page.goto(pageUrl, { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => window.__explainer, null, { timeout: 20000 });
+  await page.evaluate(() => document.fonts.ready);
+  return page;
+}
+
+/* ---------- helpers ---------- */
+const pad = (n, w = 2) => String(n).padStart(w, '0');
+const srtTime = (s) => {
+  const ms = Math.round(s * 1000);
+  return `${pad(Math.floor(ms / 3600000))}:${pad(Math.floor(ms / 60000) % 60)}:${pad(Math.floor(ms / 1000) % 60)},${pad(ms % 1000, 3)}`;
+};
+const clock = (s) => `${Math.floor(s / 60)}:${pad(Math.floor(s % 60))}`;
+const plain = (t) => t.replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1').replace(/`([^`]+)`/g, '$1');
+
+/** render frames [from, to) into one MP4 part */
+async function renderPart(browser, from, to, file, onFrame) {
+  const page = await openStage(browser);
+  const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
+    '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', String(FPS), file], { stdio: ['pipe', 'ignore', 'inherit'] });
+  const closed = new Promise((res, rej) => ff.on('close', (c) => (c === 0 ? res() : rej(new Error(`ffmpeg exited ${c}`)))));
+  for (let f = from; f < to; f++) {
+    await page.evaluate((t) => window.__explainer.seek(t), f / FPS);
+    const jpg = await page.screenshot({ type: 'jpeg', quality: 92 });
+    if (!ff.stdin.write(jpg)) await new Promise((r) => ff.stdin.once('drain', r));
+    onFrame();
+  }
+  ff.stdin.end();
+  await closed;
+  await page.close();
+}
+
+/* ---------- main ---------- */
+mkdirSync(OUT, { recursive: true });
+const browser = await chromium.launch();
+const probe = await openStage(browser);
+const info = await probe.evaluate(() => ({
+  duration: window.__explainer.duration,
+  captions: window.__explainer.captions,
+  chapters: window.__explainer.chapters,
+  title: document.title,
+}));
+await probe.close();
+
+/* subtitles, narration script, YouTube text */
+writeFileSync(join(OUT, `${slug}.srt`), info.captions.map((c, i) => `${i + 1}\n${srtTime(c.from)} --> ${srtTime(c.to)}\n${plain(c.text)}\n`).join('\n'));
+let narration = `Voice-over script: ${slug}\nRead each line when its timestamp comes up. Total length ${clock(info.duration)}.\n`;
+let ci = 0;
+for (const c of info.captions) {
+  while (ci < info.chapters.length && info.chapters[ci].at <= c.from + 0.01) {
+    narration += `\n## ${pad(ci + 1)} · ${info.chapters[ci].title}  (${clock(info.chapters[ci].at)})\n\n`;
+    ci++;
+  }
+  narration += `[${clock(c.from)}]  ${plain(c.text)}\n`;
+}
+writeFileSync(join(OUT, `${slug}-narration.txt`), narration);
+const chapterList = info.chapters.map((c) => `${clock(c.at)} ${c.title}`).join('\n');
+writeFileSync(
+  join(OUT, `${slug}-youtube.txt`),
+  `${info.chapters[0].title}, explained from zero | The Java Loom\n\n` +
+    `An animated, beginner-friendly walkthrough. Try the interactive version: https://thejavaloom.vercel.app/topic/${slug}\n\n` +
+    `Chapters\n${chapterList}\n`,
+);
+
+/* frames → MP4 parts → one file */
+const total = Math.ceil(info.duration * FPS);
+const per = Math.ceil(total / WORKERS);
+let done = 0;
+const t0 = Date.now();
+const tick = setInterval(() => {
+  const pct = (done / total) * 100;
+  const eta = done ? ((Date.now() - t0) / done) * (total - done) / 1000 : 0;
+  process.stdout.write(`\r  ${done}/${total} frames  ${pct.toFixed(1)}%  ~${Math.ceil(eta / 60)} min left   `);
+}, 1000);
+console.log(`Rendering ${slug}: ${clock(info.duration)} at ${FPS} fps (${total} frames, ${WORKERS} workers)`);
+const parts = [];
+await Promise.all(
+  Array.from({ length: WORKERS }, (_, w) => {
+    const from = w * per;
+    const to = Math.min(total, from + per);
+    const file = join(OUT, `.${slug}.part${w}.mp4`);
+    parts.push(file);
+    return from < to ? renderPart(browser, from, to, file, () => done++) : Promise.resolve();
+  }),
+);
+clearInterval(tick);
+await browser.close();
+
+const list = join(OUT, `.${slug}.parts.txt`);
+writeFileSync(list, parts.filter(existsSync).map((p) => `file '${p}'`).join('\n'));
+const mp4 = join(OUT, `${slug}.mp4`);
+await new Promise((res, rej) => {
+  const p = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', mp4], { stdio: 'inherit' });
+  p.on('close', (c) => (c === 0 ? res() : rej(new Error(`concat failed (${c})`))));
+});
+for (const p of [...parts, list]) rmSync(p, { force: true });
+
+console.log(`\n\nDone in ${Math.round((Date.now() - t0) / 1000)} s:`);
+for (const f of [`${slug}.mp4`, `${slug}.srt`, `${slug}-narration.txt`, `${slug}-youtube.txt`]) console.log('  exports/' + f);
+stop();
+process.exit(0);

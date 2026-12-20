@@ -9,6 +9,7 @@ import { Questions } from './pages/Questions';
 import { Practice } from './pages/Practice';
 import { Roadmap } from './pages/Roadmap';
 import { NotFound } from './pages/NotFound';
+import { Watch } from './pages/Watch';
 import './styles.css';
 import './viz/viz.css';
 
@@ -16,6 +17,8 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <Routes>
+        {/* full-page video player (and the bare stage the MP4 exporter renders), outside the site chrome */}
+        <Route path="watch/:slug" element={<Watch />} />
         <Route element={<Layout />}>
           <Route index element={<Home />} />
           <Route path="topic/:slug" element={<TopicPage />} />

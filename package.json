@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build && node scripts/prerender-meta.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "og-images": "node scripts/og-images.mjs"
+    "og-images": "node scripts/og-images.mjs",
+    "render:video": "node scripts/render-explainer.mjs"
   },
   "dependencies": {
     "@vercel/analytics": "^1.6.1",

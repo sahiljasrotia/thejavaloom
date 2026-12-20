@@ -1,10 +1,13 @@
-import { Component, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { allQuestions, allTopics, cachedTopicContent, loadTopicContent, topicBySlug, type TopicContent } from '../content';
 import { Inline, LevelBadge, Markdown, QuestionItem } from '../components/ui';
 import { progress, useProgress } from '../store';
 import { VIZ } from '../viz/registry';
+import { EXPLAINERS } from '../explainers/registry';
 import { NotFound } from './NotFound';
+
+const ExplainerView = lazy(() => import('../explainers/ExplainerView'));
 
 /** Scroll so the 2-minute card deck (or the steps, before it renders) sits just under the sticky header. */
 function scrollToDeck() {
@@ -124,7 +127,7 @@ export function TopicPage() {
       }
       return next;
     });
-  const [tab, setTab] = useState<'viz' | 'map'>('viz');
+  const [tab, setTab] = useState<'viz' | 'map' | 'video'>('viz');
   const [allOpen, setAllOpen] = useState<boolean | undefined>(undefined);
 
   const questions = ref ? allQuestions.filter((q) => q.topic.slug === ref.topic.slug) : [];
@@ -258,6 +261,7 @@ export function TopicPage() {
   const safeStep = Math.min(step, steps.length - 1);
   const current = steps[safeStep];
   const quickIdx = steps.findIndex((s) => s.title.startsWith('⚡'));
+  const video = EXPLAINERS[topic.slug];
 
   return (
     <div className="page topic-page lesson" style={{ ['--accent' as string]: category.accent }}>
@@ -291,6 +295,18 @@ export function TopicPage() {
               ⚡ Short on time? Get it in 2 minutes
             </button>
           )}
+          {video && (
+            <button
+              type="button"
+              className="btn video-btn"
+              onClick={() => {
+                setTab('video');
+                window.setTimeout(() => document.getElementById('lesson-visual')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
+              }}
+            >
+              🎬 Watch the {video.minutes}-minute animated video
+            </button>
+          )}
           <div className="tags">
             {topic.tags.map((t) => (
               <span key={t} className="tag">
@@ -304,7 +320,7 @@ export function TopicPage() {
         </button>
       </header>
 
-      <section className="lesson-visual" aria-label="Interactive visual">
+      <section className="lesson-visual" id="lesson-visual" aria-label="Interactive visual">
         <div className="vis-tabs" role="tablist">
           {viz && (
             <button
@@ -317,17 +333,32 @@ export function TopicPage() {
               🎛 {viz.label}
             </button>
           )}
+          {video && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'video'}
+              className={`vis-tab ${tab === 'video' ? 'is-active' : ''}`}
+              onClick={() => setTab('video')}
+            >
+              🎬 Video ({video.minutes} min)
+            </button>
+          )}
           <button
             type="button"
             role="tab"
             aria-selected={tab === 'map'}
-            className={`vis-tab ${tab === 'map' || !viz ? 'is-active' : ''}`}
+            className={`vis-tab ${tab === 'map' || (!viz && tab !== 'video') ? 'is-active' : ''}`}
             onClick={() => setTab('map')}
           >
             ☰ Lesson map
           </button>
         </div>
-        {viz && tab === 'viz' ? (
+        {video && tab === 'video' ? (
+          <Suspense fallback={<p className="muted">Loading video…</p>}>
+            <ExplainerView slug={topic.slug} />
+          </Suspense>
+        ) : viz && tab === 'viz' ? (
           <VizBoundary key={topic.slug}>
             <Suspense fallback={<p className="muted">Loading playground…</p>}>
               <viz.Component />
