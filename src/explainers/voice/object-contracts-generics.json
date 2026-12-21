@@ -1,0 +1,210 @@
+{
+ "src": "/explainers/object-contracts-generics/voice.mp3?v=56f78030a6",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Equals, hash code, generics and exceptions, explained from zero.",
+   "dur": 3.955
+  },
+  {
+   "text": "The bugs that pass code review: a set with duplicates, and an entity that vanishes after it’s saved.",
+   "dur": 5.831
+  },
+  {
+   "text": "Think of a library. Books are shelved by the first letter of the title: that’s the hash code.",
+   "dur": 5.064
+  },
+  {
+   "text": "Then the librarian compares the full title: that’s equals.",
+   "dur": 3.369
+  },
+  {
+   "text": "Two copies of the same book must get the same shelf letter. Otherwise the librarian looks on the wrong shelf, and says “not found”.",
+   "dur": 7.868
+  },
+  {
+   "text": "Different books may share a letter. That’s fine: comparing titles sorts them out.",
+   "dur": 4.378
+  },
+  {
+   "text": "But change a book’s title after it’s shelved, and it sits on the wrong shelf forever.",
+   "dur": 4.405
+  },
+  {
+   "text": "That’s the whole contract. Equal objects must have equal hash codes, and those fields must not change while the object is in a hash-based collection.",
+   "dur": 9.045
+  },
+  {
+   "text": "In code, equals checks identity first,",
+   "dur": 2.318
+  },
+  {
+   "text": "then the type, with a pattern match, then the fields that define the value.",
+   "dur": 3.985
+  },
+  {
+   "text": "Hash code must use the same fields. Override both, or neither.",
+   "dur": 3.771
+  },
+  {
+   "text": "Equals must be reflexive, symmetric, transitive and consistent, and never equal to null.",
+   "dur": 5.649
+  },
+  {
+   "text": "An instanceof check lets subclasses be equal, which can break symmetry if they add state. Records and final classes make the question go away.",
+   "dur": 8.937
+  },
+  {
+   "text": "JPA entities are special. Hibernate proxies are subclasses, so use instanceof. And the generated ID is null until the entity is saved.",
+   "dur": 9.881
+  },
+  {
+   "text": "So use a business key, or the ID with a constant hash code. And never put Lombok’s data annotation on an entity.",
+   "dur": 7.154
+  },
+  {
+   "text": "Generics are a promise checked by the compiler.",
+   "dur": 2.424
+  },
+  {
+   "text": "At runtime, the type parameters are gone. List of string and list of integer are both just List. That’s type erasure.",
+   "dur": 7.222
+  },
+  {
+   "text": "So you can’t write new T, or ask for T dot class, or check instanceof list of string.",
+   "dur": 5.314
+  },
+  {
+   "text": "The compiler adds bridge methods, so overriding generic methods still works.",
+   "dur": 4.487
+  },
+  {
+   "text": "When you need the type at runtime, pass a token: a class object, Jackson’s type reference, or Spring’s parameterized type reference.",
+   "dur": 8.019
+  },
+  {
+   "text": "Generics are invariant. A list of integers is not a list of numbers.",
+   "dur": 4.212
+  },
+  {
+   "text": "Arrays are covariant instead, which compiles fine, and then throws an array store exception at runtime.",
+   "dur": 6.403
+  },
+  {
+   "text": "Wildcards answer one question: who can I read from, and who can I write into? Remember PECS: producer extends, consumer super.",
+   "dur": 8.081
+  },
+  {
+   "text": "A list of something that extends Number produces numbers: you can read them, but you can’t add to it.",
+   "dur": 5.681
+  },
+  {
+   "text": "A list of something that is a super type of integer consumes integers: you can add them, but you only read back objects.",
+   "dur": 7.106
+  },
+  {
+   "text": "So copy reads from a producer, and writes into a consumer.",
+   "dur": 3.423
+  },
+  {
+   "text": "The same rule explains the famous max signature: the collection produces Ts, and the comparison consumes them.",
+   "dur": 7.156
+  },
+  {
+   "text": "And copy now accepts integers as the source, and a list of numbers as the destination.",
+   "dur": 5.1
+  },
+  {
+   "text": "Exceptions. Checked exceptions are for things the caller can really recover from, like I/O at the boundaries.",
+   "dur": 6.363
+  },
+  {
+   "text": "Unchecked exceptions are the norm for domain and framework code. Spring turns database errors into unchecked ones too.",
+   "dur": 7.503
+  },
+  {
+   "text": "Translate low-level exceptions into domain ones at the boundaries, and keep the cause.",
+   "dur": 4.952
+  },
+  {
+   "text": "Map them to HTTP responses in one global handler, as problem details.",
+   "dur": 5.401
+  },
+  {
+   "text": "Never swallow an exception, and log it once, where it’s handled, not at every layer.",
+   "dur": 4.491
+  },
+  {
+   "text": "And a trap: transactional only rolls back on unchecked exceptions. A checked one commits, unless you set rollback for.",
+   "dur": 7.341
+  },
+  {
+   "text": "Use try with resources, which closes everything and keeps suppressed exceptions.",
+   "dur": 4.635
+  },
+  {
+   "text": "A real case. A batch job collects orders in a HashSet, then saves them. Afterwards, the set says it doesn’t contain orders that are obviously in it.",
+   "dur": 9.531
+  },
+  {
+   "text": "Hash code was based on the generated ID. Before saving, the ID is null, so every order is filed under the hash of null.",
+   "dur": 7.846
+  },
+  {
+   "text": "Saving assigns real IDs, which changes each hash code. But the set still holds each order in the bucket of its old hash.",
+   "dur": 7.941
+  },
+  {
+   "text": "So contains looks in the bucket for the new hash, and finds nothing.",
+   "dur": 3.49
+  },
+  {
+   "text": "It’s the library book whose title changed after it was shelved.",
+   "dur": 3.379
+  },
+  {
+   "text": "The best fix is an immutable business key, like an order number assigned at creation.",
+   "dur": 4.846
+  },
+  {
+   "text": "For entities without one, use ID-based equals, with a constant hash code that doesn’t change when the entity is saved.",
+   "dur": 7.093
+  },
+  {
+   "text": "Now the hash never moves, and every order is found.",
+   "dur": 3.024
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "Override equals and hash code together.",
+   "dur": 2.272
+  },
+  {
+   "text": "Use immutable fields, and prefer records.",
+   "dur": 2.483
+  },
+  {
+   "text": "For entities, a business key, or an ID with a constant hash.",
+   "dur": 3.673
+  },
+  {
+   "text": "Generics are erased at runtime.",
+   "dur": 1.871
+  },
+  {
+   "text": "Producer extends, consumer super.",
+   "dur": 2.07
+  },
+  {
+   "text": "And transactional only rolls back on unchecked exceptions.",
+   "dur": 3.438
+  },
+  {
+   "text": "Now try it yourself: open the equals and hash code lab on The Java Loom, break the contract, and watch a HashSet misbehave.",
+   "dur": 7.939
+  }
+ ]
+}

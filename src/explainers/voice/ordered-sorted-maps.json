@@ -1,0 +1,222 @@
+{
+ "src": "/explainers/ordered-sorted-maps/voice.mp3?v=89d58fa79b",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Ordered and sorted maps, explained from zero.",
+   "dur": 2.701
+  },
+  {
+   "text": "How to build an LRU cache in five lines, and why a sorted set can silently lose your data.",
+   "dur": 5.899
+  },
+  {
+   "text": "Think of three ways to run a coat check.",
+   "dur": 1.914
+  },
+  {
+   "text": "A HashMap numbers the hooks by a hash of your name. Finding your coat is instant, but the coats are in no useful order.",
+   "dur": 7.205
+  },
+  {
+   "text": "A LinkedHashMap uses the same hooks, plus a string tied from coat to coat, in the order they arrived, or the order they were last used.",
+   "dur": 8.066
+  },
+  {
+   "text": "A TreeMap hangs coats alphabetically on a branching rack. Finding one takes a few left or right decisions.",
+   "dur": 6.594
+  },
+  {
+   "text": "But it can answer questions a hash never can: who comes just before Miller, or everyone from K to M.",
+   "dur": 6.095
+  },
+  {
+   "text": "A LinkedHashMap is a HashMap whose entries also form a linked list. By default, it remembers insertion order.",
+   "dur": 7.08
+  },
+  {
+   "text": "In access order, every read moves the key to the end of the list.",
+   "dur": 3.607
+  },
+  {
+   "text": "Get B, and B moves to the end. The head of the list is now the least recently used entry.",
+   "dur": 5.56
+  },
+  {
+   "text": "After each put, it asks whether to remove the eldest. Put E into a full cache, and A is evicted.",
+   "dur": 5.918
+  },
+  {
+   "text": "So an LRU cache is five lines. Pass true for access order,",
+   "dur": 3.968
+  },
+  {
+   "text": "and override remove eldest entry to return true once the map is too big.",
+   "dur": 4.702
+  },
+  {
+   "text": "But it isn’t thread-safe, and in access order even a get changes the list, so every read needs a lock.",
+   "dur": 5.975
+  },
+  {
+   "text": "In production, use Caffeine. It’s concurrent, supports expiry, and one big scan can’t flush out your hot keys.",
+   "dur": 7.015
+  },
+  {
+   "text": "A TreeMap stores its entries in a binary search tree. Smaller keys go left, larger keys go right.",
+   "dur": 6.002
+  },
+  {
+   "text": "To find a key, you make a few left or right decisions from the root.",
+   "dur": 3.681
+  },
+  {
+   "text": "It stays balanced through colour rules. The root is black, and a red node never has a red child.",
+   "dur": 5.656
+  },
+  {
+   "text": "And every path down to the leaves has the same number of black nodes.",
+   "dur": 3.859
+  },
+  {
+   "text": "Together, those rules cap the height at about twice log n. So get, put and remove are all log n, even if the keys arrive sorted.",
+   "dur": 8.17
+  },
+  {
+   "text": "A plain search tree fed sorted keys would lean to one side and become a linked list.",
+   "dur": 5.064
+  },
+  {
+   "text": "Navigation is the real reason to use a TreeMap.",
+   "dur": 3.062
+  },
+  {
+   "text": "A consistent hashing ring: the ceiling entry finds the first node clockwise from a key, and wraps around at the end.",
+   "dur": 6.889
+  },
+  {
+   "text": "Pricing tiers: the floor entry finds the highest tier at or below an amount.",
+   "dur": 4.564
+  },
+  {
+   "text": "And sub map gives a live view of a range, like the last hour of readings.",
+   "dur": 4.165
+  },
+  {
+   "text": "One big gotcha. Sorted maps and sets never call equals. If the comparator says two keys are equal, they are the same key.",
+   "dur": 7.862
+  },
+  {
+   "text": "So a TreeSet of the big decimals one point zero and one point zero zero has one element, while a HashSet has two.",
+   "dur": 7.099
+  },
+  {
+   "text": "Null keys are rejected under natural ordering.",
+   "dur": 2.83
+  },
+  {
+   "text": "And for a thread-safe sorted map, use a concurrent skip list map.",
+   "dur": 3.531
+  },
+  {
+   "text": "Sets are maps in disguise. A HashSet is a HashMap with a dummy value, and the same goes for the linked and tree versions. Same costs, same rules.",
+   "dur": 9.426
+  },
+  {
+   "text": "For enum keys, use an EnumMap: an array indexed by the constant’s ordinal. Faster and smaller.",
+   "dur": 5.914
+  },
+  {
+   "text": "An EnumSet is a bit vector, perfect for flags.",
+   "dur": 2.906
+  },
+  {
+   "text": "An IdentityHashMap compares with double equals, to ask: have I seen this exact object?",
+   "dur": 5.578
+  },
+  {
+   "text": "A WeakHashMap is for metadata, not caching. If a value references its key, the entry never goes away.",
+   "dur": 6.631
+  },
+  {
+   "text": "The concurrent skip list map is the thread-safe sorted map.",
+   "dur": 3.199
+  },
+  {
+   "text": "And Set of and Map of are immutable, and deliberately shuffle their order between runs, so nobody depends on it.",
+   "dur": 6.385
+  },
+  {
+   "text": "Java twenty-one added sequenced collections, with first, last and reversed views.",
+   "dur": 5.032
+  },
+  {
+   "text": "A real case. A game leaderboard, kept in a sorted set, silently lost players. Ten thousand registered, about nine thousand four hundred shown.",
+   "dur": 9.424
+  },
+  {
+   "text": "The set was sorted by score only.",
+   "dur": 1.749
+  },
+  {
+   "text": "Two players with the same score compared as equal, so the set treated them as the same player, and ignored the second one.",
+   "dur": 7.02
+  },
+  {
+   "text": "A second bug. Scores were updated while the player was inside the set.",
+   "dur": 4.143
+  },
+  {
+   "text": "The tree was now ordered wrongly at that node, so lookups and removals for that player failed.",
+   "dur": 5.279
+  },
+  {
+   "text": "The fix. Add a tie-breaker on the player ID, so the comparator is a total order, consistent with equals.",
+   "dur": 6.91
+  },
+  {
+   "text": "Never change a sort field inside the tree. Remove the player with the old score, then add an updated, immutable copy.",
+   "dur": 7.233
+  },
+  {
+   "text": "Later, under concurrency, it moved to a concurrent skip list set, with the same comparator.",
+   "dur": 5.324
+  },
+  {
+   "text": "All ten thousand players were back, with ties ordered by ID.",
+   "dur": 3.747
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "LinkedHashMap remembers insertion or access order.",
+   "dur": 3.138
+  },
+  {
+   "text": "Access order plus remove eldest entry is an LRU cache.",
+   "dur": 3.778
+  },
+  {
+   "text": "In production, use Caffeine.",
+   "dur": 1.656
+  },
+  {
+   "text": "TreeMap is a red-black tree with range queries.",
+   "dur": 2.756
+  },
+  {
+   "text": "The comparator defines equality, so make it a total order.",
+   "dur": 3.373
+  },
+  {
+   "text": "And use a concurrent skip list map when threads share it.",
+   "dur": 2.857
+  },
+  {
+   "text": "Now try it yourself: open the LRU and TreeMap lab on The Java Loom, evict from a cache, and watch the tree rebalance.",
+   "dur": 7.998
+  }
+ ]
+}

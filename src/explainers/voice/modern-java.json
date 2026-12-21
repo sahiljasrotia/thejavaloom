@@ -1,0 +1,214 @@
+{
+ "src": "/explainers/modern-java/voice.mp3?v=a89214f052",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Modern Java, explained from zero.",
+   "dur": 2.241
+  },
+  {
+   "text": "How records, sealed types and pattern matching turn forgotten cases into compile errors.",
+   "dur": 5.495
+  },
+  {
+   "text": "Old Java was like a form where every field is optional free text. You had to check everything at runtime.",
+   "dur": 6.154
+  },
+  {
+   "text": "Modern Java gives you a better form. A record has fixed fields that can’t change after submission.",
+   "dur": 5.994
+  },
+  {
+   "text": "A sealed interface is a dropdown with a fixed list of options.",
+   "dur": 3.588
+  },
+  {
+   "text": "And a pattern-matching switch is a handler that must deal with every option.",
+   "dur": 4.192
+  },
+  {
+   "text": "Add a new option, and the compiler points to every handler you need to update.",
+   "dur": 4.284
+  },
+  {
+   "text": "Companies standardise on long-term support releases, so know these five.",
+   "dur": 4.269
+  },
+  {
+   "text": "Java eight brought lambdas, streams, Optional and the date-time API.",
+   "dur": 4.41
+  },
+  {
+   "text": "Eleven brought var and the HTTP client.",
+   "dur": 2.964
+  },
+  {
+   "text": "Seventeen brought records, sealed classes, text blocks and switch expressions.",
+   "dur": 4.551
+  },
+  {
+   "text": "Twenty-one brought virtual threads, record patterns and pattern matching for switch.",
+   "dur": 4.733
+  },
+  {
+   "text": "And twenty-five finalised scoped values, and added compact object headers.",
+   "dur": 4.781
+  },
+  {
+   "text": "Spring Boot three needs Java seventeen or newer, and the jakarta namespace instead of javax.",
+   "dur": 5.848
+  },
+  {
+   "text": "A Boot two to three migration also means Hibernate six and Spring Security six. OpenRewrite automates most of it.",
+   "dur": 7.665
+  },
+  {
+   "text": "A record is immutable data in one line.",
+   "dur": 2.513
+  },
+  {
+   "text": "You get the constructor, accessors, equals, hash code and to string for free.",
+   "dur": 4.494
+  },
+  {
+   "text": "Validate in the compact constructor, which runs before the fields are assigned.",
+   "dur": 4.381
+  },
+  {
+   "text": "And operations return new values, instead of changing this one.",
+   "dur": 3.756
+  },
+  {
+   "text": "Records are only shallowly immutable. A list field can still be changed, so copy it on the way in.",
+   "dur": 6.046
+  },
+  {
+   "text": "Use them for DTOs, value objects, map keys and configuration properties.",
+   "dur": 5.335
+  },
+  {
+   "text": "But not for JPA entities, which need mutability and proxies. They’re fine as query projections.",
+   "dur": 6.369
+  },
+  {
+   "text": "Now combine them.",
+   "dur": 1.001
+  },
+  {
+   "text": "A sealed interface lists exactly which types may implement it.",
+   "dur": 3.397
+  },
+  {
+   "text": "Each case is a record that carries only the data it really has.",
+   "dur": 3.888
+  },
+  {
+   "text": "A switch can match a record and pull out its parts in one step.",
+   "dur": 3.493
+  },
+  {
+   "text": "A guard adds a condition: declined with a code of five hundred or more is retryable.",
+   "dur": 5.075
+  },
+  {
+   "text": "Guarded cases must come before the plain case of the same type.",
+   "dur": 3.705
+  },
+  {
+   "text": "And there’s no default. The compiler proves every case is covered. Add a new permitted type, and every switch that ignores it stops compiling.",
+   "dur": 8.325
+  },
+  {
+   "text": "That’s data-oriented programming: a typed, compiler-checked alternative to the visitor pattern.",
+   "dur": 5.664
+  },
+  {
+   "text": "Streams are lazy and single-use. Steps fuse into one pass, and limit or find first stop early.",
+   "dur": 6.217
+  },
+  {
+   "text": "Calling toList returns an unmodifiable list.",
+   "dur": 2.987
+  },
+  {
+   "text": "Collecting with toMap throws on duplicate keys, unless you pass a merge function.",
+   "dur": 4.819
+  },
+  {
+   "text": "Parallel streams share the common fork-join pool. Avoid them in servers, for small data, and for blocking I/O.",
+   "dur": 7.25
+  },
+  {
+   "text": "Optional is a return type for “maybe absent”. Never a field or a parameter.",
+   "dur": 4.803
+  },
+  {
+   "text": "orElse evaluates its argument every time; orElseGet is lazy. And never call get without checking.",
+   "dur": 5.974
+  },
+  {
+   "text": "A real case. Payment code kept breaking: it read a transaction ID on a declined payment and got null, and a new refunded status was silently ignored by two if-else chains.",
+   "dur": 11.37
+  },
+  {
+   "text": "The result was one class with a status string,",
+   "dur": 2.347
+  },
+  {
+   "text": "and a nullable field for each case, each meaningful only sometimes.",
+   "dur": 3.988
+  },
+  {
+   "text": "Nothing stopped code from reading the wrong field, or forgetting a status.",
+   "dur": 3.992
+  },
+  {
+   "text": "The fix: a sealed interface with three permitted cases.",
+   "dur": 3.034
+  },
+  {
+   "text": "Each case is a record carrying only its own data. No nullable maybe-fields.",
+   "dur": 4.93
+  },
+  {
+   "text": "And switches with no default. When the team added a refunded record, every switch that didn’t handle it stopped compiling.",
+   "dur": 6.994
+  },
+  {
+   "text": "Adding a new outcome became a compile-time checklist, instead of a production incident.",
+   "dur": 5.16
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "Records for immutable data.",
+   "dur": 1.575
+  },
+  {
+   "text": "Sealed interfaces for a fixed set of cases.",
+   "dur": 2.56
+  },
+  {
+   "text": "Pattern-matching switches, with no default.",
+   "dur": 2.421
+  },
+  {
+   "text": "Streams with care, and no parallel streams in servers.",
+   "dur": 3.149
+  },
+  {
+   "text": "Optional only as a return type.",
+   "dur": 2.084
+  },
+  {
+   "text": "And Spring Boot three needs Java seventeen.",
+   "dur": 2.548
+  },
+  {
+   "text": "Now try it yourself: open the sealed switch lab on The Java Loom, add a new case, and see which switches stop compiling.",
+   "dur": 7.304
+  }
+ ]
+}

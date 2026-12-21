@@ -1,0 +1,238 @@
+{
+ "src": "/explainers/grpc-protobuf/voice.mp3?v=077d43711d",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "gRPC and Protocol Buffers, explained from zero.",
+   "dur": 3.741
+  },
+  {
+   "text": "How a call really travels, and the one schema change that silently corrupts data.",
+   "dur": 4.618
+  },
+  {
+   "text": "REST with JSON is like posting letters in plain English. Anyone can read them, but they are long, and each one is parsed by hand.",
+   "dur": 7.968
+  },
+  {
+   "text": "gRPC is a phone line with a shared codebook. Both sides know that field two means the amount, so they just say “field two, nineteen ninety-nine”.",
+   "dur": 9.556
+  },
+  {
+   "text": "It is contract first. You write a proto file, and the compiler generates the client stub and the server base class.",
+   "dur": 6.786
+  },
+  {
+   "text": "Messages are binary and typed, often three to ten times smaller than JSON.",
+   "dur": 4.687
+  },
+  {
+   "text": "And streaming is built in, in either direction.",
+   "dur": 2.491
+  },
+  {
+   "text": "The catch: fields travel by number, not by name. So a careless change doesn’t fail loudly. It corrupts data silently.",
+   "dur": 7.508
+  },
+  {
+   "text": "Here’s the contract. A service lists its methods, and there are four kinds.",
+   "dur": 4.202
+  },
+  {
+   "text": "Unary: one request, one response. That’s the default.",
+   "dur": 3.259
+  },
+  {
+   "text": "Server streaming: one request, a stream of responses, like a live feed.",
+   "dur": 4.325
+  },
+  {
+   "text": "Client streaming: a stream of requests, one summary back, like an upload.",
+   "dur": 4.277
+  },
+  {
+   "text": "And bidirectional: both sides stream at once.",
+   "dur": 2.601
+  },
+  {
+   "text": "Every field has a number. Money goes in integer minor units, never a float.",
+   "dur": 4.77
+  },
+  {
+   "text": "Numbers of deleted fields are reserved, so nobody can ever reuse them.",
+   "dur": 4.173
+  },
+  {
+   "text": "And enums start with an unspecified value at zero, because zero is the default.",
+   "dur": 4.899
+  },
+  {
+   "text": "The compiler turns this into a base class you extend on the server, and stubs you call from clients.",
+   "dur": 5.541
+  },
+  {
+   "text": "Now the wire. Take the field amount cents, set to nineteen ninety-nine.",
+   "dur": 4.205
+  },
+  {
+   "text": "The name is never sent. Only the field number, a wire type, and the value.",
+   "dur": 4.394
+  },
+  {
+   "text": "The tag packs the number and the wire type together. Those two things are the real contract.",
+   "dur": 5.219
+  },
+  {
+   "text": "So renaming a field is safe on the wire, but changing its number breaks every reader.",
+   "dur": 4.762
+  },
+  {
+   "text": "Numbers one to fifteen take a single byte of tag, so give them to the fields you send most.",
+   "dur": 5.34
+  },
+  {
+   "text": "Proto three doesn’t send default values. Zero and “not set” look identical, unless you mark the field optional, which gives you a has method.",
+   "dur": 8.561
+  },
+  {
+   "text": "And a reader keeps fields it doesn’t know, and writes them back out. That’s what makes adding fields safe.",
+   "dur": 5.535
+  },
+  {
+   "text": "During a rolling deploy, old and new versions run side by side, for minutes, or for months on mobile. Every change must work in both directions.",
+   "dur": 9.406
+  },
+  {
+   "text": "Adding a field with a new number is safe.",
+   "dur": 2.064
+  },
+  {
+   "text": "Deleting a field is safe, if you reserve its number and its name.",
+   "dur": 3.794
+  },
+  {
+   "text": "Renaming is fine on the wire, but breaks JSON transcoding and field masks.",
+   "dur": 4.694
+  },
+  {
+   "text": "A new enum value reaches old Java readers as unrecognized. A switch without a default can break.",
+   "dur": 6.245
+  },
+  {
+   "text": "Changing a field’s number, or reusing a deleted one, breaks readers.",
+   "dur": 3.842
+  },
+  {
+   "text": "So does changing a type across wire types, like int sixty-four to string.",
+   "dur": 4.339
+  },
+  {
+   "text": "Make it mechanical. Run buf breaking in CI, and for a change you really need, publish a new version two package.",
+   "dur": 7.075
+  },
+  {
+   "text": "Underneath, every call is one HTTP 2 stream.",
+   "dur": 3.28
+  },
+  {
+   "text": "Headers name the method, and carry the deadline.",
+   "dur": 2.564
+  },
+  {
+   "text": "Data frames carry the Protobuf bytes, each with a length prefix.",
+   "dur": 3.756
+  },
+  {
+   "text": "The response starts with status two hundred, then its message.",
+   "dur": 3.277
+  },
+  {
+   "text": "And the real result comes last, in the trailers. That’s why the HTTP status is two hundred even when the call fails.",
+   "dur": 7.485
+  },
+  {
+   "text": "So every proxy in the path must speak HTTP 2 end to end, and browsers need gRPC-Web.",
+   "dur": 6.664
+  },
+  {
+   "text": "Hundreds of calls share one connection, each on its own stream.",
+   "dur": 3.509
+  },
+  {
+   "text": "A long-lived stream stays pinned to one server. Give it a maximum lifetime, and let the client resume from the last event ID.",
+   "dur": 7.882
+  },
+  {
+   "text": "A common senior answer: REST at the edge, gRPC between services, and events for anything that can wait.",
+   "dur": 6.952
+  },
+  {
+   "text": "A real case. After a payments deploy, the old invoicing service started issuing invoices in the currency “Leave at the back door”. No exceptions, no errors.",
+   "dur": 10.242
+  },
+  {
+   "text": "A team had removed the currency field, number three, without reserving it.",
+   "dur": 4.171
+  },
+  {
+   "text": "Two sprints later, someone added a delivery note field, also number three, because three looked free.",
+   "dur": 5.543
+  },
+  {
+   "text": "Same number, same wire type. The old reader had no way to know, so it trusted the bytes.",
+   "dur": 5.333
+  },
+  {
+   "text": "Decoding the raw bytes showed it: field three, a string, read as the currency.",
+   "dur": 4.739
+  },
+  {
+   "text": "The fix: reserve number three and the old name.",
+   "dur": 2.461
+  },
+  {
+   "text": "Give the new field a brand-new number.",
+   "dur": 1.863
+  },
+  {
+   "text": "And run buf breaking in CI, so deleting a field without reserving it fails the build.",
+   "dur": 5.297
+  },
+  {
+   "text": "Old and new services agree again, and unsafe changes can’t ship.",
+   "dur": 3.932
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "Field numbers, not names, are the contract.",
+   "dur": 2.532
+  },
+  {
+   "text": "Never change or reuse a number. Reserve deleted ones.",
+   "dur": 3.495
+  },
+  {
+   "text": "Adding fields is safe.",
+   "dur": 1.274
+  },
+  {
+   "text": "Use optional when zero and “not set” differ.",
+   "dur": 2.594
+  },
+  {
+   "text": "A call is one HTTP 2 stream, with its result in the trailers.",
+   "dur": 4.361
+  },
+  {
+   "text": "And buf breaking in CI.",
+   "dur": 1.488
+  },
+  {
+   "text": "Now try it yourself: open the schema evolution lab on The Java Loom, change a proto file, and see what old and new clients decode.",
+   "dur": 8.368
+  }
+ ]
+}

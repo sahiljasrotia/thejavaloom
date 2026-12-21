@@ -1,0 +1,234 @@
+{
+ "src": "/explainers/grpc-production/voice.mp3?v=dac095fe46",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "gRPC in production, explained from zero.",
+   "dur": 3.099
+  },
+  {
+   "text": "Why scaling out a gRPC service can do nothing at all, and the settings that fix it.",
+   "dur": 5.084
+  },
+  {
+   "text": "Think of a call centre. With REST, every call goes through the switchboard, to whichever agent is free.",
+   "dur": 5.945
+  },
+  {
+   "text": "gRPC is a company that gets one dedicated line to one agent on day one, and makes every call of the year on it.",
+   "dur": 7.84
+  },
+  {
+   "text": "Hire three new agents, and they sit idle. No lines go to them.",
+   "dur": 3.816
+  },
+  {
+   "text": "There are three fixes. Spread your own calls over lines to every agent: that’s client-side load balancing.",
+   "dur": 6.452
+  },
+  {
+   "text": "Put a receptionist in the middle, who routes each call: a layer seven proxy, or a service mesh.",
+   "dur": 5.65
+  },
+  {
+   "text": "Or make every line expire after a few minutes, so it gets re-routed: a maximum connection age.",
+   "dur": 5.759
+  },
+  {
+   "text": "Here’s what happens in Kubernetes. Clients connect through a Service, which balances at layer four.",
+   "dur": 5.839
+  },
+  {
+   "text": "Three pods got the connections, and every call rides on them.",
+   "dur": 3.456
+  },
+  {
+   "text": "Scale out to six, and the new pods get nothing at all.",
+   "dur": 2.972
+  },
+  {
+   "text": "A layer four Service balances connections, not requests. And grpc-java’s default policy, pick first, uses one connection.",
+   "dur": 8.531
+  },
+  {
+   "text": "The proper fix: point the channel at a headless Service, so DNS returns every pod,",
+   "dur": 5.397
+  },
+  {
+   "text": "and choose round robin, so the client spreads calls across all of them.",
+   "dur": 3.645
+  },
+  {
+   "text": "Now the load is even.",
+   "dur": 1.304
+  },
+  {
+   "text": "Or let a mesh, or a layer seven proxy, balance each request.",
+   "dur": 3.569
+  },
+  {
+   "text": "At the very least, set a maximum connection age on the server, with a grace period, so clients reconnect and find new pods.",
+   "dur": 7.445
+  },
+  {
+   "text": "Remember that the client re-resolves DNS when it reconnects, not on a timer.",
+   "dur": 4.658
+  },
+  {
+   "text": "Connections also die quietly. NAT gateways, firewalls and load balancers drop idle ones. An AWS ALB after sixty seconds, an NLB after three hundred and fifty.",
+   "dur": 12.64
+  },
+  {
+   "text": "So the client sends a keepalive ping after a minute of silence.",
+   "dur": 3.436
+  },
+  {
+   "text": "But the server has to permit it, and by default it only allows a ping every five minutes.",
+   "dur": 5.238
+  },
+  {
+   "text": "Ping more often, and the server sends a go-away frame for too many pings. Connections start flapping.",
+   "dur": 5.964
+  },
+  {
+   "text": "So set the server’s permitted interval no higher than the client’s keepalive time.",
+   "dur": 4.51
+  },
+  {
+   "text": "Shutting down, in order. First fail readiness, so no new traffic arrives.",
+   "dur": 4.309
+  },
+  {
+   "text": "Then shutdown, which sends a go-away: no new streams, but running ones continue.",
+   "dur": 4.623
+  },
+  {
+   "text": "Wait for them, with a grace period.",
+   "dur": 1.971
+  },
+  {
+   "text": "And only then force whatever is left.",
+   "dur": 2.062
+  },
+  {
+   "text": "Long streams need a maximum lifetime, or a message telling clients to reconnect elsewhere.",
+   "dur": 5.509
+  },
+  {
+   "text": "Streams don’t slow the sender down by themselves. Call on next in a tight loop while the client reads slowly, and messages pile up in server memory.",
+   "dur": 8.721
+  },
+  {
+   "text": "So read from a lazy cursor, not a list.",
+   "dur": 2.389
+  },
+  {
+   "text": "And write only while the stream is ready. When HTTP 2 flow-control windows fill up, it stops being ready, and the handler runs again once it can write.",
+   "dur": 9.456
+  },
+  {
+   "text": "If the client goes away, release the cursor.",
+   "dur": 2.38
+  },
+  {
+   "text": "On the receiving side, the consumer can request messages a few at a time.",
+   "dur": 4.333
+  },
+  {
+   "text": "And by default, grpc-java rejects inbound messages over four megabytes. Don’t just raise the limit: stream large data in chunks.",
+   "dur": 9.392
+  },
+  {
+   "text": "Two ways to fight failures and slow tails. A retry waits for a failure, then tries again with back-off, for unavailable.",
+   "dur": 7.428
+  },
+  {
+   "text": "Hedging sends a second copy if the first hasn’t answered by about the p95, and takes whichever wins. Only for idempotent reads, and throttled, because it adds load.",
+   "dur": 10.726
+  },
+  {
+   "text": "At the edges: browsers can’t read trailers, so they use gRPC-Web, translated by Envoy.",
+   "dur": 6.318
+  },
+  {
+   "text": "To serve REST from the same proto, annotate the methods and let a JSON transcoder do it. One implementation, two protocols.",
+   "dur": 8.38
+  },
+  {
+   "text": "Cloud load balancers must speak HTTP 2 to the backends, like an ALB target group with the gRPC protocol.",
+   "dur": 8.14
+  },
+  {
+   "text": "An NLB works at layer four, so it has the same pinning problem.",
+   "dur": 3.925
+  },
+  {
+   "text": "And turn on server reflection outside production, so tools like grpcurl can call your services.",
+   "dur": 6.031
+  },
+  {
+   "text": "A real case. A Black Friday load test. The autoscaler took pricing from four pods to twelve, but p99 stayed at eight hundred milliseconds.",
+   "dur": 9.444
+  },
+  {
+   "text": "Four pods sat at ninety-five percent CPU, while eight sat idle.",
+   "dur": 4.031
+  },
+  {
+   "text": "Per-pod metrics showed the new pods handling almost nothing.",
+   "dur": 3.422
+  },
+  {
+   "text": "On a checkout pod, one connection, to one pricing pod, hours old. Opened through the Service before the scale-out.",
+   "dur": 7.025
+  },
+  {
+   "text": "The fix, in stages. Immediately, a two-minute maximum connection age on the server. Within minutes, connections spread over all twelve pods.",
+   "dur": 9.135
+  },
+  {
+   "text": "Properly, checkout switched to a headless Service with round robin.",
+   "dur": 3.469
+  },
+  {
+   "text": "And later the platform adopted a mesh, which balances each request and adds mutual TLS.",
+   "dur": 6.131
+  },
+  {
+   "text": "p99 fell from eight hundred milliseconds to a hundred and twenty after the first change, with no new pods.",
+   "dur": 6.94
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "Layer four balancers pin gRPC connections.",
+   "dur": 3.221
+  },
+  {
+   "text": "Use a headless Service with round robin, or a mesh.",
+   "dur": 2.739
+  },
+  {
+   "text": "At least, set a maximum connection age.",
+   "dur": 2.221
+  },
+  {
+   "text": "Match keepalive on client and server.",
+   "dur": 1.9
+  },
+  {
+   "text": "Write to streams only while they’re ready.",
+   "dur": 2.133
+  },
+  {
+   "text": "And hedge idempotent reads to cut the tail.",
+   "dur": 2.287
+  },
+  {
+   "text": "Now try it yourself: open the gRPC load-balancing playground on The Java Loom, scale out, and compare balancing modes.",
+   "dur": 8.328
+  }
+ ]
+}

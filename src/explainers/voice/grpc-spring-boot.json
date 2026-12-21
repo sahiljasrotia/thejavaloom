@@ -1,0 +1,210 @@
+{
+ "src": "/explainers/grpc-spring-boot/voice.mp3?v=9732d97067",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "gRPC in Spring Boot, explained from zero.",
+   "dur": 3.207
+  },
+  {
+   "text": "Why every call needs a deadline, and how a missing one turned a two-minute blip into a twenty-five-minute outage.",
+   "dur": 6.249
+  },
+  {
+   "text": "Think of a relay race with a stopwatch. The client says: I need an answer within three hundred milliseconds. That’s the deadline.",
+   "dur": 7.547
+  },
+  {
+   "text": "The gateway passes the baton, and the same stopwatch, to orders, then to inventory. Everyone can see how much time is left.",
+   "dur": 7.924
+  },
+  {
+   "text": "When it hits zero, everyone downstream stops. There’s no point finishing a race the client already gave up on.",
+   "dur": 6.574
+  },
+  {
+   "text": "Without a shared stopwatch, each hop waits thirty seconds, and retries pile up on the slowest service, exactly when it’s struggling.",
+   "dur": 8.032
+  },
+  {
+   "text": "The one rule: every client call sets a deadline, and every server passes the remaining time on.",
+   "dur": 5.749
+  },
+  {
+   "text": "In Spring Boot, a gRPC service is a bean that extends the generated base class. It’s served on port ninety ninety by default.",
+   "dur": 8.795
+  },
+  {
+   "text": "To fail, throw a status: here, not found, with a description.",
+   "dur": 3.605
+  },
+  {
+   "text": "An outgoing call made right here inherits the caller’s remaining deadline and cancellation, for free.",
+   "dur": 6.007
+  },
+  {
+   "text": "Then send exactly one response, and complete exactly once. Forget it, and the client waits until its deadline.",
+   "dur": 6.966
+  },
+  {
+   "text": "Any other exception reaches the client as unknown, with no description. Map domain errors to status codes in one place.",
+   "dur": 7.666
+  },
+  {
+   "text": "If handlers block on JDBC, run them on virtual threads.",
+   "dur": 4.07
+  },
+  {
+   "text": "And keep proto types at the edge, like REST DTOs.",
+   "dur": 3.353
+  },
+  {
+   "text": "A client needs a channel. It’s expensive and thread-safe: create one per target at start-up and reuse it.",
+   "dur": 6.338
+  },
+  {
+   "text": "A channel per request opens a new connection every call. That’s a classic performance bug.",
+   "dur": 5.329
+  },
+  {
+   "text": "A stub is cheap and immutable. Its “with” methods return a new stub, and never change the shared one.",
+   "dur": 6.068
+  },
+  {
+   "text": "So set the deadline per call. On the wire it becomes a grpc-timeout header, and the server turns it back into a deadline.",
+   "dur": 7.586
+  },
+  {
+   "text": "Here’s where it silently breaks. The deadline lives in the gRPC Context, which is thread-local. Hop to a pool thread, and it’s gone.",
+   "dur": 8.789
+  },
+  {
+   "text": "Wrap the executor with the current Context, and it’s carried over.",
+   "dur": 3.544
+  },
+  {
+   "text": "On the server, long work should check whether the call was cancelled, and stop early.",
+   "dur": 4.542
+  },
+  {
+   "text": "Choose values from the user-facing SLO, near each dependency’s p99.9. Shorter than normal latency just turns slow successes into failures.",
+   "dur": 10.862
+  },
+  {
+   "text": "gRPC errors are status codes, not exceptions. There are seventeen, and a handful matter most.",
+   "dur": 6.481
+  },
+  {
+   "text": "Invalid argument is bad input, like a four hundred.",
+   "dur": 3.247
+  },
+  {
+   "text": "Not found, like a four oh four.",
+   "dur": 1.793
+  },
+  {
+   "text": "Failed precondition: the system is in the wrong state, like cancelling a shipped order. Retrying won’t help.",
+   "dur": 6.233
+  },
+  {
+   "text": "Unavailable is the standard “safe to retry” code: the server is down or draining.",
+   "dur": 5.118
+  },
+  {
+   "text": "Deadline exceeded: you ran out of time, but the server may still have done the work. Retry only idempotent calls.",
+   "dur": 6.815
+  },
+  {
+   "text": "And unknown means an exception slipped through without a mapping.",
+   "dur": 3.197
+  },
+  {
+   "text": "When the client must act on the details, send a rich error with field violations, not a clever description string.",
+   "dur": 6.524
+  },
+  {
+   "text": "Interceptors wrap every call, like servlet filters: tracing first,",
+   "dur": 4.032
+  },
+  {
+   "text": "then authentication, which decodes the token and puts the principal in the Context,",
+   "dur": 5.022
+  },
+  {
+   "text": "then logging, then your service.",
+   "dur": 1.715
+  },
+  {
+   "text": "A real case. A two-minute database slowdown in inventory became a twenty-five-minute checkout outage. Inventory stayed at full CPU long after the database recovered.",
+   "dur": 11.493
+  },
+  {
+   "text": "The edge gave each request one second.",
+   "dur": 2.117
+  },
+  {
+   "text": "But orders called inventory from a completable future, on its own pool, with no Context, so no deadline.",
+   "dur": 6.418
+  },
+  {
+   "text": "The stub had a thirty-second deadline “to be safe”, plus four retry attempts.",
+   "dur": 4.442
+  },
+  {
+   "text": "So every request that timed out at the edge left up to two minutes of work queued in inventory. Nearly every answer was thrown away.",
+   "dur": 7.921
+  },
+  {
+   "text": "The fix. Wrap the executor, so the deadline propagates again.",
+   "dur": 3.686
+  },
+  {
+   "text": "Cap each hop at four hundred milliseconds, still bounded by the inherited deadline.",
+   "dur": 4.913
+  },
+  {
+   "text": "Retry only unavailable, at most twice, with retry throttling.",
+   "dur": 4.027
+  },
+  {
+   "text": "And inventory checks for cancellation between query batches.",
+   "dur": 3.557
+  },
+  {
+   "text": "In the next slowdown, checkout returned fast errors for two minutes, and recovered as soon as the database did.",
+   "dur": 6.519
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "Every call gets a deadline.",
+   "dur": 1.507
+  },
+  {
+   "text": "Deadlines travel in the Context, so wrap your executors.",
+   "dur": 3.297
+  },
+  {
+   "text": "One channel per target, reused.",
+   "dur": 1.92
+  },
+  {
+   "text": "Map exceptions to status codes, in one place.",
+   "dur": 2.893
+  },
+  {
+   "text": "Retry only unavailable, with throttling.",
+   "dur": 2.438
+  },
+  {
+   "text": "And use interceptors for auth, tracing and logging.",
+   "dur": 2.822
+  },
+  {
+   "text": "Now try it yourself: open the deadline propagation playground on The Java Loom, turn propagation off, and watch the wasted work grow.",
+   "dur": 8.882
+  }
+ ]
+}
