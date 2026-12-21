@@ -1,0 +1,138 @@
+{
+ "src": "/explainers/aop-proxies/voice.mp3?v=a7e53acef8",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Spring AOP and proxies, explained from zero.",
+   "dur": 3.055
+  },
+  {
+   "text": "How one annotation adds transactions, caching and security, and why it sometimes silently does nothing.",
+   "dur": 6.36
+  },
+  {
+   "text": "How does `@Transactional` actually start a transaction? Spring puts a **proxy** in front of your bean, like a receptionist.",
+   "dur": 6.915
+  },
+  {
+   "text": "Your controller never talks to the real bean. It holds the proxy.",
+   "dur": 3.841
+  },
+  {
+   "text": "The proxy runs the extra behaviour first: it checks security, begins the transaction, and looks in the cache.",
+   "dur": 6.763
+  },
+  {
+   "text": "Then it calls your real method. On the way out, it commits, or rolls back on an exception.",
+   "dur": 5.111
+  },
+  {
+   "text": "Transactions, caching, security, retries, async, metrics: all of it works through proxies.",
+   "dur": 5.678
+  },
+  {
+   "text": "Spring builds the proxy one of two ways.",
+   "dur": 2.149
+  },
+  {
+   "text": "A **JDK dynamic proxy** implements your interface. So it can only intercept methods on that interface.",
+   "dur": 6.822
+  },
+  {
+   "text": "**CGLIB**, Spring Boot’s default, generates a subclass of your class, and overrides each method.",
+   "dur": 6.351
+  },
+  {
+   "text": "A subclass can’t override `final` or `private` methods. Put `@Transactional` on one, and it’s silently ignored.",
+   "dur": 6.655
+  },
+  {
+   "text": "Now the trap behind most “my annotation doesn’t work” questions.",
+   "dur": 3.829
+  },
+  {
+   "text": "placeAll comes in through the proxy. Fine. But inside, it calls place on `this`.",
+   "dur": 4.915
+  },
+  {
+   "text": "`this` is the raw bean, not the proxy. Nobody passes the reception desk, so no new transaction starts.",
+   "dur": 6.46
+  },
+  {
+   "text": "It’s the same trap for `@Async`, `@Cacheable`, `@Retryable` and `@PreAuthorize`.",
+   "dur": 4.756
+  },
+  {
+   "text": "The best fix: move the method to another bean, so the call goes through a proxy. Or use TransactionTemplate in code.",
+   "dur": 7.143
+  },
+  {
+   "text": "You can write your own aspect. This one audits any method annotated with Audited.",
+   "dur": 4.489
+  },
+  {
+   "text": "The **pointcut** chooses which methods. The **advice** is the code that runs around them.",
+   "dur": 4.729
+  },
+  {
+   "text": "`proceed` calls the real method. Time it, and record the result.",
+   "dur": 3.592
+  },
+  {
+   "text": "And if it throws, record the failure, then rethrow. Never swallow the exception.",
+   "dur": 4.528
+  },
+  {
+   "text": "Keep aspects for cross-cutting concerns, like auditing, metrics and security. Not for business logic.",
+   "dur": 6.55
+  },
+  {
+   "text": "A real incident. An order service retries placeOrder on an optimistic locking failure. But every retried order fails with UnexpectedRollbackException.",
+   "dur": 9.719
+  },
+  {
+   "text": "Draw the interceptor chain. The transaction interceptor ran outside, and the retry ran inside it.",
+   "dur": 5.872
+  },
+  {
+   "text": "Attempt one fails, and marks the shared transaction rollback-only. Attempt two runs in that same doomed transaction. It succeeds, then the commit fails.",
+   "dur": 9.508
+  },
+  {
+   "text": "Retry must wrap the transaction, so each attempt gets a fresh one. Simplest: put the retry on a facade bean that calls the transactional service.",
+   "dur": 9.294
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "Callers hold the proxy, not your bean.",
+   "dur": 2.193
+  },
+  {
+   "text": "CGLIB is the default, so final and private methods aren’t intercepted.",
+   "dur": 5.026
+  },
+  {
+   "text": "A call on this skips the proxy. Move the method to another bean.",
+   "dur": 3.609
+  },
+  {
+   "text": "The pointcut picks the methods, and the advice runs around them.",
+   "dur": 3.489
+  },
+  {
+   "text": "Order matters: retry must wrap the transaction.",
+   "dur": 2.874
+  },
+  {
+   "text": "Use aspects for cross-cutting concerns, not business logic.",
+   "dur": 3.622
+  },
+  {
+   "text": "Now try it yourself: open the proxy call lab on The Java Loom, and see which calls go through the proxy, and which go around it.",
+   "dur": 7.753
+  }
+ ]
+}

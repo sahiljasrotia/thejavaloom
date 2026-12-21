@@ -25,4 +25,8 @@ export const EXPLAINERS: Record<string, ExplainerEntry> = {
   'collections-internals': { minutes: 4, load: () => import('./scripts/collections-internals'), voice: () => import('./voice/collections-internals.json') },
   'lists-deques-queues': { minutes: 4, load: () => import('./scripts/lists-deques-queues'), voice: () => import('./voice/lists-deques-queues.json') },
   'concurrent-collections': { minutes: 4, load: () => import('./scripts/concurrent-collections'), voice: () => import('./voice/concurrent-collections.json') },
+  'ioc-bean-lifecycle': { minutes: 4, load: () => import('./scripts/ioc-bean-lifecycle'), voice: () => import('./voice/ioc-bean-lifecycle.json') },
+  'aop-proxies': { minutes: 3, load: () => import('./scripts/aop-proxies'), voice: () => import('./voice/aop-proxies.json') },
+  transactions: { minutes: 4, load: () => import('./scripts/transactions'), voice: () => import('./voice/transactions.json') },
+  'boot-autoconfiguration': { minutes: 4, load: () => import('./scripts/boot-autoconfiguration'), voice: () => import('./voice/boot-autoconfiguration.json') },
 };

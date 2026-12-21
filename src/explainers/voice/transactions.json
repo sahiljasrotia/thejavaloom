@@ -1,0 +1,178 @@
+{
+ "src": "/explainers/transactions/voice.mp3?v=d1006c5210",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Spring transactions, explained from zero.",
+   "dur": 2.639
+  },
+  {
+   "text": "What `@Transactional` really does, the rollback that didn’t happen, and the race that oversold a flash sale.",
+   "dur": 5.8
+  },
+  {
+   "text": "A transaction groups several database changes, so they either all happen, or none do.",
+   "dur": 4.962
+  },
+  {
+   "text": "Think of a bank transfer form. Moving a hundred euros takes two steps.",
+   "dur": 4.08
+  },
+  {
+   "text": "Debit savings. Then credit current.",
+   "dur": 2.224
+  },
+  {
+   "text": "If anything fails between the two steps, the transaction rolls back, and both are undone.",
+   "dur": 5.293
+  },
+  {
+   "text": "But a transaction alone doesn’t stop two clerks working on the same account. Remember that. It comes back.",
+   "dur": 6.16
+  },
+  {
+   "text": "How does Spring know which transaction you’re in? The proxy’s transaction interceptor asks a transaction manager to open one.",
+   "dur": 7.187
+  },
+  {
+   "text": "The manager binds the connection to the current thread, in a ThreadLocal.",
+   "dur": 3.809
+  },
+  {
+   "text": "Any repository or JdbcTemplate call on that same thread finds it, and joins.",
+   "dur": 5.632
+  },
+  {
+   "text": "So a new thread sees nothing. Work inside `@Async`, a CompletableFuture or a parallel stream runs with no transaction at all.",
+   "dur": 7.99
+  },
+  {
+   "text": "Propagation: what happens when one transactional method calls another.",
+   "dur": 4.222
+  },
+  {
+   "text": "The default, REQUIRED, joins the existing transaction. One transaction, one connection, and one fate.",
+   "dur": 6.42
+  },
+  {
+   "text": "REQUIRES_NEW suspends the outer transaction, and starts a fresh one that commits on its own. Handy for audit logs.",
+   "dur": 6.937
+  },
+  {
+   "text": "But it needs a second connection while the first is still held. Four requests, a pool of four: each holds one connection, and waits forever for another.",
+   "dur": 8.595
+  },
+  {
+   "text": "Size the pool for it, or keep REQUIRES_NEW off hot paths.",
+   "dur": 3.433
+  },
+  {
+   "text": "Which exceptions roll back? By default, only unchecked ones: RuntimeException, and Error.",
+   "dur": 5.537
+  },
+  {
+   "text": "Throw a checked exception, and Spring commits. Half-finished data is saved.",
+   "dur": 4.199
+  },
+  {
+   "text": "Add rollbackFor, or throw unchecked exceptions.",
+   "dur": 2.757
+  },
+  {
+   "text": "Now a trap. outer calls inner, which joins the same transaction, and throws.",
+   "dur": 4.618
+  },
+  {
+   "text": "The interceptor marks the shared transaction rollback-only. outer catches the exception, and carries on.",
+   "dur": 6.344
+  },
+  {
+   "text": "At commit, Spring rolls back anyway, and throws UnexpectedRollbackException. Don’t swallow it, or give the risky part its own transaction.",
+   "dur": 8.877
+  },
+  {
+   "text": "A real incident. In a flash sale, a product with five in stock sold nine units. And the stock table still says four.",
+   "dur": 7.397
+  },
+  {
+   "text": "The code reads the product, checks the stock, and saves stock minus one. Nine requests read five at the same moment.",
+   "dur": 7.593
+  },
+  {
+   "text": "Each one passes the check, and each writes four. Every transaction is fine on its own. Together, eight updates are lost.",
+   "dur": 7.456
+  },
+  {
+   "text": "Transactions give you all or nothing, not protection from this race. Pick a fix by contention.",
+   "dur": 5.456
+  },
+  {
+   "text": "For a hot counter, let the database do the maths with a conditional update, and check the row count.",
+   "dur": 5.687
+  },
+  {
+   "text": "For user edits, a version column: the losing writer gets an exception, and retries, or returns a 409.",
+   "dur": 7.071
+  },
+  {
+   "text": "Or lock the row with select for update, and keep the transaction short.",
+   "dur": 3.978
+  },
+  {
+   "text": "Last rule: keep transactions short.",
+   "dur": 2.226
+  },
+  {
+   "text": "An HTTP call inside a transaction holds a database connection, and row locks, while you wait on the network.",
+   "dur": 7.379
+  },
+  {
+   "text": "And you can’t roll back the HTTP call.",
+   "dur": 2.309
+  },
+  {
+   "text": "For a database write plus a message, use the transactional outbox.",
+   "dur": 4.225
+  },
+  {
+   "text": "Mark queries read-only, so Hibernate skips dirty checking.",
+   "dur": 3.403
+  },
+  {
+   "text": "And turn off open-in-view, which holds a connection for the whole web request.",
+   "dur": 4.193
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "A transaction is all or nothing, and it lives on one thread.",
+   "dur": 3.331
+  },
+  {
+   "text": "REQUIRED joins. REQUIRES_NEW takes a second connection.",
+   "dur": 3.32
+  },
+  {
+   "text": "Checked exceptions commit, unless you say rollbackFor.",
+   "dur": 2.908
+  },
+  {
+   "text": "Swallow an inner failure, and you get UnexpectedRollbackException.",
+   "dur": 3.89
+  },
+  {
+   "text": "Lost updates need atomic SQL, a version column, or a row lock.",
+   "dur": 4.585
+  },
+  {
+   "text": "And no network calls inside a transaction.",
+   "dur": 2.403
+  },
+  {
+   "text": "Now try it yourself: open the transaction race lab on The Java Loom, race two withdrawals, and try each fix.",
+   "dur": 6.903
+  }
+ ]
+}

@@ -10,6 +10,8 @@ export function toSpeech(text: string): string {
     [/`get\(key\)`/g, 'get key'],
     [/`get\("(\w+)"\)`/g, 'get $1'],
     [/`Map\.copyOf`/g, 'Map dot copy of'],
+    // property placeholders: ${db.url} → dollar db dot url
+    [/\$\{([^}]+)\}/g, 'dollar $1'],
     [/Integer::sum/g, 'Integer sum'],
     [/(\w)::(\w)/g, '$1 $2'],
     [/(\w)\(\)/g, '$1'],
@@ -40,6 +42,10 @@ export function toSpeech(text: string): string {
     [/\*\*|\*|`/g, ''],
     // camelCase reads as one mumbled word: HashMap → Hash Map, computeIfAbsent → compute If Absent
     [/([a-z])([A-Z])/g, '$1 $2'],
+    // constants: REQUIRES_NEW → requires new
+    [/\b[A-Z]{3,}(?:_[A-Z]+)+\b/g, (m: string) => m.toLowerCase().replace(/_/g, ' ')],
+    // HTTP status codes: 409 → four oh nine
+    [/\b([45])0(\d)\b/g, '$1 oh $2'],
     // acronyms are spelled out (CAS → C A S) unless they are normally said as a word
     [/\b([A-Z]{2,5})(s?)\b/g, (_m, w: string, s: string) => (AS_WORD[w] ?? w.split('').join(' ')) + (s ? "'s" : '')],
     [/\s+/g, ' '],

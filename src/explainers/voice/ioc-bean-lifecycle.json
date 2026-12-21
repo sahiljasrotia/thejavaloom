@@ -1,0 +1,154 @@
+{
+ "src": "/explainers/ioc-bean-lifecycle/voice.mp3?v=416e6d860a",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "The Spring IoC container and the bean lifecycle, explained from zero.",
+   "dur": 4.306
+  },
+  {
+   "text": "How Spring builds your objects, wires them, wraps them in proxies, and why the order matters.",
+   "dur": 5.348
+  },
+  {
+   "text": "Without Inversion of Control, every class builds its own dependencies with `new`.",
+   "dur": 4.443
+  },
+  {
+   "text": "Swap the database, and you edit every class that said new.",
+   "dur": 3.323
+  },
+  {
+   "text": "With IoC, you hand Spring a blueprint. The container creates each object, in the right order, and wires them together.",
+   "dur": 7.044
+  },
+  {
+   "text": "Your class just asks for what it needs, in its constructor. Spring delivers it.",
+   "dur": 4.338
+  },
+  {
+   "text": "Spring works in two passes. First it reads your configuration into **bean definitions**: just the blueprint. No objects yet.",
+   "dur": 7.931
+  },
+  {
+   "text": "A **BeanFactoryPostProcessor** can edit the blueprint before anything is built. That’s how placeholders like `${db.url}` get resolved.",
+   "dur": 9.333
+  },
+  {
+   "text": "Then it creates every singleton, in dependency order. That’s where most startup time goes, and where wiring errors surface.",
+   "dur": 7.261
+  },
+  {
+   "text": "A **BeanPostProcessor** can then edit the finished object, or replace it. That’s where `@Transactional` gets its proxy wrapped around your bean.",
+   "dur": 8.393
+  },
+  {
+   "text": "Now one bean’s life, step by step.",
+   "dur": 2.106
+  },
+  {
+   "text": "First the constructor, with its dependencies resolved before it’s called.",
+   "dur": 4.114
+  },
+  {
+   "text": "Then field and setter injection.",
+   "dur": 1.867
+  },
+  {
+   "text": "Then `@PostConstruct`. Careful: at this point you hold the raw object. The proxy doesn’t exist yet.",
+   "dur": 6.362
+  },
+  {
+   "text": "After that, post-processors wrap the proxy around it. From now on, every caller gets the proxy.",
+   "dur": 5.837
+  },
+  {
+   "text": "The bean is ready. A singleton is cached and shared by every thread, so keep it stateless.",
+   "dur": 5.285
+  },
+  {
+   "text": "And on shutdown, `@PreDestroy` runs. Except for prototype beans: Spring forgets those as soon as it hands them out.",
+   "dur": 7.452
+  },
+  {
+   "text": "Most beans are singletons: one per container. Prototype gives you a new one per lookup. Web apps add request and session scopes.",
+   "dur": 8.042
+  },
+  {
+   "text": "Trouble starts when a shorter-lived bean goes into a longer-lived one. The singleton is built once, so it captures one request’s bean, forever.",
+   "dur": 8.437
+  },
+  {
+   "text": "The fix is a **scoped proxy**. The singleton holds a stand-in, and on every call, the stand-in looks up the current request’s bean.",
+   "dur": 7.664
+  },
+  {
+   "text": "`@RequestScope` does this for you. Or inject an `ObjectProvider`, and call `getObject` when you need it.",
+   "dur": 5.931
+  },
+  {
+   "text": "Circular dependencies: A needs B, and B needs A.",
+   "dur": 3.266
+  },
+  {
+   "text": "With constructors, that could never work. With fields, Spring used to patch it with early references.",
+   "dur": 5.655
+  },
+  {
+   "text": "Since Spring Boot 2.6, it’s an error by default. Don’t switch it back on: it’s a design smell.",
+   "dur": 6.152
+  },
+  {
+   "text": "Extract the shared logic into a third bean, or publish an event instead.",
+   "dur": 4.272
+  },
+  {
+   "text": "A real incident. A catalog service preloads prices at startup. After a crash mid-startup, half the price rows are written and half are missing, as if there were no transaction.",
+   "dur": 10.885
+  },
+  {
+   "text": "Place the call on the lifecycle. `@PostConstruct` runs before the proxy exists, so Spring calls the raw object. No proxy, no transaction.",
+   "dur": 9.595
+  },
+  {
+   "text": "And even later, warmUp calls refreshAll on `this`. A call on this never goes through the proxy either.",
+   "dur": 5.997
+  },
+  {
+   "text": "The fix: warm up from another bean, on `ApplicationReadyEvent`. It calls through the proxy, so the transaction is real.",
+   "dur": 7.38
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "Spring builds and wires your objects. Your class just asks for what it needs.",
+   "dur": 4.508
+  },
+  {
+   "text": "Use constructor injection by default.",
+   "dur": 2.18
+  },
+  {
+   "text": "Bean definitions come first, then the instances.",
+   "dur": 2.761
+  },
+  {
+   "text": "Proxies are wrapped after @PostConstruct, so never rely on them inside it.",
+   "dur": 4.469
+  },
+  {
+   "text": "A short-lived bean inside a long-lived one needs a scoped proxy.",
+   "dur": 3.903
+  },
+  {
+   "text": "For a circular dependency, extract a bean. Don’t re-enable cycles.",
+   "dur": 4.358
+  },
+  {
+   "text": "Now try it yourself: open the bean lifecycle stepper on The Java Loom, and step a bean from blueprint to shutdown.",
+   "dur": 7.068
+  }
+ ]
+}

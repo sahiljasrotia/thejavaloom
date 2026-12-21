@@ -1,0 +1,178 @@
+{
+ "src": "/explainers/boot-autoconfiguration/voice.mp3?v=4647bd9e4e",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Spring Boot auto-configuration, explained from zero.",
+   "dur": 3.359
+  },
+  {
+   "text": "Where the magic beans come from, how to override them safely, and how to debug a bean that shouldn’t be there.",
+   "dur": 5.915
+  },
+  {
+   "text": "Spring Boot auto-configuration is like a hotel room that sets itself up.",
+   "dur": 4.564
+  },
+  {
+   "text": "Staff notice what you brought. You brought a laptop, the Postgres driver, so they set up Wi-Fi: a DataSource.",
+   "dur": 6.648
+  },
+  {
+   "text": "You brought your own router, your own DataSource bean. So theirs stays in the box. Boot backs off.",
+   "dur": 5.728
+  },
+  {
+   "text": "You left a note, a property, saying no breakfast. So they skip it.",
+   "dur": 3.618
+  },
+  {
+   "text": "Every one of those decisions is a condition. And Boot can print them all for you.",
+   "dur": 4.18
+  },
+  {
+   "text": "Where does it start? `@SpringBootApplication` is three annotations. One of them switches on auto-configuration.",
+   "dur": 6.675
+  },
+  {
+   "text": "Boot waits until your own configuration is read. That’s deliberate: your beans get the first say.",
+   "dur": 5.666
+  },
+  {
+   "text": "Then it reads the list of auto-configuration classes, from every jar on the classpath.",
+   "dur": 5.018
+  },
+  {
+   "text": "A fast filter drops the ones whose classes aren’t there, without even loading them.",
+   "dur": 4.18
+  },
+  {
+   "text": "The rest are checked against your beans and properties, and every decision goes in the conditions report.",
+   "dur": 5.66
+  },
+  {
+   "text": "What survives becomes beans.",
+   "dur": 1.603
+  },
+  {
+   "text": "Here’s a real one: the auto-configuration behind JdbcTemplate.",
+   "dur": 4.814
+  },
+  {
+   "text": "It runs after the DataSource one, and only if JdbcTemplate is on the classpath.",
+   "dur": 5.511
+  },
+  {
+   "text": "It needs exactly one DataSource to use.",
+   "dur": 2.345
+  },
+  {
+   "text": "And the bean itself is only created if you haven’t defined your own. That’s the back-off.",
+   "dur": 4.856
+  },
+  {
+   "text": "To see every decision, start with debug, or open the conditions actuator endpoint.",
+   "dur": 5.303
+  },
+  {
+   "text": "To change what Boot configured, climb this ladder, and stop at the first rung that works.",
+   "dur": 5.046
+  },
+  {
+   "text": "First a property. Then a customizer bean, which tweaks Boot’s bean without replacing it.",
+   "dur": 5.077
+  },
+  {
+   "text": "Third, your own bean. But then Boot backs off completely. Last, exclude the auto-configuration.",
+   "dur": 6.059
+  },
+  {
+   "text": "Here’s why the order matters. A team defined their own ObjectMapper, to change one setting.",
+   "dur": 5.34
+  },
+  {
+   "text": "Jackson’s auto-configuration backed off entirely, taking the Java time module and the Jackson properties with it. Dates came out as numbers.",
+   "dur": 8.956
+  },
+  {
+   "text": "A customizer would have changed one setting, and kept the rest.",
+   "dur": 3.274
+  },
+  {
+   "text": "Properties come from many places, and the higher one wins.",
+   "dur": 3.187
+  },
+  {
+   "text": "A command-line flag beats an environment variable, which beats a file outside the jar, which beats the one packaged inside it.",
+   "dur": 7.713
+  },
+  {
+   "text": "So the same jar runs in every environment. Only the config changes.",
+   "dur": 4.513
+  },
+  {
+   "text": "Bind related properties to a typed, validated record, with ConfigurationProperties.",
+   "dur": 5.354
+  },
+  {
+   "text": "A missing URL fails at startup, not at three in the morning. Prefer it to scattered `@Value` fields.",
+   "dur": 5.972
+  },
+  {
+   "text": "A real incident. Someone adds the JPA starter to a service that only reads from Kafka. The app no longer starts: failed to configure a DataSource.",
+   "dur": 9.855
+  },
+  {
+   "text": "Read the conditions report. The DataSource auto-configuration matched, because the starter put JDBC classes on the classpath.",
+   "dur": 8.4
+  },
+  {
+   "text": "But there’s no URL, and no embedded database. Pick the fix by intent.",
+   "dur": 4.656
+  },
+  {
+   "text": "If the service needs a database, set the URL, from a secret.",
+   "dur": 3.863
+  },
+  {
+   "text": "If the starter was a mistake, remove it. That’s the best fix.",
+   "dur": 3.32
+  },
+  {
+   "text": "A shared library that needs it in only some services can exclude the auto-configuration. And tests should use Testcontainers.",
+   "dur": 7.806
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "Boot configures what your classpath asks for.",
+   "dur": 2.393
+  },
+  {
+   "text": "Every decision is a condition, and debug shows them all.",
+   "dur": 3.143
+  },
+  {
+   "text": "Define your own bean, and Boot backs off.",
+   "dur": 2.257
+  },
+  {
+   "text": "Override with a property, then a customizer, then your own bean, then an exclusion.",
+   "dur": 4.674
+  },
+  {
+   "text": "Use typed configuration properties, and keep config outside the jar.",
+   "dur": 4.165
+  },
+  {
+   "text": "Surprise bean, or a startup failure? Read the conditions report.",
+   "dur": 3.899
+  },
+  {
+   "text": "Now try it yourself: open the auto-configuration lab on The Java Loom, flip the conditions, and watch beans appear, and back off.",
+   "dur": 8.359
+  }
+ ]
+}
