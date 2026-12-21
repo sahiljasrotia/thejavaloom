@@ -107,6 +107,7 @@ export const panel = (id: string, x: number, y: number, w: number, h: number, ti
 /** draw an arrow from nothing to full length */
 export const drawIn = (t: number, d = 0.7): Keyframe[] => [
   { t: 0, draw: 0, o: 0 },
+  { t: Math.max(0, t - 0.15), draw: 0, o: 0 },
   { t, draw: 0, o: 1 },
   { t: t + d, draw: 1, e: 'out' },
 ];

@@ -46,4 +46,10 @@ export const EXPLAINERS: Record<string, ExplainerEntry> = {
   'aws-compute-java': { minutes: 5, load: () => import('./scripts/aws-compute-java'), voice: () => import('./voice/aws-compute-java.json') },
   'aws-messaging-data': { minutes: 5, load: () => import('./scripts/aws-messaging-data'), voice: () => import('./voice/aws-messaging-data.json') },
   'aws-security-resilience': { minutes: 4, load: () => import('./scripts/aws-security-resilience'), voice: () => import('./voice/aws-security-resilience.json') },
+  'grpc-protobuf': { minutes: 4, load: () => import('./scripts/grpc-protobuf') },
+  'grpc-spring-boot': { minutes: 4, load: () => import('./scripts/grpc-spring-boot') },
+  'grpc-production': { minutes: 4, load: () => import('./scripts/grpc-production') },
+  'ordered-sorted-maps': { minutes: 4, load: () => import('./scripts/ordered-sorted-maps') },
+  'modern-java': { minutes: 4, load: () => import('./scripts/modern-java') },
+  'object-contracts-generics': { minutes: 4, load: () => import('./scripts/object-contracts-generics') },
 };

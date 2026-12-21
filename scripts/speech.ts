@@ -1,7 +1,7 @@
 /** How subtitles are read aloud by the voice-over (scripts/voice-explainer.ts). */
 
 /** acronyms that are said as a word, not spelled out */
-const AS_WORD: Record<string, string> = { REST: 'rest', JSON: 'jason', JAR: 'jar', CRUD: 'crud', OK: 'okay', NULL: 'null', ACID: 'acid', YAML: 'yammel', SLA: 'S L A', GET: 'get', PUT: 'put', POST: 'post', PATCH: 'patch', HEAD: 'head', PKCE: 'pixy', CORS: 'cors', RED: 'red', USE: 'use', SCAN: 'scan', KEYS: 'keys', RAM: 'ram', ARM: 'arm', KEDA: 'keda', FIFO: 'fifo', NAT: 'nat' };
+const AS_WORD: Record<string, string> = { REST: 'rest', JSON: 'jason', JAR: 'jar', CRUD: 'crud', OK: 'okay', NULL: 'null', ACID: 'acid', YAML: 'yammel', SLA: 'S L A', GET: 'get', PUT: 'put', POST: 'post', PATCH: 'patch', HEAD: 'head', PKCE: 'pixy', CORS: 'cors', RED: 'red', USE: 'use', SCAN: 'scan', KEYS: 'keys', RAM: 'ram', ARM: 'arm', KEDA: 'keda', FIFO: 'fifo', NAT: 'nat', PECS: 'pecks' };
 
 /** Subtitles are written for reading; this rewrites code and symbols so they sound right spoken. */
 export function toSpeech(text: string): string {
