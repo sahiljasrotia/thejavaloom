@@ -1,0 +1,198 @@
+{
+ "src": "/explainers/spring-cloud/voice.mp3?v=b1c6e843aa",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Spring Cloud and platform concerns, explained from zero.",
+   "dur": 3.479
+  },
+  {
+   "text": "Which layer should own routing, discovery and config, and how to ship database changes with no downtime.",
+   "dur": 6.164
+  },
+  {
+   "text": "Think of a microservice platform as an office building.",
+   "dur": 3.072
+  },
+  {
+   "text": "The API gateway is reception: one entrance, it checks badges, and sends visitors to the right floor.",
+   "dur": 6.297
+  },
+  {
+   "text": "Service discovery is the building directory. It knows where accounts is, even after accounts moves.",
+   "dur": 5.941
+  },
+  {
+   "text": "A config server is the shared notice board, instead of a copy taped inside every office.",
+   "dur": 5.418
+  },
+  {
+   "text": "A service mesh is secure internal phone lines, with automatic redial.",
+   "dur": 4.282
+  },
+  {
+   "text": "And a canary deploy lets five percent of staff try the new layout before everyone moves.",
+   "dur": 5.067
+  },
+  {
+   "text": "Interviewers want to see that you pick the right layer.",
+   "dur": 2.747
+  },
+  {
+   "text": "On Kubernetes, don’t run Eureka just because a tutorial did. Services and DNS already do discovery.",
+   "dur": 7.206
+  },
+  {
+   "text": "Config can come from ConfigMaps and Secrets, with Vault for real secrets.",
+   "dur": 4.669
+  },
+  {
+   "text": "Retries and mutual TLS can live in your code or in a service mesh. Pick one, never both.",
+   "dur": 6.165
+  },
+  {
+   "text": "Spring Cloud still adds real value at the edge: Spring Cloud Gateway, for programmable routing and backends for frontends...",
+   "dur": 7.565
+  },
+  {
+   "text": "and Spring Cloud Stream, for messaging.",
+   "dur": 2.129
+  },
+  {
+   "text": "For each concern, ask: does the platform already do this well?",
+   "dur": 3.556
+  },
+  {
+   "text": "The gateway is your front door.",
+   "dur": 1.501
+  },
+  {
+   "text": "A route matches a path, like slash api slash orders...",
+   "dur": 3.631
+  },
+  {
+   "text": "and applies filters: a rate limiter backed by Redis...",
+   "dur": 3.131
+  },
+  {
+   "text": "a circuit breaker with a fallback...",
+   "dur": 1.769
+  },
+  {
+   "text": "and token relay, which passes the user’s token on to the service.",
+   "dur": 3.718
+  },
+  {
+   "text": "Use it for routing, authentication, rate limits, CORS and canary routing.",
+   "dur": 4.57
+  },
+  {
+   "text": "But keep business logic out of it.",
+   "dur": 1.714
+  },
+  {
+   "text": "Behind it, use synchronous calls for queries that need an answer, and asynchronous events for workflows.",
+   "dur": 5.697
+  },
+  {
+   "text": "Three ways to deploy.",
+   "dur": 1.292
+  },
+  {
+   "text": "Rolling replaces pods one by one. It’s the default.",
+   "dur": 3.269
+  },
+  {
+   "text": "Blue green runs two full copies, and switches all traffic at once, so rollback is instant.",
+   "dur": 5.434
+  },
+  {
+   "text": "A canary sends ten percent of traffic to the new version, then fifty, then all of it.",
+   "dur": 4.868
+  },
+  {
+   "text": "Tools like Argo Rollouts compare its error rate and latency to the stable version automatically.",
+   "dur": 6.149
+  },
+  {
+   "text": "Feature flags separate deploying code from releasing a feature.",
+   "dur": 3.558
+  },
+  {
+   "text": "And in every strategy, old and new versions run side by side for a while. That matters for the database.",
+   "dur": 6.562
+  },
+  {
+   "text": "A real case. Rename a column on a service running six pods with rolling deploys.",
+   "dur": 5.071
+  },
+  {
+   "text": "The obvious way: a migration renames the column before the new pods start.",
+   "dur": 4.543
+  },
+  {
+   "text": "But the old pods are still running, and still query the old name. Every order read fails until the rollout ends.",
+   "dur": 6.559
+  },
+  {
+   "text": "And rollback is impossible, because the old code can’t run against the new schema.",
+   "dur": 4.647
+  },
+  {
+   "text": "Instead, expand: add the new column. The code still uses the old one.",
+   "dur": 4.343
+  },
+  {
+   "text": "Next release: backfill in batches, write both columns, and read the new one, falling back to the old.",
+   "dur": 5.753
+  },
+  {
+   "text": "Then switch: only the new column.",
+   "dur": 1.89
+  },
+  {
+   "text": "Finally, contract: drop the old column.",
+   "dur": 2.542
+  },
+  {
+   "text": "Ship each release as a canary.",
+   "dur": 1.836
+  },
+  {
+   "text": "At every step, both the running version and the previous one work with the schema, so rollback is always safe.",
+   "dur": 6.231
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "Pick the right layer. Platform first, Spring Cloud where it adds value.",
+   "dur": 4.141
+  },
+  {
+   "text": "On Kubernetes, use Services and ConfigMaps.",
+   "dur": 3.009
+  },
+  {
+   "text": "The gateway routes, but holds no business logic.",
+   "dur": 2.866
+  },
+  {
+   "text": "Retries in one layer only.",
+   "dur": 1.686
+  },
+  {
+   "text": "Canary releases, with automated checks.",
+   "dur": 2.337
+  },
+  {
+   "text": "And expand, migrate, switch, contract.",
+   "dur": 2.331
+  },
+  {
+   "text": "Now try it yourself: open the deployment lab on The Java Loom, and roll out a canary.",
+   "dur": 5.46
+  }
+ ]
+}

@@ -35,4 +35,9 @@ export const EXPLAINERS: Record<string, ExplainerEntry> = {
   'testing-strategy': { minutes: 4, load: () => import('./scripts/testing-strategy'), voice: () => import('./voice/testing-strategy.json') },
   observability: { minutes: 4, load: () => import('./scripts/observability'), voice: () => import('./voice/observability.json') },
   'performance-tuning': { minutes: 4, load: () => import('./scripts/performance-tuning'), voice: () => import('./voice/performance-tuning.json') },
+  'microservice-patterns': { minutes: 4, load: () => import('./scripts/microservice-patterns'), voice: () => import('./voice/microservice-patterns.json') },
+  'resilience-patterns': { minutes: 4, load: () => import('./scripts/resilience-patterns'), voice: () => import('./voice/resilience-patterns.json') },
+  'kafka-messaging': { minutes: 4, load: () => import('./scripts/kafka-messaging'), voice: () => import('./voice/kafka-messaging.json') },
+  'caching-redis': { minutes: 4, load: () => import('./scripts/caching-redis'), voice: () => import('./voice/caching-redis.json') },
+  'spring-cloud': { minutes: 4, load: () => import('./scripts/spring-cloud'), voice: () => import('./voice/spring-cloud.json') },
 };

@@ -1,0 +1,202 @@
+{
+ "src": "/explainers/resilience-patterns/voice.mp3?v=e77e001186",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Resilience patterns, explained from zero.",
+   "dur": 2.591
+  },
+  {
+   "text": "Why one slow service can take down everything above it, and the four tools that stop it.",
+   "dur": 4.844
+  },
+  {
+   "text": "You’re calling a busy restaurant.",
+   "dur": 1.588
+  },
+  {
+   "text": "A timeout: you hang up after thirty seconds, instead of holding forever and doing nothing else.",
+   "dur": 5.342
+  },
+  {
+   "text": "A retry with back-off and jitter: you try again in a minute, then a few minutes, and not at the same second as everyone else.",
+   "dur": 7.142
+  },
+  {
+   "text": "A circuit breaker: after ten busy tones, you stop calling for half an hour, then try once.",
+   "dur": 5.631
+  },
+  {
+   "text": "A bulkhead: a separate phone line for the taxi company, so a jammed restaurant line can’t stop you getting a taxi.",
+   "dur": 6.737
+  },
+  {
+   "text": "And a fallback: if you can’t get through, you eat yesterday’s leftovers, instead of going hungry.",
+   "dur": 5.22
+  },
+  {
+   "text": "Here’s the failure everyone should understand.",
+   "dur": 2.372
+  },
+  {
+   "text": "Service C slows down.",
+   "dur": 1.447
+  },
+  {
+   "text": "B’s threads wait on C, and B’s thread pool fills.",
+   "dur": 3.103
+  },
+  {
+   "text": "A’s calls to B time out, and A’s users see errors.",
+   "dur": 3.115
+  },
+  {
+   "text": "A small slowdown deep in the system becomes a full outage at the edge.",
+   "dur": 4.029
+  },
+  {
+   "text": "Timeouts and bulkheads stop the spread.",
+   "dur": 2.149
+  },
+  {
+   "text": "Circuit breakers give C room to recover.",
+   "dur": 2.353
+  },
+  {
+   "text": "And retries done badly make it worse.",
+   "dur": 2.068
+  },
+  {
+   "text": "Timeouts come first. Every remote call needs a connect timeout and a read timeout, and the defaults are often infinite.",
+   "dur": 7.199
+  },
+  {
+   "text": "Size them from the dependency’s p99, plus a margin.",
+   "dur": 3.715
+  },
+  {
+   "text": "Retry only calls that are safe to repeat, and only on transient errors. Never retry a bad request.",
+   "dur": 6.519
+  },
+  {
+   "text": "Now picture four layers, each retrying three times.",
+   "dur": 3.131
+  },
+  {
+   "text": "One user request becomes eighty-one calls, exactly when the dependency is weakest. That’s a retry storm.",
+   "dur": 6.742
+  },
+  {
+   "text": "So retry in one layer only, with exponential back-off and jitter, and cap retries with a budget.",
+   "dur": 6.214
+  },
+  {
+   "text": "A circuit breaker starts closed. Calls pass through, and their outcomes are recorded in a sliding window.",
+   "dur": 6.085
+  },
+  {
+   "text": "Once enough calls have been seen, and too many fail or are slow...",
+   "dur": 3.397
+  },
+  {
+   "text": "it opens. Calls now fail immediately, freeing threads and giving the dependency a break.",
+   "dur": 5.459
+  },
+  {
+   "text": "After a wait...",
+   "dur": 0.949
+  },
+  {
+   "text": "it goes half-open, and lets a few trial calls through.",
+   "dur": 2.931
+  },
+  {
+   "text": "If they succeed, it closes. If they fail, it opens again.",
+   "dur": 3.368
+  },
+  {
+   "text": "Count slow calls, not just errors. A dependency that answers in five seconds is as bad as one that fails.",
+   "dur": 6.81
+  },
+  {
+   "text": "Use a big enough window, so a handful of errors doesn’t make it flap.",
+   "dur": 3.834
+  },
+  {
+   "text": "And alert when it opens, because a fallback can quietly hide an outage.",
+   "dur": 3.89
+  },
+  {
+   "text": "A real case. The recommendations database was slow for ten minutes, and checkout returned errors for everyone.",
+   "dur": 6.796
+  },
+  {
+   "text": "Checkout called recommendations with no read timeout.",
+   "dur": 3.138
+  },
+  {
+   "text": "At three hundred requests a second, all two hundred Tomcat threads were stuck within seconds.",
+   "dur": 4.847
+  },
+  {
+   "text": "And clients retried three times, tripling the load on a service that was already struggling.",
+   "dur": 4.966
+  },
+  {
+   "text": "The fix: a circuit breaker with a slow-call threshold...",
+   "dur": 2.921
+  },
+  {
+   "text": "a bulkhead, so at most twenty threads can ever wait on recommendations...",
+   "dur": 3.844
+  },
+  {
+   "text": "and a fallback that returns an empty list. The page still renders.",
+   "dur": 3.785
+  },
+  {
+   "text": "Plus a three hundred millisecond timeout on the HTTP client itself, and no retries for an optional call.",
+   "dur": 6.999
+  },
+  {
+   "text": "Classify every dependency. Payment is required, and retried once with an idempotency key. Recommendations are optional.",
+   "dur": 7.926
+  },
+  {
+   "text": "In the next incident, checkout stayed fully up. The “you may also like” box was simply empty.",
+   "dur": 5.316
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "A timeout on every remote call, sized from the p99.",
+   "dur": 3.818
+  },
+  {
+   "text": "Retry only idempotent, transient failures, in one layer.",
+   "dur": 3.556
+  },
+  {
+   "text": "Back off exponentially, with jitter.",
+   "dur": 1.984
+  },
+  {
+   "text": "A circuit breaker counts slow calls too.",
+   "dur": 2.146
+  },
+  {
+   "text": "A bulkhead for each dependency.",
+   "dur": 1.896
+  },
+  {
+   "text": "And cheap, local fallbacks, with an alert.",
+   "dur": 2.228
+  },
+  {
+   "text": "Now try it yourself: open the resilience playground on The Java Loom, break a dependency, and watch the circuit breaker.",
+   "dur": 7.366
+  }
+ ]
+}

@@ -1,0 +1,202 @@
+{
+ "src": "/explainers/caching-redis/voice.mp3?v=21fd25506f",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Caching and Redis, explained from zero.",
+   "dur": 2.421
+  },
+  {
+   "text": "Adding a cache is easy. The hard parts are stale data, and what happens when many requests miss at once.",
+   "dur": 6.234
+  },
+  {
+   "text": "Making a sandwich to order takes three minutes. That’s your database query.",
+   "dur": 4.157
+  },
+  {
+   "text": "Keeping a few ready in the fridge serves most customers in seconds. That’s your cache.",
+   "dur": 4.635
+  },
+  {
+   "text": "Each one has a “sell by” time: the TTL. After that, it’s thrown out, and the next order makes a fresh one.",
+   "dur": 6.33
+  },
+  {
+   "text": "When the recipe changes, you throw the old ones out at once. That’s invalidation.",
+   "dur": 4.903
+  },
+  {
+   "text": "And if every sandwich expires at noon sharp, and fifty people walk in at one minute past, the kitchen gets fifty orders at once. That’s a stampede.",
+   "dur": 8.893
+  },
+  {
+   "text": "So for every cache, ask three questions: how stale may it be, how do I invalidate it, and what happens on a miss?",
+   "dur": 6.762
+  },
+  {
+   "text": "The default pattern is cache-aside.",
+   "dur": 1.889
+  },
+  {
+   "text": "The app asks the cache first.",
+   "dur": 1.584
+  },
+  {
+   "text": "On a miss, it loads from the database...",
+   "dur": 2.153
+  },
+  {
+   "text": "and stores the result, with a TTL.",
+   "dur": 2.245
+  },
+  {
+   "text": "On a write, update the database, then delete the cache entry.",
+   "dur": 3.385
+  },
+  {
+   "text": "Don’t update it in place: two concurrent writers can leave the older value in the cache.",
+   "dur": 4.738
+  },
+  {
+   "text": "Caffeine is a local cache: nanoseconds, but a separate copy in each pod.",
+   "dur": 4.604
+  },
+  {
+   "text": "Redis is shared by every pod, at about a millisecond. Often you use both.",
+   "dur": 4.614
+  },
+  {
+   "text": "And bound every cache, by size and by TTL. An unbounded map is a memory leak.",
+   "dur": 5.581
+  },
+  {
+   "text": "A real case. A price is updated, but customers see the old price for an hour.",
+   "dur": 4.756
+  },
+  {
+   "text": "The method updates the row...",
+   "dur": 1.549
+  },
+  {
+   "text": "and the cache evict runs when the method returns.",
+   "dur": 2.609
+  },
+  {
+   "text": "In that gap, another request misses the cache, reads the old row, and caches it again...",
+   "dur": 5.053
+  },
+  {
+   "text": "and only then does the transaction commit.",
+   "dur": 2.449
+  },
+  {
+   "text": "The evict happened before the commit.",
+   "dur": 1.843
+  },
+  {
+   "text": "The fix: publish an event inside the transaction...",
+   "dur": 2.843
+  },
+  {
+   "text": "and evict in a listener that runs after commit.",
+   "dur": 2.622
+  },
+  {
+   "text": "Or use a transaction-aware cache manager.",
+   "dur": 2.247
+  },
+  {
+   "text": "And remember: calling a cached method from the same class skips the cache, just like transactions.",
+   "dur": 5.742
+  },
+  {
+   "text": "Then a second problem. A deploy flushes the cache.",
+   "dur": 3.06
+  },
+  {
+   "text": "At two thousand requests a second, hundreds of requests miss on the same hot products...",
+   "dur": 5.185
+  },
+  {
+   "text": "and all of them hit the database at once. Query latency goes from five milliseconds to two seconds.",
+   "dur": 6.161
+  },
+  {
+   "text": "Fix one: sync equals true on Cacheable, so only one caller per key loads it, and the rest wait.",
+   "dur": 5.824
+  },
+  {
+   "text": "Two: jitter the TTL, so keys don’t all expire together.",
+   "dur": 3.627
+  },
+  {
+   "text": "Three: a small local Caffeine cache in front of Redis, for the hottest products.",
+   "dur": 4.532
+  },
+  {
+   "text": "Four: warm the top thousand products after a deploy, before taking traffic.",
+   "dur": 4.546
+  },
+  {
+   "text": "On the next deploy, database latency stayed flat.",
+   "dur": 3.022
+  },
+  {
+   "text": "Redis is more than a key-value cache: counters and rate limits, hashes for sessions, sorted sets for leaderboards, and streams for queues.",
+   "dur": 8.399
+  },
+  {
+   "text": "It runs commands on one thread, so avoid KEYS star and huge values. Use SCAN.",
+   "dur": 5.199
+  },
+  {
+   "text": "Replication is asynchronous, so a failover can lose writes that were already acknowledged.",
+   "dur": 5.145
+  },
+  {
+   "text": "Which matters for locks. A Redis lock with a TTL breaks if a GC pause outlasts the TTL: now two processes hold it.",
+   "dur": 8.79
+  },
+  {
+   "text": "If correctness matters, use fencing tokens, a database constraint, or design so you don’t need a lock.",
+   "dur": 6.304
+  },
+  {
+   "text": "For “run this scheduled job on one node”, ShedLock is fine.",
+   "dur": 3.546
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "Cache-aside with a TTL. Delete on write, don’t update.",
+   "dur": 3.58
+  },
+  {
+   "text": "Evict after commit.",
+   "dur": 1.184
+  },
+  {
+   "text": "Bound every cache.",
+   "dur": 1.111
+  },
+  {
+   "text": "Stop stampedes with single-flight, jitter and warm-up.",
+   "dur": 3.165
+  },
+  {
+   "text": "Caffeine per pod, Redis shared. Often both.",
+   "dur": 2.735
+  },
+  {
+   "text": "And Redis locks alone aren’t safe for correctness.",
+   "dur": 2.709
+  },
+  {
+   "text": "Now try it yourself: open the cache stampede lab on The Java Loom, expire a hot key, and stop the herd.",
+   "dur": 6.743
+  }
+ ]
+}

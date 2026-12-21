@@ -1,0 +1,230 @@
+{
+ "src": "/explainers/microservice-patterns/voice.mp3?v=3121f12f23",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Microservice data patterns, explained from zero.",
+   "dur": 3.104
+  },
+  {
+   "text": "How services stay consistent when each one owns its own database, and there’s no transaction that spans them all.",
+   "dur": 6.597
+  },
+  {
+   "text": "A travel agent books a holiday from three different companies.",
+   "dur": 3.367
+  },
+  {
+   "text": "A flight, then a hotel, then a car.",
+   "dur": 1.894
+  },
+  {
+   "text": "There’s no single button that books everything or nothing across companies.",
+   "dur": 3.935
+  },
+  {
+   "text": "So when the car company is sold out...",
+   "dur": 1.896
+  },
+  {
+   "text": "the agent cancels the hotel, then the flight. Those are compensating actions: a business undo, not a rollback.",
+   "dur": 6.955
+  },
+  {
+   "text": "Every request carries a booking reference, so sending it twice still books only one room.",
+   "dur": 4.877
+  },
+  {
+   "text": "And the agent writes “send the hotel request” in a notebook, at the same moment the flight is recorded, so nothing is forgotten after a crash.",
+   "dur": 8.3
+  },
+  {
+   "text": "Those four ideas are the whole lesson.",
+   "dur": 1.983
+  },
+  {
+   "text": "Here’s the naive version.",
+   "dur": 1.364
+  },
+  {
+   "text": "Save the order in the database...",
+   "dur": 1.702
+  },
+  {
+   "text": "then send an event to Kafka.",
+   "dur": 1.579
+  },
+  {
+   "text": "If the process dies after the commit but before the send, the order exists and nothing else ever happens.",
+   "dur": 5.744
+  },
+  {
+   "text": "If the send succeeds and the commit then fails, other services act on an order that doesn’t exist.",
+   "dur": 5.843
+  },
+  {
+   "text": "Two systems can’t commit atomically, and distributed transactions are fragile. This is the dual-write problem.",
+   "dur": 6.943
+  },
+  {
+   "text": "The fix is the transactional outbox.",
+   "dur": 2.238
+  },
+  {
+   "text": "In one local transaction, save the order...",
+   "dur": 2.478
+  },
+  {
+   "text": "and insert an event row into an outbox table. Both commit, or neither does.",
+   "dur": 4.918
+  },
+  {
+   "text": "A separate relay reads the outbox...",
+   "dur": 2.015
+  },
+  {
+   "text": "and publishes each event to Kafka.",
+   "dur": 2.053
+  },
+  {
+   "text": "The relay can be a simple poller, using select for update skip locked...",
+   "dur": 3.963
+  },
+  {
+   "text": "or change data capture, like Debezium tailing the database log.",
+   "dur": 4.022
+  },
+  {
+   "text": "Either way, an event is published at least once. Maybe twice, but never zero times.",
+   "dur": 5.107
+  },
+  {
+   "text": "Now the saga: a chain of local transactions.",
+   "dur": 2.82
+  },
+  {
+   "text": "First, reserve stock. It’s cheap, likely to fail, and easy to undo, so it goes first.",
+   "dur": 5.458
+  },
+  {
+   "text": "Then charge the card. This is the pivot: once money moves, it’s hard to take back.",
+   "dur": 4.772
+  },
+  {
+   "text": "After the pivot, only steps that will succeed if you retry them, like confirming the order.",
+   "dur": 5.258
+  },
+  {
+   "text": "Suppose the card is declined.",
+   "dur": 1.724
+  },
+  {
+   "text": "Run the compensations in reverse: release the stock...",
+   "dur": 3.178
+  },
+  {
+   "text": "and cancel the order. Nothing is left half-done.",
+   "dur": 2.724
+  },
+  {
+   "text": "The rules: compensations are business undo, and must be safe to run twice.",
+   "dur": 4.781
+  },
+  {
+   "text": "A pending status acts as a lock, so nothing else touches the order mid-saga.",
+   "dur": 4.368
+  },
+  {
+   "text": "Use choreography, with services reacting to events, for a few steps. Use an orchestrator for anything longer, with timeouts and human steps.",
+   "dur": 8.776
+  },
+  {
+   "text": "Because events arrive at least once...",
+   "dur": 1.987
+  },
+  {
+   "text": "the same payment event can arrive twice.",
+   "dur": 2.163
+  },
+  {
+   "text": "So every consumer must be idempotent.",
+   "dur": 2.177
+  },
+  {
+   "text": "Record each event ID as you process it. If it’s already there, return.",
+   "dur": 4.288
+  },
+  {
+   "text": "Otherwise, do the work, in the same transaction.",
+   "dur": 2.599
+  },
+  {
+   "text": "A unique constraint on the event ID makes this safe even with two consumers racing.",
+   "dur": 5.343
+  },
+  {
+   "text": "Or make the operation naturally idempotent: an upsert, or “set paid only if it’s still pending”.",
+   "dur": 5.973
+  },
+  {
+   "text": "CQRS splits the model that accepts writes from the models that serve reads.",
+   "dur": 5.014
+  },
+  {
+   "text": "The write side publishes events...",
+   "dur": 1.758
+  },
+  {
+   "text": "and each read model is built from them, shaped for exactly one kind of query.",
+   "dur": 4.378
+  },
+  {
+   "text": "The cost: reads are eventually consistent, so they can be a moment behind.",
+   "dur": 4.368
+  },
+  {
+   "text": "Handle “read your own writes” by returning the new state straight from the command.",
+   "dur": 4.125
+  },
+  {
+   "text": "Event sourcing goes further: state is a replay of an append-only event log. Great for ledgers and audit.",
+   "dur": 6.178
+  },
+  {
+   "text": "Neither is a default. Use them where they pay off.",
+   "dur": 2.75
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "Start with a modular monolith, and split along bounded contexts.",
+   "dur": 3.855
+  },
+  {
+   "text": "Never dual-write. Use the transactional outbox.",
+   "dur": 2.906
+  },
+  {
+   "text": "A saga is local steps, with compensations in reverse.",
+   "dur": 3.515
+  },
+  {
+   "text": "Cheap steps first, then the pivot, then retryable steps.",
+   "dur": 3.281
+  },
+  {
+   "text": "Delivery is at least once, so consumers must be idempotent.",
+   "dur": 3.552
+  },
+  {
+   "text": "And CQRS is a tool, not a default.",
+   "dur": 2.606
+  },
+  {
+   "text": "Now try it yourself: open the saga and outbox lab on The Java Loom, and watch a saga compensate.",
+   "dur": 6.381
+  }
+ ]
+}

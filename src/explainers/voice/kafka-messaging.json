@@ -1,0 +1,198 @@
+{
+ "src": "/explainers/kafka-messaging/voice.mp3?v=32114bf156",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Kafka and event-driven Spring, explained from zero.",
+   "dur": 3.281
+  },
+  {
+   "text": "How partitions keep order, why duplicates are normal, and what exactly once really means.",
+   "dur": 5.466
+  },
+  {
+   "text": "Think of a Kafka topic as a cabinet of ledgers.",
+   "dur": 2.835
+  },
+  {
+   "text": "Each ledger is a partition. Entries are only ever appended, each with a line number called an offset.",
+   "dur": 6.219
+  },
+  {
+   "text": "The key decides which ledger an entry goes into. Every event for order forty-two lands in the same partition...",
+   "dur": 6.593
+  },
+  {
+   "text": "so they stay in order. Ordering is guaranteed only within one partition. So key by the thing that must stay in order: the order ID, or the account ID.",
+   "dur": 9.907
+  },
+  {
+   "text": "Reading an entry doesn’t delete it. Entries expire after a retention period, so anyone can replay history.",
+   "dur": 6.852
+  },
+  {
+   "text": "Partitions are also the unit of parallelism. And adding partitions later changes which ledger each key maps to.",
+   "dur": 7.138
+  },
+  {
+   "text": "Consumers work in teams, called consumer groups.",
+   "dur": 2.931
+  },
+  {
+   "text": "Each partition is assigned to exactly one member of the group, and that member writes a bookmark: the committed offset.",
+   "dur": 6.565
+  },
+  {
+   "text": "Another group, like analytics, keeps its own bookmarks over the same history. Nobody gets in anyone’s way.",
+   "dur": 6.41
+  },
+  {
+   "text": "Now one member stops, maybe during a deploy.",
+   "dur": 2.607
+  },
+  {
+   "text": "A rebalance hands its partitions to another member, which resumes from the last committed bookmark.",
+   "dur": 5.442
+  },
+  {
+   "text": "Anything processed after that bookmark, but not yet committed, is processed again. Duplicates are normal.",
+   "dur": 6.316
+  },
+  {
+   "text": "Lag is how far behind the bookmark is. Monitor it, and alert on it.",
+   "dur": 4.212
+  },
+  {
+   "text": "There are three delivery guarantees.",
+   "dur": 1.799
+  },
+  {
+   "text": "Commit the offset before processing, and a crash loses the message. That’s at most once.",
+   "dur": 5.213
+  },
+  {
+   "text": "Process first, then commit, and a crash means duplicates. That’s at least once: the default, and usually the right one.",
+   "dur": 7.118
+  },
+  {
+   "text": "Exactly once uses an idempotent producer and Kafka transactions. But it only covers reading from Kafka and writing back to Kafka.",
+   "dur": 8.418
+  },
+  {
+   "text": "A database write, an HTTP call or an email is outside that transaction.",
+   "dur": 4.968
+  },
+  {
+   "text": "So in practice: at least once delivery, with idempotent consumers, or the outbox.",
+   "dur": 5.128
+  },
+  {
+   "text": "On the producer side, wait for all in-sync replicas, with three copies and at least two in sync.",
+   "dur": 5.799
+  },
+  {
+   "text": "A poison record fails every time. With endless retries, everything behind it in that partition waits forever.",
+   "dur": 6.758
+  },
+  {
+   "text": "Spring Kafka’s error handler fixes that.",
+   "dur": 2.253
+  },
+  {
+   "text": "After retries run out, the record is published to a dead-letter topic.",
+   "dur": 3.945
+  },
+  {
+   "text": "It retries three times, with exponential back-off.",
+   "dur": 3.015
+  },
+  {
+   "text": "And validation errors skip the retries entirely, because they’ll never succeed.",
+   "dur": 4.602
+  },
+  {
+   "text": "Add an error-handling deserializer, so a payload that can’t even be read goes to the dead-letter topic too.",
+   "dur": 5.947
+  },
+  {
+   "text": "Non-blocking retries, with retryable topics, keep the partition flowing, but you lose ordering for the retried records.",
+   "dur": 7.323
+  },
+  {
+   "text": "A real case. Customers get the “your order has shipped” email twice, almost always right after a deploy.",
+   "dur": 6.637
+  },
+  {
+   "text": "A rolling deploy stops a pod.",
+   "dur": 1.758
+  },
+  {
+   "text": "Its partitions are rebalanced, and the new owner resumes from the last committed offset.",
+   "dur": 4.75
+  },
+  {
+   "text": "Everything processed after that commit is processed again, and emails go out twice.",
+   "dur": 4.878
+  },
+  {
+   "text": "That’s at least once delivery working as designed. Kafka can’t make an email exactly once, so the email must be idempotent.",
+   "dur": 7.431
+  },
+  {
+   "text": "Record the event ID with a unique constraint. If it’s already there, return.",
+   "dur": 4.588
+  },
+  {
+   "text": "Only then send the email.",
+   "dur": 1.445
+  },
+  {
+   "text": "Then make it rarer: shut down gracefully, so the consumer commits before exiting.",
+   "dur": 4.785
+  },
+  {
+   "text": "Use static membership and cooperative-sticky assignment, so a restarting pod gets its partitions back without a full rebalance.",
+   "dur": 7.573
+  },
+  {
+   "text": "And add a dead-letter topic, and an alert on consumer lag.",
+   "dur": 3.357
+  },
+  {
+   "text": "Result: one email per shipment, even during deploys.",
+   "dur": 3.489
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "Ordering is per partition, so key by the entity.",
+   "dur": 2.909
+  },
+  {
+   "text": "Each partition goes to one consumer in a group.",
+   "dur": 2.614
+  },
+  {
+   "text": "At least once means duplicates are normal.",
+   "dur": 2.15
+  },
+  {
+   "text": "Exactly once stops at Kafka, so make consumers idempotent.",
+   "dur": 3.713
+  },
+  {
+   "text": "Bounded retries, and a dead-letter topic.",
+   "dur": 2.434
+  },
+  {
+   "text": "And watch consumer lag.",
+   "dur": 1.343
+  },
+  {
+   "text": "Now try it yourself: open the Kafka playground on The Java Loom, add consumers, and trigger a rebalance.",
+   "dur": 6.581
+  }
+ ]
+}
