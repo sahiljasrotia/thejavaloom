@@ -1,0 +1,218 @@
+{
+ "src": "/explainers/system-design-java/voice.mp3?v=c739ad71c3",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "System design rounds, explained from zero.",
+   "dur": 2.791
+  },
+  {
+   "text": "A framework you can repeat, the maths to do out loud, and three worked designs with real Java choices.",
+   "dur": 6.244
+  },
+  {
+   "text": "A good architect doesn’t start by drawing walls. They ask how many people will live there, what the budget is, and which rooms matter most.",
+   "dur": 7.945
+  },
+  {
+   "text": "So start with requirements. Who uses it, how many, is it read- or write-heavy, and what latency and consistency does it need?",
+   "dur": 7.759
+  },
+  {
+   "text": "Then quick estimates,",
+   "dur": 1.19
+  },
+  {
+   "text": "the API and the data model,",
+   "dur": 1.833
+  },
+  {
+   "text": "and a high-level design: the boxes and arrows.",
+   "dur": 2.849
+  },
+  {
+   "text": "Spend the deep dive on the one or two genuinely hard parts, not on the CRUD.",
+   "dur": 4.242
+  },
+  {
+   "text": "And wrap up with trade-offs, monitoring, and how it evolves.",
+   "dur": 3.113
+  },
+  {
+   "text": "At nine years and up, they’re grading judgement. Drive the conversation, say your assumptions out loud, put numbers on things, and name what you’re giving up.",
+   "dur": 8.781
+  },
+  {
+   "text": "Now the maths. One day is about a hundred thousand seconds.",
+   "dur": 3.512
+  },
+  {
+   "text": "So a million requests a day is about twelve a second, and a hundred million is about twelve hundred. Plan for two to three times that at peak.",
+   "dur": 7.948
+  },
+  {
+   "text": "Know the latency ladder: memory in nanoseconds, an SSD read in microseconds, half a millisecond inside a data centre, and fifty to a hundred and fifty across regions.",
+   "dur": 11.573
+  },
+  {
+   "text": "One tuned Spring Boot pod serves a few thousand simple requests a second. A Postgres primary handles ten thousand or more simple writes.",
+   "dur": 8.844
+  },
+  {
+   "text": "And storage: one kilobyte times a hundred million rows a day is about a hundred gigabytes a day, or thirty-six terabytes a year.",
+   "dur": 8.415
+  },
+  {
+   "text": "Do this out loud. They’re grading the reasoning, not the exact number.",
+   "dur": 3.805
+  },
+  {
+   "text": "First worked design: a rate limiter for a public API. A hundred requests a minute per API key, less than two milliseconds of overhead, shared by fifty gateway pods.",
+   "dur": 10.929
+  },
+  {
+   "text": "The decision says allowed or not, how many are left, and when to retry.",
+   "dur": 3.996
+  },
+  {
+   "text": "A token bucket refills lazily on each call. It allows short bursts; a sliding window is smoother, if that matters more.",
+   "dur": 7.706
+  },
+  {
+   "text": "Read, refill and take happen in one Lua script, so Redis runs them atomically, with no race between pods.",
+   "dur": 6.624
+  },
+  {
+   "text": "The curly braces keep each key on one cluster slot.",
+   "dur": 3.12
+  },
+  {
+   "text": "Decide what happens when Redis is down. Usually you fail open, with conservative limits on each pod.",
+   "dur": 6.322
+  },
+  {
+   "text": "For very hot keys, pre-check locally with Caffeine, and sync with Redis now and then.",
+   "dur": 4.999
+  },
+  {
+   "text": "And reject with a four twenty-nine, plus a Retry-After header.",
+   "dur": 3.526
+  },
+  {
+   "text": "The classic warm-up: a URL shortener. A hundred writes a second, ten thousand reads, so a hundred to one. Over five years that’s about sixteen billion URLs, around eight terabytes.",
+   "dur": 11.993
+  },
+  {
+   "text": "Reads are the whole game. An edge cache and Redis absorb most of them, because a few links get almost all the clicks.",
+   "dur": 6.751
+  },
+  {
+   "text": "For the code, base sixty-two of a sixty-four-bit ID. Seven characters gives three and a half trillion codes. Each pod can reserve blocks of IDs, or use Snowflake-style IDs.",
+   "dur": 11.534
+  },
+  {
+   "text": "Don’t hash the URL. You get collisions, and codes people can guess.",
+   "dur": 4.108
+  },
+  {
+   "text": "Then a real trade-off. A three-oh-one is cached by browsers, so you stop seeing clicks. A three-oh-two keeps your analytics, at the cost of more traffic.",
+   "dur": 9.165
+  },
+  {
+   "text": "Clicks go to Kafka asynchronously, so a redirect never waits for analytics.",
+   "dur": 4.377
+  },
+  {
+   "text": "Now a full round. Design a notification service. First, ask. Email, SMS and push, fifty million a day, five-times peaks during sales, OTPs in under ten seconds, and no duplicates.",
+   "dur": 13.347
+  },
+  {
+   "text": "Estimate: fifty million over eighty-six thousand seconds is about six hundred a second, and three thousand at peak.",
+   "dur": 6.729
+  },
+  {
+   "text": "The API checks an idempotency key, stores the request, and answers two-oh-two.",
+   "dur": 4.905
+  },
+  {
+   "text": "Kafka topics split by priority, partitioned by user.",
+   "dur": 3.474
+  },
+  {
+   "text": "Channel workers apply preferences and templates,",
+   "dur": 2.646
+  },
+  {
+   "text": "and provider adapters send through SES, Twilio or FCM.",
+   "dur": 4.143
+  },
+  {
+   "text": "Deep dive one: priority. Separate topics and consumer groups, so a marketing blast can never delay a password reset.",
+   "dur": 7.486
+  },
+  {
+   "text": "Two: provider outages. A circuit breaker per provider, failover to a second SMS provider, and a dead-letter topic after a few tries.",
+   "dur": 9.366
+  },
+  {
+   "text": "Three: duplicates. Record the notification and channel before sending, so a retry never sends twice.",
+   "dur": 6.353
+  },
+  {
+   "text": "Wrap up with SLOs and monitoring. And narrate your choices: I’m splitting topics by priority, because the real risk is a marketing blast delaying OTPs.",
+   "dur": 10.37
+  },
+  {
+   "text": "Every choice costs something. Seniors say what they’re giving up, and why.",
+   "dur": 3.937
+  },
+  {
+   "text": "Read replicas add lag. So send a user’s reads to the primary just after their own write, and they always see their change.",
+   "dur": 7.33
+  },
+  {
+   "text": "Pick storage by access pattern: SQL for transactions, key-value for hot lookups, a search engine for text.",
+   "dur": 7.443
+  },
+  {
+   "text": "Always cover failure: timeouts, retries, idempotency, dead letters and back-pressure.",
+   "dur": 5.259
+  },
+  {
+   "text": "And avoid the classic mistakes: drawing boxes before requirements, naming technologies with no reason, and spending twenty minutes on the easy CRUD.",
+   "dur": 8.818
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "Requirements and scale before boxes.",
+   "dur": 2.276
+  },
+  {
+   "text": "Do the maths out loud.",
+   "dur": 1.206
+  },
+  {
+   "text": "A rate limiter is a token bucket in Redis, updated atomically.",
+   "dur": 3.903
+  },
+  {
+   "text": "A URL shortener lives on caching.",
+   "dur": 2.24
+  },
+  {
+   "text": "Notifications need priorities, idempotency and circuit breakers.",
+   "dur": 4.206
+  },
+  {
+   "text": "And always name the trade-off.",
+   "dur": 1.528
+  },
+  {
+   "text": "Now try it yourself: open the rate limiter playground on The Java Loom, send a burst, compare the algorithms, and see what happens when Redis goes down.",
+   "dur": 9.294
+  }
+ ]
+}

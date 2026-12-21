@@ -1,0 +1,230 @@
+{
+ "src": "/explainers/leadership-behavioral/voice.mp3?v=ed177fe882",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Leadership and behavioural rounds, explained from zero.",
+   "dur": 3.213
+  },
+  {
+   "text": "What senior interview loops really check beyond code, and how to tell your stories so they land.",
+   "dur": 4.981
+  },
+  {
+   "text": "Airlines don’t hire senior pilots on theory. They read the logbook: flight hours, incidents handled, and how the pilot behaved when things went wrong. Your stories are your logbook.",
+   "dur": 11.017
+  },
+  {
+   "text": "A strong story shows the stakes, in numbers,",
+   "dur": 2.422
+  },
+  {
+   "text": "your own role, saying I, not we,",
+   "dur": 1.949
+  },
+  {
+   "text": "the decision, with the options you weighed,",
+   "dur": 2.077
+  },
+  {
+   "text": "a measured outcome,",
+   "dur": 1.056
+  },
+  {
+   "text": "and a reflection: what you learned, and what changed afterwards.",
+   "dur": 3.345
+  },
+  {
+   "text": "Because the real question is whether you can be trusted with more scope.",
+   "dur": 3.793
+  },
+  {
+   "text": "Here’s the difference between a mid-level answer and a senior one.",
+   "dur": 3.542
+  },
+  {
+   "text": "Not just, I fixed the bug. I found the root cause, and added a guard so the whole class of bug can’t come back.",
+   "dur": 6.222
+  },
+  {
+   "text": "Not, I implemented the design. I wrote the proposal, aligned three teams, and we chose option B because of a clear reason.",
+   "dur": 7.76
+  },
+  {
+   "text": "Not, the project was late. I cut scope with the product manager, and shipped the core in six weeks.",
+   "dur": 5.77
+  },
+  {
+   "text": "Not, I helped a junior. I mentored them until they led the next migration themselves.",
+   "dur": 4.947
+  },
+  {
+   "text": "The scope grows from your ticket, to a system, to the outcomes of several teams.",
+   "dur": 4.581
+  },
+  {
+   "text": "Every story follows one shape, called STAR plus.",
+   "dur": 2.806
+  },
+  {
+   "text": "Situation: one or two sentences, with the scale and the stakes.",
+   "dur": 3.852
+  },
+  {
+   "text": "Task: what you, personally, were responsible for.",
+   "dur": 2.814
+  },
+  {
+   "text": "Action: what you did, saying I, and the trade-offs you weighed. This is the longest part.",
+   "dur": 5.006
+  },
+  {
+   "text": "Result: with numbers. Latency down forty percent, incidents down sixty, money saved.",
+   "dur": 5.7
+  },
+  {
+   "text": "And the plus: a reflection. What you learned, and what you’d do differently.",
+   "dur": 3.794
+  },
+  {
+   "text": "Keep each story to two or three minutes, with more depth ready for follow-ups.",
+   "dur": 4.079
+  },
+  {
+   "text": "Let’s rebuild one answer. The question: tell me about a time you disagreed with a technical decision.",
+   "dur": 5.893
+  },
+  {
+   "text": "Here’s a weak answer. Our architect wanted to rewrite everything as microservices. We thought it was a bad idea. We discussed it, and in the end we did a mix. It went OK.",
+   "dur": 10.706
+  },
+  {
+   "text": "What’s missing? The stakes, your role, your reasoning, the evidence, the outcome, and any reflection.",
+   "dur": 5.394
+  },
+  {
+   "text": "Lots of we, no numbers, no decision. The interviewer learns nothing about you.",
+   "dur": 4.462
+  },
+  {
+   "text": "Now the same story, told well. Situation: forty engineers in five teams shared one monolith. Deploys were weekly, and often blocked.",
+   "dur": 8.896
+  },
+  {
+   "text": "The architect proposed a rewrite into fifteen microservices, over nine months.",
+   "dur": 4.694
+  },
+  {
+   "text": "Task: as tech lead for the orders team, I owned delivery for the two most-changed domains, and I was worried the rewrite would freeze feature work.",
+   "dur": 8.754
+  },
+  {
+   "text": "Action: I pulled the data. Seventy percent of our merge conflicts came from two modules, orders and pricing.",
+   "dur": 6.742
+  },
+  {
+   "text": "I wrote a two-page RFC comparing a full rewrite with a modular monolith, extracting just those two with the strangler pattern.",
+   "dur": 8.15
+  },
+  {
+   "text": "I reviewed it one-to-one with the architect first, so they weren’t surprised in a group meeting. And we ran a two-week spike extracting pricing.",
+   "dur": 8.072
+  },
+  {
+   "text": "Result: we extracted orders and pricing first. Both were live in three months. Those teams went from weekly to daily deploys, and merge conflicts dropped by about sixty percent.",
+   "dur": 10.895
+  },
+  {
+   "text": "Reflection: data and a concrete alternative worked far better than arguing opinions. And if the decision had gone the other way, I’d have committed to making the rewrite succeed.",
+   "dur": 10.682
+  },
+  {
+   "text": "Numbers, clear ownership, a real alternative, respect for the other person, and a lesson.",
+   "dur": 5.167
+  },
+  {
+   "text": "Incident stories have their own shape.",
+   "dur": 1.943
+  },
+  {
+   "text": "Detect: how it was noticed, and how fast. An error-budget alert fired, and I took the incident commander role.",
+   "dur": 6.687
+  },
+  {
+   "text": "Mitigate first. Roll back, switch a flag off, scale out. Stop the bleeding before you hunt for the root cause.",
+   "dur": 6.367
+  },
+  {
+   "text": "Communicate on a steady cadence, with a clear owner.",
+   "dur": 2.772
+  },
+  {
+   "text": "Diagnose with real technical depth. For example, a requires-new transaction was holding a second database connection, and exhausted the Hikari pool at peak load.",
+   "dur": 10.579
+  },
+  {
+   "text": "Then follow up, blamelessly, with fixes that actually landed: a CI guard, an alert, a runbook. And quantify it. Zero repeats in twelve months.",
+   "dur": 9.505
+  },
+  {
+   "text": "Never blame a person. Fix the system that let it happen.",
+   "dur": 3.182
+  },
+  {
+   "text": "Prepare eight to ten real stories: a system you designed, an incident you led, a migration, a performance win, and a disagreement.",
+   "dur": 8.22
+  },
+  {
+   "text": "Influencing without authority, mentoring, a real failure, pushing back on scope, and tech debt.",
+   "dur": 5.545
+  },
+  {
+   "text": "Each one can answer several different questions.",
+   "dur": 2.507
+  },
+  {
+   "text": "For influence without authority, show the tools: data, a prototype, a written RFC, and allies. And when you’re overruled, disagree, then commit.",
+   "dur": 9.277
+  },
+  {
+   "text": "Then ask good questions back. What would success look like in six months?",
+   "dur": 3.883
+  },
+  {
+   "text": "How are technical decisions made here? Curiosity signals seniority.",
+   "dur": 4.056
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "They test scope and influence.",
+   "dur": 1.567
+  },
+  {
+   "text": "Tell every story with STAR plus.",
+   "dur": 1.815
+  },
+  {
+   "text": "Say I for what you did.",
+   "dur": 1.364
+  },
+  {
+   "text": "Put numbers on the stakes and the results.",
+   "dur": 2.096
+  },
+  {
+   "text": "Mitigate before you diagnose.",
+   "dur": 1.767
+  },
+  {
+   "text": "And build a bank of stories, including a real failure.",
+   "dur": 2.942
+  },
+  {
+   "text": "Now try it yourself: open the STAR story builder on The Java Loom, load the weak story, and fix it until every check passes.",
+   "dur": 7.923
+  }
+ ]
+}

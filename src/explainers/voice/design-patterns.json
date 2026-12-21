@@ -1,0 +1,258 @@
+{
+ "src": "/explainers/design-patterns/voice.mp3?v=0dad7cc629",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Design patterns in Java and Spring, explained from zero.",
+   "dur": 3.702
+  },
+  {
+   "text": "Which patterns really show up in senior codebases, which ones Spring already gives you, and when not to use one.",
+   "dur": 6.424
+  },
+  {
+   "text": "Carving wood gives you exactly one shape. To change it, you start over. LEGO uses standard connectors, so you can swap pieces without breaking the model. Patterns are those connectors.",
+   "dur": 11.407
+  },
+  {
+   "text": "Strategy: interchangeable pieces that fit the same slot, like pay by card or pay by PayPal.",
+   "dur": 6.298
+  },
+  {
+   "text": "Decorator: a layer on top of a piece, without changing it. Add tax on top of the base price.",
+   "dur": 5.667
+  },
+  {
+   "text": "Template method: a fixed sequence with one slot you fill in.",
+   "dur": 3.349
+  },
+  {
+   "text": "Proxy: a stand-in that adds behaviour, then passes the call on.",
+   "dur": 3.844
+  },
+  {
+   "text": "And observer: tell me when this happens.",
+   "dur": 2.049
+  },
+  {
+   "text": "Interviewers don’t want definitions. They want to hear you choose a pattern because it makes a specific change cheaper.",
+   "dur": 6.306
+  },
+  {
+   "text": "Spring is full of patterns already.",
+   "dur": 1.778
+  },
+  {
+   "text": "Transactional and cacheable work through proxies.",
+   "dur": 2.703
+  },
+  {
+   "text": "JdbcTemplate and TransactionTemplate are template methods.",
+   "dur": 4.134
+  },
+  {
+   "text": "The bean factory and your bean methods are factories.",
+   "dur": 2.819
+  },
+  {
+   "text": "Beans are singletons by default, managed by the container, not static fields.",
+   "dur": 5.113
+  },
+  {
+   "text": "Password encoders and transaction managers are strategies.",
+   "dur": 3.628
+  },
+  {
+   "text": "Application events are the observer pattern.",
+   "dur": 2.543
+  },
+  {
+   "text": "The servlet filter chain is a chain of responsibility,",
+   "dur": 3.115
+  },
+  {
+   "text": "and the DispatcherServlet is a front controller.",
+   "dur": 2.477
+  },
+  {
+   "text": "The senior skill is to recognise them, and not build them again yourself.",
+   "dur": 4.164
+  },
+  {
+   "text": "The senior favourite is strategy through dependency injection.",
+   "dur": 3.564
+  },
+  {
+   "text": "One interface. Each gateway says which payment method it supports, and how to charge.",
+   "dur": 5.086
+  },
+  {
+   "text": "Each implementation is just a Spring component.",
+   "dur": 2.863
+  },
+  {
+   "text": "Spring injects a list of every gateway it found,",
+   "dur": 2.498
+  },
+  {
+   "text": "and the service turns it into an immutable map, keyed by payment method.",
+   "dur": 3.893
+  },
+  {
+   "text": "Paying is one lookup, with a clear error for an unsupported method.",
+   "dur": 3.872
+  },
+  {
+   "text": "Adding PayPal, or anything else, means adding one class. No giant switch to edit. That’s the open-closed principle in practice.",
+   "dur": 8.098
+  },
+  {
+   "text": "And each strategy is small enough to test on its own.",
+   "dur": 3.027
+  },
+  {
+   "text": "A decorator wraps an object to add behaviour, while keeping the same interface.",
+   "dur": 4.506
+  },
+  {
+   "text": "A price request enters the tax decorator, which asks the promotion decorator, which asks the base calculator.",
+   "dur": 6.742
+  },
+  {
+   "text": "You compose them in one bean method. The order is business logic: here, tax is charged on the discounted price.",
+   "dur": 7.178
+  },
+  {
+   "text": "The same trick adds caching, metrics or retries around any service.",
+   "dur": 4.097
+  },
+  {
+   "text": "The alternative is a subclass for every combination, and that explodes fast.",
+   "dur": 4.493
+  },
+  {
+   "text": "Spring uses decorators too, when post-processors wrap your beans.",
+   "dur": 3.984
+  },
+  {
+   "text": "SOLID, in plain words.",
+   "dur": 1.467
+  },
+  {
+   "text": "Single responsibility: one reason to change, meaning one group of people asking for changes. Not one method per class.",
+   "dur": 7.959
+  },
+  {
+   "text": "Open-closed: add behaviour by adding code, not by editing code that works.",
+   "dur": 4.732
+  },
+  {
+   "text": "Liskov: a subtype keeps its parent’s promises. A square that extends rectangle breaks them.",
+   "dur": 5.671
+  },
+  {
+   "text": "Interface segregation: small role interfaces, like Spring Data’s repository family.",
+   "dur": 5.797
+  },
+  {
+   "text": "Dependency inversion: depend on abstractions your domain owns. Those are ports.",
+   "dur": 4.786
+  },
+  {
+   "text": "And be pragmatic. Apply it where change is likely, and don’t add an interface just in case you might need it.",
+   "dur": 6.193
+  },
+  {
+   "text": "Hexagonal architecture puts your business logic in the middle, with no knowledge of HTTP, Kafka or JPA.",
+   "dur": 7.71
+  },
+  {
+   "text": "Driving adapters, like a REST controller or a Kafka listener, turn the outside world into use-case calls.",
+   "dur": 6.404
+  },
+  {
+   "text": "Driven adapters implement the ports the domain declares, like a JPA repository or a payment provider.",
+   "dur": 6.766
+  },
+  {
+   "text": "Every dependency points inwards. Nothing in the middle imports an adapter.",
+   "dur": 4.305
+  },
+  {
+   "text": "So you can test the core without Spring, and enforce the direction with ArchUnit.",
+   "dur": 4.302
+  },
+  {
+   "text": "The cost is mapping layers and indirection. Use it for complex domains, not for a small CRUD service.",
+   "dur": 6.413
+  },
+  {
+   "text": "And package by feature, like order and payment, rather than by layer.",
+   "dur": 3.811
+  },
+  {
+   "text": "A typical case. A shipping service grew a switch with one branch per carrier.",
+   "dur": 4.303
+  },
+  {
+   "text": "DHL, UPS and FedEx, each sixty or seventy lines of auth, requests and mapping,",
+   "dur": 6.118
+  },
+  {
+   "text": "and the same switch was repeated in track and cancel. Every new carrier meant editing three central classes, retesting every carrier, and merge conflicts between teams.",
+   "dur": 10.081
+  },
+  {
+   "text": "The fix. One carrier gateway interface, and one Spring component per carrier.",
+   "dur": 4.573
+  },
+  {
+   "text": "Spring injects them all, and the service builds an immutable map by carrier.",
+   "dur": 4.267
+  },
+  {
+   "text": "Retries and metrics are added once, with a decorator or an aspect.",
+   "dur": 4.146
+  },
+  {
+   "text": "Now adding a carrier is one new class and its tests. Nothing that already works has to change.",
+   "dur": 5.486
+  },
+  {
+   "text": "But if there are only two cases that never change, a switch or a sealed type is simpler.",
+   "dur": 4.77
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "Spring already ships most patterns.",
+   "dur": 1.812
+  },
+  {
+   "text": "Strategy through dependency injection replaces a growing switch.",
+   "dur": 4.053
+  },
+  {
+   "text": "Decorators layer behaviour, in an order that matters.",
+   "dur": 2.964
+  },
+  {
+   "text": "Prefer composition over inheritance.",
+   "dur": 2.206
+  },
+  {
+   "text": "Hexagonal keeps the domain in the middle.",
+   "dur": 2.129
+  },
+  {
+   "text": "And patterns solve problems. They aren’t goals.",
+   "dur": 2.58
+  },
+  {
+   "text": "Now try it yourself: open the decorator and strategy lab on The Java Loom, stack decorators in a different order, and watch the price change.",
+   "dur": 8.756
+  }
+ ]
+}
