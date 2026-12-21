@@ -1,0 +1,194 @@
+{
+ "src": "/explainers/garbage-collection/voice.mp3?v=22ccabdbc9",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Garbage collection, explained from zero.",
+   "dur": 2.425
+  },
+  {
+   "text": "How the JVM decides what’s garbage, why pauses happen, how to pick a collector, and how to hunt a leak.",
+   "dur": 6.452
+  },
+  {
+   "text": "The garbage collector answers one question: which objects can your program still reach?",
+   "dur": 4.936
+  },
+  {
+   "text": "It starts from the **GC roots**: local variables on thread stacks, and static fields.",
+   "dur": 4.981
+  },
+  {
+   "text": "Then it follows every reference. Order, Cart, Item and Config are reachable, so they’re kept.",
+   "dur": 5.646
+  },
+  {
+   "text": "These two point at each other, but nothing reachable points at them. They’re garbage. Java traces from roots; it doesn’t count references, so cycles are no problem.",
+   "dur": 9.982
+  },
+  {
+   "text": "That’s also why setting a field to null only helps if it was the last path to the object.",
+   "dur": 5.008
+  },
+  {
+   "text": "Most objects die young. A request DTO lives for a few milliseconds. So the heap is split by age.",
+   "dur": 6.671
+  },
+  {
+   "text": "New objects go into **Eden**. Allocating one is just a pointer bump: nanoseconds, no lock.",
+   "dur": 5.877
+  },
+  {
+   "text": "When Eden fills, a **young GC** runs. Nearly everything there is already dead, and dead objects cost nothing: Eden is simply reset.",
+   "dur": 8.495
+  },
+  {
+   "text": "The few survivors are copied to a **survivor space**, and their age goes up by one.",
+   "dur": 4.421
+  },
+  {
+   "text": "Survive enough young GCs and an object is **promoted** to the old generation, which is collected rarely, at greater cost.",
+   "dur": 7.664
+  },
+  {
+   "text": "So a young GC costs what’s alive, not what’s garbage.",
+   "dur": 3.372
+  },
+  {
+   "text": "Some GC work freezes every application thread. That’s a **stop-the-world** pause.",
+   "dur": 4.908
+  },
+  {
+   "text": "With a stop-the-world collector, your threads run, then everything stops while the GC works, then they carry on. A long pause is a latency spike.",
+   "dur": 9.054
+  },
+  {
+   "text": "Modern collectors do most of the work **concurrently**, while your threads keep running.",
+   "dur": 4.23
+  },
+  {
+   "text": "The pauses that remain are tiny: just enough to scan the roots and switch phases.",
+   "dur": 4.606
+  },
+  {
+   "text": "Every collector trades **latency**, **throughput** and **footprint**. You usually get to pick two.",
+   "dur": 4.921
+  },
+  {
+   "text": "Which collector? Start from your goal, not from flags.",
+   "dur": 2.873
+  },
+  {
+   "text": "**Parallel** stops the world but uses every core to finish fast. Best raw throughput, so it suits batch jobs.",
+   "dur": 6.519
+  },
+  {
+   "text": "**G1** is the default. It splits the heap into regions, marks concurrently, and aims for a pause goal: 200 milliseconds by default.",
+   "dur": 8.894
+  },
+  {
+   "text": "**ZGC** moves objects while your code runs, using load barriers. Pauses stay under a millisecond, whatever the heap size, and it’s generational by default since JDK 23.",
+   "dur": 11.916
+  },
+  {
+   "text": "And in a tiny container, under two CPUs, the JVM quietly picks **Serial**. Be explicit.",
+   "dur": 6.422
+  },
+  {
+   "text": "Latency, ZGC. Throughput, Parallel. Not sure? G1.",
+   "dur": 3.911
+  },
+  {
+   "text": "A closer look at G1. The heap is a grid of equal **regions**, a few megabytes each.",
+   "dur": 5.552
+  },
+  {
+   "text": "Any region can be Eden, survivor or old. A young GC evacuates the Eden regions.",
+   "dur": 5.729
+  },
+  {
+   "text": "When the old generation passes a threshold, G1 marks it concurrently, then runs **mixed** collections that clean the old regions with the most garbage first. Hence the name: Garbage First.",
+   "dur": 11.793
+  },
+  {
+   "text": "An object of half a region or more is **humongous**: it goes straight into old regions. Remember that. It comes back in a minute.",
+   "dur": 7.506
+  },
+  {
+   "text": "High heap usage isn’t a leak. Objects pile up, a GC clears them, and what’s left after each GC stays flat.",
+   "dur": 7.566
+  },
+  {
+   "text": "A leak is when that **floor** keeps rising: the heap *after* each GC climbs, because something still holds references.",
+   "dur": 6.968
+  },
+  {
+   "text": "To hunt it, take a class histogram twice, minutes apart, and see which classes grow.",
+   "dur": 4.856
+  },
+  {
+   "text": "Then take a heap dump, from a drained pod, because it pauses the JVM. Open it in Eclipse MAT and follow the dominator tree back to the GC root holding it.",
+   "dur": 10.39
+  },
+  {
+   "text": "The usual suspects: unbounded static maps, listeners never removed, ThreadLocals on pooled threads, and metric tags with user IDs.",
+   "dur": 9.013
+  },
+  {
+   "text": "A real incident. A pricing API on G1, with an 8 GB heap, answers in 40 milliseconds. But every few minutes, p99 jumps to 900.",
+   "dur": 11.045
+  },
+  {
+   "text": "The GC log lines up exactly: a **Full GC**, 860 milliseconds. In G1, a Full GC means it fell behind. Treat it as an incident.",
+   "dur": 10.791
+  },
+  {
+   "text": "Why? Each request builds a 12 megabyte byte array. With 4 megabyte regions, that’s humongous: it goes straight into old regions.",
+   "dur": 8.556
+  },
+  {
+   "text": "Old gen fills faster than concurrent marking can clean it. G1 runs out of free regions, and falls back to a slow full compaction.",
+   "dur": 8.578
+  },
+  {
+   "text": "The fix: stream the report to the response instead of buffering it. As a safety net, raise the region size to 16 megabytes.",
+   "dur": 7.936
+  },
+  {
+   "text": "Full GCs gone, and p99 back to 60 milliseconds. Read the GC log before you touch a flag.",
+   "dur": 7.006
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "An object is alive if it’s reachable from a GC root. Cycles of garbage are collected fine.",
+   "dur": 5.999
+  },
+  {
+   "text": "Most objects die young, so young collections are cheap.",
+   "dur": 3.023
+  },
+  {
+   "text": "Stop-the-world pauses freeze your threads. Concurrent collectors do the work alongside them.",
+   "dur": 5.136
+  },
+  {
+   "text": "Latency, ZGC. Throughput, Parallel. Not sure, G1.",
+   "dur": 4.043
+  },
+  {
+   "text": "A leak is when the heap after each GC keeps rising. Histogram, heap dump, dominator tree.",
+   "dur": 6.071
+  },
+  {
+   "text": "A Full GC in G1 means it fell behind. Read the log, and cut allocation before adding flags.",
+   "dur": 6.584
+  },
+  {
+   "text": "Now try it yourself: open the GC playground on The Java Loom, and follow objects from Eden all the way to the old generation.",
+   "dur": 8.199
+  }
+ ]
+}

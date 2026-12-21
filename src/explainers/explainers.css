@@ -208,7 +208,7 @@
 .ex-text.tone-spring { color: #86d05a; background: none; }
 .ex-text.tone-a { color: #fb923c; background: none; }
 .ex-text.tone-b { color: #c084fc; background: none; }
-.ex-text.tone-ghost { color: #8da0b8; background: none; }
+.ex-text.tone-ghost { color: #8da0b8; background: none; border-color: transparent; }
 .ex-panel.tone-a { border-color: #fb923c; background: rgba(251, 146, 60, 0.05); }
 .ex-panel.tone-b { border-color: #c084fc; background: rgba(192, 132, 252, 0.05); }
 .ex-panel.tone-java { border-color: #f59e0b; background: rgba(245, 158, 11, 0.05); }

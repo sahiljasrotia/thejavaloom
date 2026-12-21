@@ -1,0 +1,166 @@
+{
+ "src": "/explainers/lists-deques-queues/voice.mp3?v=24d246d7d4",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Lists, deques and priority queues, explained from zero.",
+   "dur": 3.29
+  },
+  {
+   "text": "Four structures, four pictures, and one export job that took forty minutes for no reason.",
+   "dur": 5.315
+  },
+  {
+   "text": "An ArrayList is a bookshelf: an array with spare room. Size is how many books, capacity is how many slots.",
+   "dur": 6.67
+  },
+  {
+   "text": "Book number four is exactly four slots from the left. Get and set are O(1).",
+   "dur": 4.853
+  },
+  {
+   "text": "But add at the front, and every book shifts one slot to the right. That’s O(n), even if one fast `System.arraycopy` does it.",
+   "dur": 7.846
+  },
+  {
+   "text": "When the shelf is full, it gets one 50% bigger and moves everything. That’s rare, so adding at the end is still O(1) on average.",
+   "dur": 8.487
+  },
+  {
+   "text": "And if you know the count up front, pre-size it and skip the copies.",
+   "dur": 3.555
+  },
+  {
+   "text": "A LinkedList is a treasure hunt. Each node holds your item, plus pointers to the next and the previous clue.",
+   "dur": 6.183
+  },
+  {
+   "text": "To reach element three, you follow the clues from the start, one by one. Each clue is somewhere random in memory, so the cache can’t help.",
+   "dur": 8.227
+  },
+  {
+   "text": "And each element costs a whole 24-byte node, against a 4-byte slot in an ArrayList: six times the overhead, and more objects for the GC to trace.",
+   "dur": 9.832
+  },
+  {
+   "text": "Insert is O(1) only if you’re already standing at the spot. `add(i, x)` has to walk there first.",
+   "dur": 6.318
+  },
+  {
+   "text": "For stacks and queues, use ArrayDeque. It’s a round table: a circular array with a head and a tail.",
+   "dur": 5.883
+  },
+  {
+   "text": "**Offer** writes at the tail. **Poll** reads at the head. Nobody shuffles seats; only the two indices move.",
+   "dur": 6.147
+  },
+  {
+   "text": "When the tail reaches the end of the array, it wraps around to the start. All four end operations are O(1).",
+   "dur": 6.455
+  },
+  {
+   "text": "It beats LinkedList as a queue, and the old Stack class as a stack.",
+   "dur": 3.629
+  },
+  {
+   "text": "Two rules: no nulls, because null is how poll says the queue is empty. And it’s not thread-safe.",
+   "dur": 5.835
+  },
+  {
+   "text": "A PriorityQueue is a tournament bracket, stored in an array. The smallest item always sits on top.",
+   "dur": 6.002
+  },
+  {
+   "text": "Offer three. It goes into the next free slot at the end: index five.",
+   "dur": 4.292
+  },
+  {
+   "text": "Smaller than its parent, nine? Swap. That’s a **sift up**.",
+   "dur": 3.171
+  },
+  {
+   "text": "Smaller than five? Swap again. Three reaches the top, after at most log n swaps.",
+   "dur": 5.408
+  },
+  {
+   "text": "Poll takes the top, moves the last element up, and sifts it down. Also log n. Peek is O(1).",
+   "dur": 6.145
+  },
+  {
+   "text": "One trap: iterating a PriorityQueue isn’t sorted. It just walks the array. For order, poll repeatedly.",
+   "dur": 6.561
+  },
+  {
+   "text": "A classic interview question: find the ten largest values out of a hundred million.",
+   "dur": 4.865
+  },
+  {
+   "text": "Don’t sort them all. Keep a min-heap of size ten, ordered by amount.",
+   "dur": 3.981
+  },
+  {
+   "text": "Offer each value. If the heap grows past ten, poll: that drops the smallest of the eleven.",
+   "dur": 5.722
+  },
+  {
+   "text": "So the heap always holds the ten largest seen so far, and its top is the one to beat.",
+   "dur": 5.077
+  },
+  {
+   "text": "Time, n log k. Memory, just ten items.",
+   "dur": 2.917
+  },
+  {
+   "text": "A real incident. A nightly export of four hundred thousand orders spends forty minutes on CPU, before writing a single byte.",
+   "dur": 8.356
+  },
+  {
+   "text": "The profiler says 85 percent of that is `System.arraycopy`, called from `ArrayList.remove`.",
+   "dur": 6.205
+  },
+  {
+   "text": "Removing by index inside a loop shifts the whole tail, every time. Thousands of removals, times thousands of shifts: quadratic.",
+   "dur": 8.35
+  },
+  {
+   "text": "Someone had already tried LinkedList, since removal is O(1). But `get(i)` became O(n), so the loop stayed quadratic, with cache misses on top.",
+   "dur": 8.911
+  },
+  {
+   "text": "The fix: one call to `removeIf`. It compacts the survivors in a single pass. Forty minutes became 0.3 seconds.",
+   "dur": 8.131
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "ArrayList: O(1) get, it grows by half when full, so pre-size it.",
+   "dur": 4.065
+  },
+  {
+   "text": "LinkedList: O(n) get, and 24 bytes a node. Rarely the right choice.",
+   "dur": 4.636
+  },
+  {
+   "text": "ArrayDeque is a ring buffer, and your default stack and queue.",
+   "dur": 3.182
+  },
+  {
+   "text": "PriorityQueue is a heap: log n offer and poll, and its iteration isn’t sorted.",
+   "dur": 4.945
+  },
+  {
+   "text": "For top K, keep a min-heap of size K.",
+   "dur": 2.458
+  },
+  {
+   "text": "Removing by index in a loop is quadratic. Use removeIf.",
+   "dur": 3.659
+  },
+  {
+   "text": "Now try it yourself: open the lists and queues lab on The Java Loom, and grow, walk, wrap and sift each structure.",
+   "dur": 7.083
+  }
+ ]
+}

@@ -1,0 +1,154 @@
+{
+ "src": "/explainers/concurrent-collections/voice.mp3?v=0510b89584",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Concurrent collections, explained from zero.",
+   "dur": 2.571
+  },
+  {
+   "text": "Four ways to share a collection between threads, and the race that hides between two thread-safe calls.",
+   "dur": 5.669
+  },
+  {
+   "text": "There are four ways to share a collection between threads. Picture an office whiteboard.",
+   "dur": 4.54
+  },
+  {
+   "text": "A **synchronized wrapper** has one marker for the whole office. It’s safe, but everyone queues for it.",
+   "dur": 5.579
+  },
+  {
+   "text": "**ConcurrentHashMap** has a marker per column. Writers in different columns don’t wait for each other, and reading needs no marker at all.",
+   "dur": 8.002
+  },
+  {
+   "text": "**Copy-on-write**: nobody writes on the board. You photocopy it, edit the copy, and swap it in.",
+   "dur": 5.471
+  },
+  {
+   "text": "And a **blocking queue** is an in-tray: producers drop work in, consumers take it out.",
+   "dur": 4.931
+  },
+  {
+   "text": "The bug interviewers want you to spot: a get, then a put, on a ConcurrentHashMap.",
+   "dur": 4.821
+  },
+  {
+   "text": "Both threads read 41. Both write 42. Each call was thread-safe, but the pair wasn’t. One increment is gone, with no exception and no log line.",
+   "dur": 9.847
+  },
+  {
+   "text": "Use one atomic call instead: `merge`. It reads, modifies and writes under the bin’s lock.",
+   "dur": 5.933
+  },
+  {
+   "text": "T2 waits for T1, sees 42, and writes 43.",
+   "dur": 3.761
+  },
+  {
+   "text": "Same idea everywhere: `computeIfAbsent` and `putIfAbsent`, never check-then-act.",
+   "dur": 4.991
+  },
+  {
+   "text": "Now a subtler problem: one hot key. If most requests update the same route, every merge queues on that one bin’s lock.",
+   "dur": 7.621
+  },
+  {
+   "text": "Make the value a **LongAdder**. It spreads increments across several cells, so threads rarely collide. You read the total with `sum`.",
+   "dur": 7.688
+  },
+  {
+   "text": "`computeIfAbsent` finds the existing adder without locking, and the increment touches only one cell. Correct, and no queue.",
+   "dur": 7.625
+  },
+  {
+   "text": "A CopyOnWriteArrayList never changes its array. Every write copies the whole thing, then swaps the new array in with a volatile write.",
+   "dur": 8.131
+  },
+  {
+   "text": "Readers never lock, and never throw. An iterator walks the array as it was when it started: a snapshot.",
+   "dur": 6.162
+  },
+  {
+   "text": "Perfect for listener lists and routing tables, read constantly and changed rarely. Terrible for anything written often: every write is O(n).",
+   "dur": 8.795
+  },
+  {
+   "text": "To hand work between threads, use a BlockingQueue. Producers put, consumers take.",
+   "dur": 4.829
+  },
+  {
+   "text": "Being bounded is the point. When the tray is full, the producer waits, or gives up after a timeout and sheds load. That’s back-pressure.",
+   "dur": 7.884
+  },
+  {
+   "text": "Careful: LinkedBlockingQueue is unbounded by default, and so is the queue behind newFixedThreadPool. Overload hides there until the heap fills.",
+   "dur": 8.965
+  },
+  {
+   "text": "Always pass a capacity, and use `offer` with a timeout.",
+   "dur": 3.042
+  },
+  {
+   "text": "What if the collection changes while you iterate? There are three contracts.",
+   "dur": 3.842
+  },
+  {
+   "text": "**Fail-fast**: ArrayList and HashMap throw ConcurrentModificationException. It’s best effort only, so never rely on it.",
+   "dur": 8.054
+  },
+  {
+   "text": "**Weakly consistent**: concurrent collections never throw, and may or may not show changes made during the loop.",
+   "dur": 6.413
+  },
+  {
+   "text": "**Snapshot**: copy-on-write collections iterate the array as it was. Fully consistent, but it never sees later writes.",
+   "dur": 7.156
+  },
+  {
+   "text": "Put together, that’s a real incident. A gateway counted requests per route with a get and a put. The dashboard showed 8 percent fewer requests than the load balancer.",
+   "dur": 10.053
+  },
+  {
+   "text": "`merge` fixed the numbers, but p99 rose: the top route took 60 percent of the traffic, and every request queued on one bin.",
+   "dur": 8.144
+  },
+  {
+   "text": "LongAdder values fixed both: correct, and contention-free. In real code, a Micrometer counter does this for you.",
+   "dur": 7.29
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "Two thread-safe calls aren’t one. Use merge, compute or computeIfAbsent.",
+   "dur": 4.593
+  },
+  {
+   "text": "For a hot counter, use LongAdder values, or a Micrometer counter.",
+   "dur": 4.227
+  },
+  {
+   "text": "A synchronized wrapper has one lock, and you must hold it while you iterate.",
+   "dur": 4.068
+  },
+  {
+   "text": "Copy-on-write is for read-mostly data, with snapshot iterators.",
+   "dur": 3.965
+  },
+  {
+   "text": "Blocking queues: always bounded, and offer with a timeout.",
+   "dur": 3.297
+  },
+  {
+   "text": "Iterators are fail-fast, weakly consistent, or snapshots.",
+   "dur": 3.723
+  },
+  {
+   "text": "Now try it yourself: open the concurrent collections lab on The Java Loom, and count the lost updates for each strategy.",
+   "dur": 7.313
+  }
+ ]
+}

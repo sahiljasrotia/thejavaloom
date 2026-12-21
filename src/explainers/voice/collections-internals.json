@@ -1,0 +1,158 @@
+{
+ "src": "/explainers/collections-internals/voice.mp3?v=afe9566040",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Java collections internals, explained from zero.",
+   "dur": 3.028
+  },
+  {
+   "text": "What a HashMap does on every put, when it resizes, why buckets turn into trees, and why ArrayList beats LinkedList.",
+   "dur": 7.018
+  },
+  {
+   "text": "A HashMap is a cloakroom with numbered hooks: an array of buckets.",
+   "dur": 3.631
+  },
+  {
+   "text": "On put, it first takes the key’s hashCode, and mixes the high bits into the low ones.",
+   "dur": 4.767
+  },
+  {
+   "text": "Then it masks that with the table size minus one. The size is always a power of two, so the mask is a cheap modulo. That’s the bucket.",
+   "dur": 8.797
+  },
+  {
+   "text": "An empty bucket? The entry goes straight in: one array write.",
+   "dur": 3.413
+  },
+  {
+   "text": "Another key on the same hook is a **collision**. Entries hang one behind the other, and a lookup checks each one with `equals`.",
+   "dur": 6.896
+  },
+  {
+   "text": "A table can’t fill up forever. When the size passes capacity times 0.75, the **load factor**, it doubles.",
+   "dur": 7.788
+  },
+  {
+   "text": "Eight buckets times 0.75 is six. The seventh entry triggers a resize to sixteen.",
+   "dur": 6.459
+  },
+  {
+   "text": "No rehashing needed. One extra bit of each hash decides: the entry either stays at index i, or moves to i plus the old capacity.",
+   "dur": 9.009
+  },
+  {
+   "text": "Each resize touches every entry. If you know the size up front, pre-size the map with `HashMap.newHashMap`.",
+   "dur": 7.196
+  },
+  {
+   "text": "Collisions are normal, and short chains are cheap. But what if one bucket gets crowded?",
+   "dur": 4.895
+  },
+  {
+   "text": "Once a bucket holds **eight** entries, Java turns it into a red-black **tree**. A lookup goes from a list scan to log n.",
+   "dur": 6.994
+  },
+  {
+   "text": "Only if the table already has 64 buckets or more. A smaller table just resizes instead, which usually splits the chain.",
+   "dur": 7.981
+  },
+  {
+   "text": "It’s a defence against bad hashCodes, and against attackers who send keys that all collide. Shrink back to six, and it becomes a list again.",
+   "dur": 8.568
+  },
+  {
+   "text": "Lists. An ArrayList keeps its elements side by side, in one array.",
+   "dur": 3.967
+  },
+  {
+   "text": "The CPU loves that: reading one element pulls its neighbours into the cache. Get by index is O(1).",
+   "dur": 6.618
+  },
+  {
+   "text": "When the array is full, it grows by half and copies everything over. Spread across all the adds, that’s still O(1) each.",
+   "dur": 7.22
+  },
+  {
+   "text": "A LinkedList scatters its nodes around the heap, each with extra pointers. Every step is a pointer chase, and often a cache miss.",
+   "dur": 7.638
+  },
+  {
+   "text": "So even inserting in the middle is usually faster with an ArrayList. Default to ArrayList, and to ArrayDeque for queues and stacks.",
+   "dur": 7.904
+  },
+  {
+   "text": "Change an ArrayList or a HashMap while you’re looping over it, and the iterator notices.",
+   "dur": 4.847
+  },
+  {
+   "text": "Each collection counts its structural changes. The iterator checks that count on every step, and throws `ConcurrentModificationException`.",
+   "dur": 8.224
+  },
+  {
+   "text": "Use `removeIf`, or the iterator’s own remove. Concurrent collections never throw; they iterate over a weakly consistent view instead.",
+   "dur": 8.447
+  },
+  {
+   "text": "And immutability: `List.of` is truly unmodifiable, and rejects nulls.",
+   "dur": 4.871
+  },
+  {
+   "text": "`Collections.unmodifiableList` is only a read-only view. Change the original list, and the view changes too.",
+   "dur": 7.4
+  },
+  {
+   "text": "A real incident. A permissions service gets slower every week, and sixty percent of its CPU is inside HashMap.get.",
+   "dur": 8.318
+  },
+  {
+   "text": "The key’s hashCode only used the length of the resource name. Two hundred thousand keys shared about twenty hash values.",
+   "dur": 7.18
+  },
+  {
+   "text": "So thousands of entries piled into the same few buckets. Even as trees, the keys weren’t Comparable and shared a hash, so lookups searched almost everything.",
+   "dur": 9.457
+  },
+  {
+   "text": "The fix: make the key a **record**. It generates equals and hashCode from both fields, and it’s immutable.",
+   "dur": 6.22
+  },
+  {
+   "text": "And the map grew forever, so it became a bounded Caffeine cache. CPU in lookups fell from sixty percent to under two.",
+   "dur": 7.3
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "The bucket is the spread hash, masked by the table size minus one.",
+   "dur": 3.952
+  },
+  {
+   "text": "It doubles past seventy-five percent full, so pre-size it when you know the count.",
+   "dur": 4.514
+  },
+  {
+   "text": "Eight or more entries in a bucket, in a table of at least sixty-four, become a tree.",
+   "dur": 4.853
+  },
+  {
+   "text": "ArrayList beats LinkedList, thanks to memory locality.",
+   "dur": 3.299
+  },
+  {
+   "text": "Don’t modify a collection while you iterate it. Use removeIf.",
+   "dur": 3.567
+  },
+  {
+   "text": "Keys must be immutable, with good equals and hashCode. Records do both.",
+   "dur": 4.413
+  },
+  {
+   "text": "Now try it yourself: open the HashMap playground on The Java Loom, force some collisions, and watch it resize and treeify.",
+   "dur": 7.719
+  }
+ ]
+}

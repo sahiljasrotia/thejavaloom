@@ -1,0 +1,198 @@
+{
+ "src": "/explainers/jvm-architecture-memory/voice.mp3?v=c191a66fa1",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "JVM architecture and memory, explained from zero.",
+   "dur": 3.534
+  },
+  {
+   "text": "We’ll map where your data lives, how each area fails, and why a pod with a healthy heap still gets killed.",
+   "dur": 5.889
+  },
+  {
+   "text": "Think of the JVM as a restaurant kitchen. Four parts matter.",
+   "dur": 3.89
+  },
+  {
+   "text": "**Class loaders** are the delivery entrance. Recipes, your `.class` files, arrive, get checked, and are filed away in **Metaspace**.",
+   "dur": 7.566
+  },
+  {
+   "text": "The **heap** is the shared cold room where every object lives. The garbage collector throws out what nobody will use again.",
+   "dur": 7.135
+  },
+  {
+   "text": "Each thread is a cook with a small workbench of its own: its **stack**. It holds local variables, and pointers into the cold room.",
+   "dur": 7.419
+  },
+  {
+   "text": "And the **JIT compiler** is the head chef. It watches which recipes are ordered most, and turns them into fast machine code.",
+   "dur": 7.705
+  },
+  {
+   "text": "Where does data live? Take this method.",
+   "dur": 2.209
+  },
+  {
+   "text": "Calling `checkout` pushes a **stack frame**. The local `count` lives right inside that frame.",
+   "dur": 4.919
+  },
+  {
+   "text": "`new Order` creates the object on the **heap**. The frame only holds a reference to it.",
+   "dur": 4.559
+  },
+  {
+   "text": "Calling `save` pushes another frame on top. When it returns, that frame pops off and its locals are gone, instantly, with no garbage collector involved.",
+   "dur": 9.606
+  },
+  {
+   "text": "The Order object outlives the frame, for as long as something still points to it. Cleaning it up is the GC’s job.",
+   "dur": 6.724
+  },
+  {
+   "text": "The heap isn’t the only memory a JVM uses, and each area fails in its own way.",
+   "dur": 5.456
+  },
+  {
+   "text": "The heap holds objects. Fill it, and you get `OutOfMemoryError: Java heap space`.",
+   "dur": 4.825
+  },
+  {
+   "text": "**Metaspace** holds class metadata, outside the heap. A class loader that can’t be freed, often after redeploys, leaks it until you hit a Metaspace out-of-memory error.",
+   "dur": 10.549
+  },
+  {
+   "text": "The **code cache** holds JIT-compiled code. If it fills up, the JIT stops compiling and everything gets slower.",
+   "dur": 7.693
+  },
+  {
+   "text": "Every thread reserves about a megabyte of stack. Recurse too deep and you get `StackOverflowError`. Start too many threads and native memory runs out.",
+   "dur": 8.968
+  },
+  {
+   "text": "And direct buffers, used by NIO and Netty, live off the heap too.",
+   "dur": 4.168
+  },
+  {
+   "text": "How does a class get in? Three steps.",
+   "dur": 2.059
+  },
+  {
+   "text": "**Load**: find the bytes and create a `Class` object.",
+   "dur": 2.663
+  },
+  {
+   "text": "**Link**: check the bytecode is safe, give static fields their default values, and resolve references lazily.",
+   "dur": 6.591
+  },
+  {
+   "text": "**Initialise**: run the static initialisers, exactly once and thread-safely. That’s why the holder-class singleton works.",
+   "dur": 7.562
+  },
+  {
+   "text": "Loaders ask their parent first: application, then platform, then bootstrap. So nobody can sneak in a fake `java.lang.String`.",
+   "dur": 8.513
+  },
+  {
+   "text": "Tomcat and Spring Boot’s fat jar bend this rule on purpose, to load per-app and nested jars.",
+   "dur": 5.625
+  },
+  {
+   "text": "Your code starts out interpreted: slow, but it runs immediately and collects a profile.",
+   "dur": 5.256
+  },
+  {
+   "text": "Methods that get hot are compiled by **C1**: a quick compile with light optimisation.",
+   "dur": 5.402
+  },
+  {
+   "text": "The hottest code is compiled again by **C2**, which uses the profile to optimise aggressively.",
+   "dur": 5.693
+  },
+  {
+   "text": "It inlines small methods, and with **escape analysis**, an object that never leaves a method may never be allocated on the heap at all.",
+   "dur": 7.859
+  },
+  {
+   "text": "These optimisations are bets. If an assumption breaks, the JVM **deoptimises** and falls back to slower code.",
+   "dur": 7.251
+  },
+  {
+   "text": "That’s why the first minutes after a deploy are slower: the JIT is still warming up. CDS and CRaC help with startup.",
+   "dur": 7.946
+  },
+  {
+   "text": "How big is an object? Even an empty `new Object()` takes 16 bytes.",
+   "dur": 4.16
+  },
+  {
+   "text": "An 8-byte mark word holds the hash, the lock state and the GC age. Then a 4-byte compressed pointer to its class, and padding to a multiple of 8.",
+   "dur": 9.531
+  },
+  {
+   "text": "A record with two ints is 24 bytes: the 12-byte header, 8 bytes of fields, and 4 bytes of padding.",
+   "dur": 6.619
+  },
+  {
+   "text": "And above about 32 GB of heap, references stop being compressed and double in size. A 33 GB heap can hold less than a 31 GB one.",
+   "dur": 10.514
+  },
+  {
+   "text": "A real incident. An order service on Kubernetes has a 2 GiB memory limit and an 1800 megabyte heap.",
+   "dur": 7.953
+  },
+  {
+   "text": "It keeps restarting with exit code 137: OOMKilled. Yet the heap never goes above 1.3 GB, and there’s no OutOfMemoryError in the logs.",
+   "dur": 10.812
+  },
+  {
+   "text": "Exit 137 means the Linux kernel killed the process for using too much memory in total. The JVM never got a say.",
+   "dur": 8.889
+  },
+  {
+   "text": "Add it up: the heap, plus Metaspace, plus four hundred threads at a megabyte each, plus code cache and buffers. About 2.5 GB.",
+   "dur": 8.695
+  },
+  {
+   "text": "The fix: size the heap as a share of the container, about 70 percent, cap Metaspace, and bound the thread pool that kept growing.",
+   "dur": 8.187
+  },
+  {
+   "text": "To see off-heap memory, turn on Native Memory Tracking and ask `jcmd` for a summary.",
+   "dur": 5.568
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "The JVM has several memory areas: the heap, stacks, Metaspace, the code cache and direct memory.",
+   "dur": 6.603
+  },
+  {
+   "text": "Stack frames vanish when a method returns. Heap objects wait for the garbage collector.",
+   "dur": 5.099
+  },
+  {
+   "text": "Code goes from the interpreter to C1 to C2, so the first minutes after a deploy are warm-up.",
+   "dur": 5.793
+  },
+  {
+   "text": "An empty object takes 16 bytes, and heaps above about 32 GB lose compressed references.",
+   "dur": 6.388
+  },
+  {
+   "text": "Exit 137 means the kernel killed you on total memory, so look off the heap.",
+   "dur": 5.425
+  },
+  {
+   "text": "In containers, size the heap as a percentage, around 70, not as a fixed number.",
+   "dur": 5.103
+  },
+  {
+   "text": "Now try it yourself: open the container memory budget on The Java Loom, and fit everything inside the pod.",
+   "dur": 6.631
+  }
+ ]
+}
