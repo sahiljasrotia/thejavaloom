@@ -1,0 +1,230 @@
+{
+ "src": "/explainers/aws-messaging-data/voice.mp3?v=0b4167963b",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "AWS messaging and data, explained from zero.",
+   "dur": 3.431
+  },
+  {
+   "text": "Why every queue message can arrive twice, and why DynamoDB tables start from your queries.",
+   "dur": 5.679
+  },
+  {
+   "text": "Think of a sorting office.",
+   "dur": 1.286
+  },
+  {
+   "text": "SQS is a tray of parcels. A worker takes one, and it becomes invisible to others for a while: the visibility timeout.",
+   "dur": 7.913
+  },
+  {
+   "text": "If the worker deletes it, it’s gone. If the worker crashes or takes too long, it reappears for someone else. So every message can be processed more than once.",
+   "dur": 9.631
+  },
+  {
+   "text": "A parcel that comes back too many times goes to a separate shelf: the dead-letter queue.",
+   "dur": 4.85
+  },
+  {
+   "text": "SNS is a loudspeaker. One announcement is copied to every subscribed queue.",
+   "dur": 5.05
+  },
+  {
+   "text": "And DynamoDB is a wall of numbered pigeonholes. Instant by number, at any size. Slow and expensive to search.",
+   "dur": 7.847
+  },
+  {
+   "text": "A message starts visible.",
+   "dur": 1.431
+  },
+  {
+   "text": "A worker receives it, and it’s hidden while in flight.",
+   "dur": 2.738
+  },
+  {
+   "text": "Delete it after success, and it’s gone.",
+   "dur": 2.226
+  },
+  {
+   "text": "But if the visibility timeout runs out first, it becomes visible again, and another worker gets it.",
+   "dur": 5.729
+  },
+  {
+   "text": "So make the timeout longer than your worst-case processing time.",
+   "dur": 3.514
+  },
+  {
+   "text": "For long work, extend it as you go, like a heartbeat.",
+   "dur": 2.991
+  },
+  {
+   "text": "Delete only after success. Deleting first, then crashing, loses the message.",
+   "dur": 5.02
+  },
+  {
+   "text": "Always configure a dead-letter queue, and alarm on its depth.",
+   "dur": 3.487
+  },
+  {
+   "text": "FIFO queues keep order per group, but a failing message blocks its whole group. Keep group IDs narrow, like the order ID.",
+   "dur": 7.442
+  },
+  {
+   "text": "With Lambda, AWS polls the queue and hands your function a batch of up to ten messages.",
+   "dur": 5.592
+  },
+  {
+   "text": "By default, one bad message makes the whole batch visible again...",
+   "dur": 3.649
+  },
+  {
+   "text": "so the nine good ones are processed again too.",
+   "dur": 2.37
+  },
+  {
+   "text": "Instead, catch failures per message, and report only those message IDs.",
+   "dur": 4.612
+  },
+  {
+   "text": "With report batch item failures turned on, only they are retried.",
+   "dur": 3.93
+  },
+  {
+   "text": "And cap the mapping’s maximum concurrency, so a backlog can’t flood downstream systems.",
+   "dur": 5.346
+  },
+  {
+   "text": "In a Spring Boot service, an SQS listener deletes the message only if your method returns normally.",
+   "dur": 6.484
+  },
+  {
+   "text": "Which service when?",
+   "dur": 0.999
+  },
+  {
+   "text": "SQS, when one team’s workers should do a job once.",
+   "dur": 3.281
+  },
+  {
+   "text": "SNS, fanning out to one SQS queue per service, when several services need the same event. A slow consumer only delays itself.",
+   "dur": 9.306
+  },
+  {
+   "text": "EventBridge, when different consumers want different subsets of events, chosen by rules.",
+   "dur": 5.256
+  },
+  {
+   "text": "And Kinesis or Kafka, when consumers need an ordered history they can replay.",
+   "dur": 4.632
+  },
+  {
+   "text": "Remember: saving to your database and publishing are two systems. Use the outbox pattern.",
+   "dur": 5.369
+  },
+  {
+   "text": "In a relational database, you model entities, then write queries. In DynamoDB, you list the queries first.",
+   "dur": 7
+  },
+  {
+   "text": "The partition key decides which server holds the item.",
+   "dur": 3.193
+  },
+  {
+   "text": "The sort key keeps related items together, in order.",
+   "dur": 2.899
+  },
+  {
+   "text": "So “order one two three and all its lines” is a single query.",
+   "dur": 3.709
+  },
+  {
+   "text": "Choose a partition key with many values, evenly used. A key like “status pending” concentrates traffic on one hot partition.",
+   "dur": 8.172
+  },
+  {
+   "text": "Use Query, never Scan, which reads and pays for the whole table. And secondary indexes are only eventually consistent.",
+   "dur": 7.56
+  },
+  {
+   "text": "Conditional writes prevent lost updates: create only if absent, update only if the version matches, or record a message ID before doing the work.",
+   "dur": 9.483
+  },
+  {
+   "text": "Items are capped at four hundred kilobytes, so large blobs go to S3.",
+   "dur": 4.314
+  },
+  {
+   "text": "A real case. A few customers a day are charged twice. Both charges come from the same SQS message, thirty-five seconds apart.",
+   "dur": 8.829
+  },
+  {
+   "text": "During the peak, the payment provider’s p99 had risen to forty seconds.",
+   "dur": 4.673
+  },
+  {
+   "text": "And the queue’s visibility timeout was the default thirty.",
+   "dur": 3.091
+  },
+  {
+   "text": "So the message reappeared while the first worker was still waiting, and a second worker charged again.",
+   "dur": 5.509
+  },
+  {
+   "text": "Nothing was wrong with SQS. That’s at-least-once delivery, working as designed.",
+   "dur": 4.972
+  },
+  {
+   "text": "The fix, in layers. Make the payment idempotent, with a conditional write and a provider idempotency key.",
+   "dur": 6.471
+  },
+  {
+   "text": "Raise the visibility timeout to five minutes, and extend it for slow calls.",
+   "dur": 4.403
+  },
+  {
+   "text": "Bound the provider call with a ten-second timeout.",
+   "dur": 2.623
+  },
+  {
+   "text": "And add a dead-letter queue, with an alarm.",
+   "dur": 2.073
+  },
+  {
+   "text": "Zero duplicate charges since.",
+   "dur": 1.86
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "SQS is at least once, so make consumers idempotent.",
+   "dur": 3.528
+  },
+  {
+   "text": "Visibility timeout longer than processing time.",
+   "dur": 2.834
+  },
+  {
+   "text": "Always a dead-letter queue, with alarms.",
+   "dur": 2.107
+  },
+  {
+   "text": "Report batch item failures in Lambda.",
+   "dur": 2.19
+  },
+  {
+   "text": "Fan out with SNS to a queue per service.",
+   "dur": 2.598
+  },
+  {
+   "text": "And design DynamoDB keys from your queries.",
+   "dur": 3
+  },
+  {
+   "text": "Now try it yourself: open the SQS visibility playground on The Java Loom, slow a consumer down, and watch duplicates appear.",
+   "dur": 8.522
+  }
+ ]
+}

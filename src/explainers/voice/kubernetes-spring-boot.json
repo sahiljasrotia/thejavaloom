@@ -1,0 +1,210 @@
+{
+ "src": "/explainers/kubernetes-spring-boot/voice.mp3?v=647b85d66e",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Spring Boot on Kubernetes, explained from zero.",
+   "dur": 2.911
+  },
+  {
+   "text": "Deploys, node upgrades and autoscaling happen many times a day. None of them should produce a single error.",
+   "dur": 6.309
+  },
+  {
+   "text": "Picture a restaurant changing shifts.",
+   "dur": 1.844
+  },
+  {
+   "text": "The Deployment is the manager’s plan: always four waiters on the floor.",
+   "dur": 4.04
+  },
+  {
+   "text": "A rolling update swaps old waiters for new ones a few at a time. Max surge is how many extra may be on the floor. Max unavailable is how many may be missing.",
+   "dur": 9.817
+  },
+  {
+   "text": "Readiness is a new waiter saying “I know the menu, send me tables”.",
+   "dur": 3.778
+  },
+  {
+   "text": "Termination is a waiter going home. Stop seating customers with them first, then let them finish their tables. Get the order wrong, and meals are abandoned.",
+   "dur": 9.518
+  },
+  {
+   "text": "And a disruption budget is the rule: never close a room if it leaves fewer than three waiters working.",
+   "dur": 5.716
+  },
+  {
+   "text": "Here’s how a rolling update paces itself, with max surge one and max unavailable zero.",
+   "dur": 5.825
+  },
+  {
+   "text": "One new pod starts...",
+   "dur": 1.296
+  },
+  {
+   "text": "and only when it’s ready is an old pod removed. Then the next.",
+   "dur": 3.545
+  },
+  {
+   "text": "Capacity never drops below four.",
+   "dur": 2.099
+  },
+  {
+   "text": "The catch: if a pod reports ready before Spring and the JIT have warmed up, it takes full traffic cold.",
+   "dur": 6.764
+  },
+  {
+   "text": "Min ready seconds makes a new pod stay ready for a while before it counts.",
+   "dur": 4.228
+  },
+  {
+   "text": "And alert when a rollout stops making progress. Rolling back is one command.",
+   "dur": 4.555
+  },
+  {
+   "text": "The most common source of errors on deploy is a race.",
+   "dur": 2.913
+  },
+  {
+   "text": "When a pod is deleted, it’s removed from the Service’s endpoints, and every router updates, each with its own delay.",
+   "dur": 6.978
+  },
+  {
+   "text": "At the same time, the pod receives SIGTERM, and Tomcat stops accepting connections.",
+   "dur": 5.17
+  },
+  {
+   "text": "Both happen at the same time.",
+   "dur": 1.548
+  },
+  {
+   "text": "So routers still send requests to a pod that no longer accepts them.",
+   "dur": 3.897
+  },
+  {
+   "text": "The fix: a pre-stop sleep of about ten seconds.",
+   "dur": 2.699
+  },
+  {
+   "text": "Traffic stops arriving first. Only then does Spring receive SIGTERM and drain in-flight requests.",
+   "dur": 6.028
+  },
+  {
+   "text": "The grace period must cover the sleep plus Spring’s shutdown timeout.",
+   "dur": 3.786
+  },
+  {
+   "text": "And turn on graceful shutdown. It’s the default since Spring Boot three point four.",
+   "dur": 4.83
+  },
+  {
+   "text": "Now node upgrades. Suppose three of four replicas landed on one node.",
+   "dur": 4.346
+  },
+  {
+   "text": "The upgrade drains that node, and evicts all three at once.",
+   "dur": 3.256
+  },
+  {
+   "text": "The last pod takes all the load, and falls over.",
+   "dur": 2.602
+  },
+  {
+   "text": "A PodDisruptionBudget fixes it. The eviction API refuses any eviction that would break the budget, and retries later.",
+   "dur": 7.608
+  },
+  {
+   "text": "Topology spread constraints keep replicas across nodes and zones in the first place.",
+   "dur": 5.453
+  },
+  {
+   "text": "Budgets only cover voluntary disruptions, not crashes or OOM kills.",
+   "dur": 4.952
+  },
+  {
+   "text": "And a budget that allows zero disruptions blocks node upgrades forever.",
+   "dur": 4.255
+  },
+  {
+   "text": "Build one image for every environment. The differences live in ConfigMaps and Secrets.",
+   "dur": 5.445
+  },
+  {
+   "text": "Secrets are only base64 encoded, not encrypted. Restrict them...",
+   "dur": 4.471
+  },
+  {
+   "text": "and prefer an external store, like AWS Secrets Manager or Vault.",
+   "dur": 4.47
+  },
+  {
+   "text": "Changing a ConfigMap doesn’t restart pods, so roll the Deployment when config changes.",
+   "dur": 5.79
+  },
+  {
+   "text": "And you rarely need Spring Cloud Kubernetes. Services already do discovery.",
+   "dur": 4.666
+  },
+  {
+   "text": "A real case. Every deploy caused about forty 502 errors, and a node upgrade caused three minutes of outage.",
+   "dur": 7.059
+  },
+  {
+   "text": "The 502s: graceful shutdown was on, but there was no pre-stop sleep, so pods stopped accepting while the ingress still routed to them.",
+   "dur": 8.618
+  },
+  {
+   "text": "The outage: four replicas sat on two nodes, three and one, with no disruption budget. One drain took three at once.",
+   "dur": 7.132
+  },
+  {
+   "text": "The fix: a pre-stop sleep, with a grace period that covers it.",
+   "dur": 3.656
+  },
+  {
+   "text": "A rollout that never drops capacity, with min ready seconds.",
+   "dur": 3.594
+  },
+  {
+   "text": "And a disruption budget, with replicas spread across zones.",
+   "dur": 3.284
+  },
+  {
+   "text": "Result: zero server errors over the next fifty deploys and two cluster upgrades.",
+   "dur": 5.133
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "Roll out without dropping capacity.",
+   "dur": 2.113
+  },
+  {
+   "text": "Add a pre-stop sleep, because endpoints and SIGTERM race.",
+   "dur": 3.335
+  },
+  {
+   "text": "Make the grace period cover both.",
+   "dur": 1.84
+  },
+  {
+   "text": "A disruption budget and topology spread for drains.",
+   "dur": 3.204
+  },
+  {
+   "text": "One image, with config outside it.",
+   "dur": 2.088
+  },
+  {
+   "text": "And a startup probe for slow JVMs.",
+   "dur": 2.346
+  },
+  {
+   "text": "Now try it yourself: open the rollout and drain playground on The Java Loom, run a rollout, and drain a node.",
+   "dur": 6.743
+  }
+ ]
+}

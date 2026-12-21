@@ -1,0 +1,222 @@
+{
+ "src": "/explainers/aws-security-resilience/voice.mp3?v=ec02313e67",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "AWS security and resilience, explained from zero.",
+   "dur": 3.605
+  },
+  {
+   "text": "How every AWS call is allowed or denied, why services never hold keys, and how to survive losing a whole data centre.",
+   "dur": 8.058
+  },
+  {
+   "text": "IAM is like an office building’s badge system.",
+   "dur": 2.704
+  },
+  {
+   "text": "Your badge is a role. Its identity policy lists the doors you may open.",
+   "dur": 4.442
+  },
+  {
+   "text": "Some doors have their own list of who may enter. That’s a resource policy, like an S3 bucket policy.",
+   "dur": 6.265
+  },
+  {
+   "text": "Building management can lock whole floors, whatever your badge says. Those are service control policies.",
+   "dur": 5.969
+  },
+  {
+   "text": "And a sign on a door saying “never”, an explicit deny, beats everything.",
+   "dur": 4.248
+  },
+  {
+   "text": "Services never get a permanent master key. They get a temporary badge from STS that expires in about an hour.",
+   "dur": 7.202
+  },
+  {
+   "text": "For every AWS call, IAM asks three questions, in order.",
+   "dur": 3.961
+  },
+  {
+   "text": "One: does anything say deny? Then it’s denied, full stop.",
+   "dur": 3.247
+  },
+  {
+   "text": "Two: do the guard rails above you allow it?",
+   "dur": 2.302
+  },
+  {
+   "text": "Three: does at least one policy say allow? If not, it’s denied by default.",
+   "dur": 4.458
+  },
+  {
+   "text": "Only then is the call allowed.",
+   "dur": 1.565
+  },
+  {
+   "text": "Within one account, an allow in either the identity policy or the resource policy is enough.",
+   "dur": 5.48
+  },
+  {
+   "text": "Across accounts, both sides must allow it.",
+   "dur": 2.465
+  },
+  {
+   "text": "Never put AWS access keys in your config or environment variables.",
+   "dur": 4.688
+  },
+  {
+   "text": "Attach a role to wherever the code runs.",
+   "dur": 2.063
+  },
+  {
+   "text": "The SDK finds that role automatically, and keeps temporary credentials refreshed.",
+   "dur": 5.268
+  },
+  {
+   "text": "On ECS, don’t confuse the task role, which your app uses, with the execution role, which pulls the image.",
+   "dur": 6.452
+  },
+  {
+   "text": "Store passwords in Secrets Manager, which can rotate them, and plain config in Parameter Store.",
+   "dur": 5.89
+  },
+  {
+   "text": "Spring loads them at start-up with one line of config.",
+   "dur": 3.078
+  },
+  {
+   "text": "The trap: a KMS key has its own policy. A role that may read a bucket may still be unable to decrypt what’s in it.",
+   "dur": 7.468
+  },
+  {
+   "text": "And keep least privilege: one role per service, scoped to what it actually uses.",
+   "dur": 4.806
+  },
+  {
+   "text": "Networking is a building with three floors.",
+   "dur": 2.257
+  },
+  {
+   "text": "The public floor holds only the load balancer and the NAT gateway.",
+   "dur": 3.796
+  },
+  {
+   "text": "The app floor holds your Spring Boot tasks, reachable only from the load balancer.",
+   "dur": 4.687
+  },
+  {
+   "text": "The data floor holds the database, reachable only from the app.",
+   "dur": 3.964
+  },
+  {
+   "text": "And each floor exists in two or three availability zones.",
+   "dur": 3.218
+  },
+  {
+   "text": "Security groups can reference each other, which is the cleanest way to say “only the app may reach the database”.",
+   "dur": 6.529
+  },
+  {
+   "text": "Gateway endpoints for S3 and DynamoDB remove NAT data charges.",
+   "dur": 4.997
+  },
+  {
+   "text": "And watch cross-zone traffic, which is charged per gigabyte in both directions.",
+   "dur": 4.544
+  },
+  {
+   "text": "Assume one data centre, one availability zone, will go dark one day.",
+   "dur": 4.293
+  },
+  {
+   "text": "Here, the zone holding the database writer loses power.",
+   "dur": 3.103
+  },
+  {
+   "text": "Run tasks in at least two zones, with enough spare capacity that the survivors can carry the load.",
+   "dur": 5.858
+  },
+  {
+   "text": "A Multi-AZ database promotes its standby in tens of seconds, and the endpoint’s DNS moves to it.",
+   "dur": 6.369
+  },
+  {
+   "text": "Now the Java-specific trap. The JVM caches DNS, and your connection pool keeps connections to the old writer.",
+   "dur": 7.746
+  },
+  {
+   "text": "So set a low DNS cache TTL...",
+   "dur": 2.156
+  },
+  {
+   "text": "and use the AWS advanced JDBC wrapper or RDS Proxy, so failover is fast.",
+   "dur": 6.693
+  },
+  {
+   "text": "And test it with fault injection, before production tests it for you.",
+   "dur": 3.754
+  },
+  {
+   "text": "A real case. A reporting service in account B must read invoices from a bucket in account A. Every read fails with access denied, though its role allows get object.",
+   "dur": 10.893
+  },
+  {
+   "text": "First, who’s calling? The caller identity shows the right role.",
+   "dur": 3.484
+  },
+  {
+   "text": "Across accounts, both sides must allow. The bucket policy only allowed account A. Add account B’s role.",
+   "dur": 6.481
+  },
+  {
+   "text": "Still denied! The objects were encrypted with a KMS key in account A.",
+   "dur": 4.567
+  },
+  {
+   "text": "Decrypt must be allowed in the key policy, and in the role’s own policy. After both, reads worked.",
+   "dur": 5.978
+  },
+  {
+   "text": "Three policies had to agree.",
+   "dur": 1.62
+  },
+  {
+   "text": "Newer error messages, and CloudTrail, tell you which policy type denied.",
+   "dur": 4.307
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "An explicit deny wins. Otherwise you need an allow.",
+   "dur": 3.171
+  },
+  {
+   "text": "Across accounts, both sides must allow.",
+   "dur": 2.346
+  },
+  {
+   "text": "Roles, never access keys.",
+   "dur": 1.631
+  },
+  {
+   "text": "KMS key policies matter.",
+   "dur": 1.855
+  },
+  {
+   "text": "Three tiers, with security groups between them.",
+   "dur": 2.421
+  },
+  {
+   "text": "And two or three zones, with a low DNS cache.",
+   "dur": 2.834
+  },
+  {
+   "text": "Now try it yourself: open the IAM evaluation stepper on The Java Loom, and step through each decision.",
+   "dur": 6.624
+  }
+ ]
+}

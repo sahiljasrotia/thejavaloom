@@ -1,0 +1,218 @@
+{
+ "src": "/explainers/jvm-resources-kubernetes/voice.mp3?v=5a353ac6a6",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "The JVM on Kubernetes, explained from zero.",
+   "dur": 3.254
+  },
+  {
+   "text": "Why a service at thirty-five percent CPU can still be slow, and how requests and limits change the way Java behaves.",
+   "dur": 7.958
+  },
+  {
+   "text": "Think of a node as a shared office kitchen.",
+   "dur": 2.278
+  },
+  {
+   "text": "Your request is the seat booked for you. The scheduler only looks at bookings, never at how much people actually cook.",
+   "dur": 6.628
+  },
+  {
+   "text": "The CPU limit is a timer on your hob. In every hundred milliseconds, you may cook for a fixed amount. Use it up early, and the hob switches off until the next period.",
+   "dur": 10.173
+  },
+  {
+   "text": "The memory limit is your fridge. Overfill it, and the kernel throws you out on the spot: OOM killed, exit code one three seven.",
+   "dur": 7.977
+  },
+  {
+   "text": "And the autoscaler adds cooks based on how busy they look, compared with their booked seat.",
+   "dur": 4.743
+  },
+  {
+   "text": "Requests and limits mean different things for CPU and memory.",
+   "dur": 3.851
+  },
+  {
+   "text": "A request is used for scheduling. For CPU, it’s also your fair share when the node is busy.",
+   "dur": 5.794
+  },
+  {
+   "text": "A CPU limit means throttling: the app just slows down.",
+   "dur": 3.494
+  },
+  {
+   "text": "A memory limit is a hard wall: cross it, and the container dies.",
+   "dur": 3.948
+  },
+  {
+   "text": "So for latency-critical JVMs: a CPU request at steady-state usage, with a generous limit or none.",
+   "dur": 7.389
+  },
+  {
+   "text": "And for memory, request equals limit, with the heap at about seventy-five percent of it.",
+   "dur": 5.038
+  },
+  {
+   "text": "A CPU limit becomes a quota per hundred milliseconds, summed across every thread.",
+   "dur": 5.243
+  },
+  {
+   "text": "On a big node, four busy threads, say parallel GC, the JIT compiler, and a few requests, burn a one CPU quota in twenty-five milliseconds...",
+   "dur": 10.117
+  },
+  {
+   "text": "and the whole container is frozen for the remaining seventy-five. Every period.",
+   "dur": 4.628
+  },
+  {
+   "text": "Dashboards show thirty percent average CPU, while the pod is throttled in half of its periods. That’s where p99 spikes come from.",
+   "dur": 8.72
+  },
+  {
+   "text": "So alert on the ratio of throttled periods, not average CPU.",
+   "dur": 4.128
+  },
+  {
+   "text": "For latency-critical services, use no CPU limit, or one at two to four times the request.",
+   "dur": 6.069
+  },
+  {
+   "text": "If you must keep tight limits, size the JVM to them.",
+   "dur": 3.193
+  },
+  {
+   "text": "Next: how many CPUs does the JVM think it has? With a CPU limit, it uses the limit, rounded up.",
+   "dur": 7.306
+  },
+  {
+   "text": "With no limit, recent JDKs see every core on the node: maybe thirty-two.",
+   "dur": 4.931
+  },
+  {
+   "text": "And size everything for that: GC threads, the common fork-join pool, Netty event loops. Memory grows with them.",
+   "dur": 7.324
+  },
+  {
+   "text": "So set active processor count to roughly your CPU request.",
+   "dur": 3.84
+  },
+  {
+   "text": "Start-up needs CPU too. A typical Spring Boot start burns about eighteen CPU-seconds.",
+   "dur": 6.21
+  },
+  {
+   "text": "At half a CPU, that’s thirty-six seconds, and a liveness probe kills it at thirty. Crash loop.",
+   "dur": 5.784
+  },
+  {
+   "text": "At one CPU, about eighteen seconds.",
+   "dur": 2.451
+  },
+  {
+   "text": "With two, or no limit, five to nine.",
+   "dur": 2.208
+  },
+  {
+   "text": "So use a startup probe sized for the slowest start, instead of a long delay on liveness.",
+   "dur": 5.206
+  },
+  {
+   "text": "The horizontal pod autoscaler targets a utilisation, and utilisation is relative to the CPU request.",
+   "dur": 7.268
+  },
+  {
+   "text": "Request a quarter of a CPU, and a normal pod looks three hundred percent busy. The HPA scales to its maximum.",
+   "dur": 7.536
+  },
+  {
+   "text": "Request four CPUs, and a busy pod looks idle. It never scales.",
+   "dur": 4.46
+  },
+  {
+   "text": "JIT warm-up looks like load too, so new pods can trigger even more pods.",
+   "dur": 4.77
+  },
+  {
+   "text": "Scale down slowly, and up quickly, in bounded steps.",
+   "dur": 3.298
+  },
+  {
+   "text": "For queue consumers, scale on queue depth or Kafka lag, with KEDA.",
+   "dur": 3.831
+  },
+  {
+   "text": "And never run the vertical autoscaler on CPU in auto mode alongside the HPA on CPU. They fight.",
+   "dur": 7.281
+  },
+  {
+   "text": "A real case. A pricing service spikes from forty milliseconds to four hundred at p99, every few seconds, at thirty-five percent average CPU.",
+   "dur": 10.255
+  },
+  {
+   "text": "With a one CPU limit on thirty-two core nodes, it was throttled in forty-five percent of periods.",
+   "dur": 6.112
+  },
+  {
+   "text": "In another environment, someone removed the limit to fix that. The JVM saw thirty-two CPUs, sized its pools for them, and got OOM killed.",
+   "dur": 10.228
+  },
+  {
+   "text": "And on a slower node type, start-up took thirty-four seconds, and liveness killed pods at thirty.",
+   "dur": 5.519
+  },
+  {
+   "text": "The fix: a request of one CPU, with a limit of three, and memory request equal to limit.",
+   "dur": 6.092
+  },
+  {
+   "text": "Active processor count set to two, and the heap at seventy-two percent.",
+   "dur": 4.024
+  },
+  {
+   "text": "A startup probe allowing ninety seconds.",
+   "dur": 2.35
+  },
+  {
+   "text": "And only then, an HPA at sixty-five percent of a realistic request.",
+   "dur": 4.515
+  },
+  {
+   "text": "Result: p99 back to forty-five milliseconds, almost no throttling, ten-second starts, and fewer replicas than before.",
+   "dur": 8.222
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "Requests schedule. Limits throttle CPU, or kill on memory.",
+   "dur": 3.986
+  },
+  {
+   "text": "Memory request equals limit, with the heap at seventy-five percent.",
+   "dur": 4.068
+  },
+  {
+   "text": "Alert on throttled periods, not average CPU.",
+   "dur": 3.021
+  },
+  {
+   "text": "Set active processor count to your request.",
+   "dur": 2.312
+  },
+  {
+   "text": "Use a startup probe, and don’t starve start-up.",
+   "dur": 2.632
+  },
+  {
+   "text": "And remember: HPA utilisation is relative to the request.",
+   "dur": 4.022
+  },
+  {
+   "text": "Now try it yourself: open the CPU limits and HPA playground on The Java Loom, and watch throttling and scaling.",
+   "dur": 7.443
+  }
+ ]
+}

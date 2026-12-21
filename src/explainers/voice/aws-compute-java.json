@@ -1,0 +1,218 @@
+{
+ "src": "/explainers/aws-compute-java/voice.mp3?v=04c8e66ad2",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Java on AWS compute, explained from zero.",
+   "dur": 3.194
+  },
+  {
+   "text": "Where a Spring Boot service should run, and how to tame Lambda cold starts.",
+   "dur": 3.948
+  },
+  {
+   "text": "On AWS, you choose how much of the server you manage. Think of places to stay.",
+   "dur": 4.966
+  },
+  {
+   "text": "EC2 is renting an apartment. Full control, but you fix the boiler, and you pay whether you’re home or not.",
+   "dur": 6.734
+  },
+  {
+   "text": "ECS on Fargate is a serviced apartment. You bring your suitcase, the container image, and someone else runs the building.",
+   "dur": 7.597
+  },
+  {
+   "text": "EKS is a serviced block you run with your own rules: Kubernetes.",
+   "dur": 4.235
+  },
+  {
+   "text": "And Lambda is a hotel room by the minute. Nothing to manage, but checking in takes time.",
+   "dur": 5.298
+  },
+  {
+   "text": "That matters for Java: the JVM is slow to start, then fast for hours.",
+   "dur": 4.94
+  },
+  {
+   "text": "The rule of thumb.",
+   "dur": 0.991
+  },
+  {
+   "text": "Steady traffic all day goes to containers, on ECS with Fargate. The JVM warms up once and stays fast.",
+   "dur": 7.485
+  },
+  {
+   "text": "Idle, spiky or event-driven work goes to Lambda. You pay per call, but you meet cold starts.",
+   "dur": 5.965
+  },
+  {
+   "text": "Choose EKS only when the organisation already runs Kubernetes.",
+   "dur": 4.392
+  },
+  {
+   "text": "In containers, size the heap from the task’s memory, and pick the collector explicitly.",
+   "dur": 5.142
+  },
+  {
+   "text": "Lower the load balancer’s deregistration delay from three hundred seconds to about thirty, with graceful shutdown.",
+   "dur": 7.001
+  },
+  {
+   "text": "And give the app a task role. Never put AWS keys in environment variables.",
+   "dur": 4.714
+  },
+  {
+   "text": "Graviton ARM instances usually give better price-performance, with no code changes.",
+   "dur": 5.19
+  },
+  {
+   "text": "Lambda keeps a pool of copies of your function, called execution environments. Each one serves one request at a time.",
+   "dur": 7.311
+  },
+  {
+   "text": "If a warm copy is free, the request runs at once.",
+   "dur": 3.195
+  },
+  {
+   "text": "If none is free, Lambda creates one. That’s a cold start.",
+   "dur": 3.481
+  },
+  {
+   "text": "It starts a micro-VM, then the JVM, then builds the Spring context, and only then runs your handler.",
+   "dur": 6.856
+  },
+  {
+   "text": "For Spring Boot, that’s often three to six seconds.",
+   "dur": 2.639
+  },
+  {
+   "text": "Environments needed is roughly requests per second, times duration. A burst from twenty to two hundred a second means about a hundred and eighty cold starts at once.",
+   "dur": 11.092
+  },
+  {
+   "text": "Memory buys CPU in Lambda. About one vCPU at seventeen hundred megabytes, so Java functions are often cheaper with more memory, because they finish faster.",
+   "dur": 11.176
+  },
+  {
+   "text": "And build SDK clients, pools and the Spring context once, during init, and reuse them on every warm call.",
+   "dur": 7.281
+  },
+  {
+   "text": "Three main fixes.",
+   "dur": 1.111
+  },
+  {
+   "text": "SnapStart runs init once, snapshots the memory, and restores new copies from that snapshot. It’s free for Java.",
+   "dur": 7.19
+  },
+  {
+   "text": "Provisioned concurrency keeps a number of copies always warm. You pay for them, and the request beyond them is still cold.",
+   "dur": 7.398
+  },
+  {
+   "text": "A GraalVM native image has no JVM to start at all. It’s fastest, but builds are long, and you lose the JIT.",
+   "dur": 8.451
+  },
+  {
+   "text": "And the free one: do less at start-up.",
+   "dur": 2.033
+  },
+  {
+   "text": "With SnapStart, prime it: run real code paths before the checkpoint, so the snapshot holds loaded, compiled classes.",
+   "dur": 7.377
+  },
+  {
+   "text": "And remember that everything made during init is cloned into every copy. Don’t generate IDs or seeds there, and refresh connections after restore.",
+   "dur": 9.197
+  },
+  {
+   "text": "One more Lambda trap. A burst creates five hundred environments, each with its own connection pool...",
+   "dur": 5.806
+  },
+  {
+   "text": "and five hundred connections can knock over the database.",
+   "dur": 3.071
+  },
+  {
+   "text": "Put RDS Proxy in front: it pools connections across environments.",
+   "dur": 4.737
+  },
+  {
+   "text": "Keep each pool tiny, one or two connections.",
+   "dur": 2.656
+  },
+  {
+   "text": "And cap the function’s concurrency.",
+   "dur": 1.747
+  },
+  {
+   "text": "DynamoDB and other AWS APIs don’t have this problem. Just reuse the client.",
+   "dur": 6.1
+  },
+  {
+   "text": "A real case. A pricing API on Lambda: p50 of forty-five milliseconds, but p99 of over six seconds.",
+   "dur": 8.119
+  },
+  {
+   "text": "CloudWatch showed init taking four to five and a half seconds.",
+   "dur": 3.171
+  },
+  {
+   "text": "And about three percent of requests were cold during bursts.",
+   "dur": 3.156
+  },
+  {
+   "text": "Step one: double the memory. Init dropped to under three seconds, and cost per request actually fell.",
+   "dur": 5.979
+  },
+  {
+   "text": "Two: a lighter HTTP client, and two unused starters removed.",
+   "dur": 4.426
+  },
+  {
+   "text": "Three: SnapStart on an alias, primed with two hundred calls, and connections evicted after restore.",
+   "dur": 6.218
+  },
+  {
+   "text": "Four: provisioned concurrency, only for the one endpoint with a strict SLO.",
+   "dur": 4.84
+  },
+  {
+   "text": "Result: cold-start p99 fell from six seconds to under one.",
+   "dur": 4.533
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "Steady traffic to containers. Spiky work to Lambda.",
+   "dur": 3.196
+  },
+  {
+   "text": "Environments needed is rate times duration.",
+   "dur": 2.874
+  },
+  {
+   "text": "In Lambda, memory buys CPU.",
+   "dur": 2.07
+  },
+  {
+   "text": "SnapStart, with priming.",
+   "dur": 1.417
+  },
+  {
+   "text": "RDS Proxy and tiny pools for databases.",
+   "dur": 3.39
+  },
+  {
+   "text": "And roles, never keys.",
+   "dur": 1.357
+  },
+  {
+   "text": "Now try it yourself: open the Lambda cold start playground on The Java Loom, and try each fix.",
+   "dur": 5.956
+  }
+ ]
+}

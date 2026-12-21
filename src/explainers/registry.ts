@@ -40,4 +40,10 @@ export const EXPLAINERS: Record<string, ExplainerEntry> = {
   'kafka-messaging': { minutes: 4, load: () => import('./scripts/kafka-messaging'), voice: () => import('./voice/kafka-messaging.json') },
   'caching-redis': { minutes: 4, load: () => import('./scripts/caching-redis'), voice: () => import('./voice/caching-redis.json') },
   'spring-cloud': { minutes: 4, load: () => import('./scripts/spring-cloud'), voice: () => import('./voice/spring-cloud.json') },
+  'docker-java-images': { minutes: 4, load: () => import('./scripts/docker-java-images'), voice: () => import('./voice/docker-java-images.json') },
+  'kubernetes-spring-boot': { minutes: 4, load: () => import('./scripts/kubernetes-spring-boot'), voice: () => import('./voice/kubernetes-spring-boot.json') },
+  'jvm-resources-kubernetes': { minutes: 5, load: () => import('./scripts/jvm-resources-kubernetes'), voice: () => import('./voice/jvm-resources-kubernetes.json') },
+  'aws-compute-java': { minutes: 5, load: () => import('./scripts/aws-compute-java'), voice: () => import('./voice/aws-compute-java.json') },
+  'aws-messaging-data': { minutes: 5, load: () => import('./scripts/aws-messaging-data'), voice: () => import('./voice/aws-messaging-data.json') },
+  'aws-security-resilience': { minutes: 4, load: () => import('./scripts/aws-security-resilience'), voice: () => import('./voice/aws-security-resilience.json') },
 };

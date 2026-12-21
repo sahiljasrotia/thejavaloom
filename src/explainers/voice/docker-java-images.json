@@ -1,0 +1,214 @@
+{
+ "src": "/explainers/docker-java-images/voice.mp3?v=1afb4a5d04",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Docker images for Java, explained from zero.",
+   "dur": 2.974
+  },
+  {
+   "text": "How layer order decides whether a one-line change ships three hundred kilobytes or three hundred megabytes.",
+   "dur": 6.28
+  },
+  {
+   "text": "Think of a Docker image as a stack of transparent sheets.",
+   "dur": 3.088
+  },
+  {
+   "text": "Each Dockerfile step draws a new sheet on top. Looking down through the stack shows the container’s file system.",
+   "dur": 6.493
+  },
+  {
+   "text": "Each sheet is identified by its content.",
+   "dur": 2.331
+  },
+  {
+   "text": "If the registry or a server already has it, it isn’t sent again.",
+   "dur": 3.677
+  },
+  {
+   "text": "But a sheet is only reused if every sheet below it is also unchanged.",
+   "dur": 4.3
+  },
+  {
+   "text": "Change a lower sheet, and everything above it is redrawn, pushed, and pulled again.",
+   "dur": 4.681
+  },
+  {
+   "text": "So put what changes rarely at the bottom, and your own code, which changes on every commit, on top.",
+   "dur": 6.092
+  },
+  {
+   "text": "The Java-specific mistake: copying one eighty megabyte fat jar into the image.",
+   "dur": 5.009
+  },
+  {
+   "text": "Your code and all of Spring are one file, so every commit is a brand new eighty megabyte layer.",
+   "dur": 5.63
+  },
+  {
+   "text": "Even though only a few hundred kilobytes changed.",
+   "dur": 2.68
+  },
+  {
+   "text": "The fix is a multi-stage build. The first stage has the JDK and Maven, and never ships.",
+   "dur": 5.978
+  },
+  {
+   "text": "It extracts Spring Boot’s layered jar into folders.",
+   "dur": 2.723
+  },
+  {
+   "text": "The runtime stage starts from a JRE only.",
+   "dur": 2.849
+  },
+  {
+   "text": "Then four copy steps, rarest change first, with your application classes last.",
+   "dur": 4.702
+  },
+  {
+   "text": "And an exec-form entrypoint, with a heap of seventy-five percent of the container’s memory.",
+   "dur": 5.207
+  },
+  {
+   "text": "Now a commit ships about one megabyte. Buildpacks or Jib can do all of this for you, without a Dockerfile.",
+   "dur": 6.431
+  },
+  {
+   "text": "Next: who receives the stop signal?",
+   "dur": 2.135
+  },
+  {
+   "text": "With the shell form, the shell is process one. Kubernetes sends SIGTERM to the shell, which doesn’t pass it to Java.",
+   "dur": 6.975
+  },
+  {
+   "text": "Thirty seconds later, the container is killed. No graceful shutdown at all.",
+   "dur": 4.439
+  },
+  {
+   "text": "With the exec form, Java itself is process one...",
+   "dur": 2.989
+  },
+  {
+   "text": "so it receives SIGTERM, and drains in-flight requests.",
+   "dur": 3.053
+  },
+  {
+   "text": "If you need a start-up script, end it with exec java, so Java replaces the shell.",
+   "dur": 4.968
+  },
+  {
+   "text": "Two exit codes to know. A hundred and thirty-seven means SIGKILL: the grace period ran out, or the OOM killer struck.",
+   "dur": 7.558
+  },
+  {
+   "text": "A hundred and forty-three is a clean exit after SIGTERM.",
+   "dur": 3.375
+  },
+  {
+   "text": "The JVM reads the container’s limits. With a memory limit, the default heap is only a quarter of it.",
+   "dur": 6.527
+  },
+  {
+   "text": "So set max RAM percentage to around seventy-five, and leave room for memory outside the heap.",
+   "dur": 5.648
+  },
+  {
+   "text": "With fewer than two CPUs, the JVM quietly picks the serial collector. Set the collector explicitly.",
+   "dur": 7.106
+  },
+  {
+   "text": "And pass settings through JAVA_TOOL_OPTIONS, so one image runs everywhere.",
+   "dur": 4.33
+  },
+  {
+   "text": "Spring Boot services take seconds to start. Options, from cheapest to most invasive:",
+   "dur": 5.51
+  },
+  {
+   "text": "Give it CPU at start-up.",
+   "dur": 1.606
+  },
+  {
+   "text": "Use class data sharing, or the newer AOT cache, built from a training run. Often twenty to forty percent faster.",
+   "dur": 7.209
+  },
+  {
+   "text": "Restore a warmed-up JVM from a checkpoint, with CRaC or Lambda SnapStart.",
+   "dur": 4.853
+  },
+  {
+   "text": "Or compile a GraalVM native image: milliseconds to start, at the cost of build time and peak throughput.",
+   "dur": 6.803
+  },
+  {
+   "text": "A real case. Deploys to sixty nodes take six to eight minutes, with pods stuck pulling images.",
+   "dur": 5.881
+  },
+  {
+   "text": "The Dockerfile: a full JDK base, copy everything, build inside, and a shell-form command.",
+   "dur": 6.1
+  },
+  {
+   "text": "Copy everything changes on every commit, so about three hundred megabytes is new each time, pulled by sixty nodes.",
+   "dur": 7.12
+  },
+  {
+   "text": "And the shell-form command means every shutdown is a thirty-second SIGKILL.",
+   "dur": 4.356
+  },
+  {
+   "text": "The fix: a multi-stage build, so the JDK and Maven never ship.",
+   "dur": 4.443
+  },
+  {
+   "text": "A layered jar, with four copy steps, rarest first.",
+   "dur": 3.034
+  },
+  {
+   "text": "A docker ignore file, for target and dot git.",
+   "dur": 2.894
+  },
+  {
+   "text": "And an exec-form entrypoint, with a non-root user.",
+   "dur": 2.93
+  },
+  {
+   "text": "Result: the image drops from four hundred and ten megabytes to a hundred and ninety. A commit ships about one megabyte, and pods start in fifteen seconds.",
+   "dur": 9.677
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "Order layers by how often they change.",
+   "dur": 2.109
+  },
+  {
+   "text": "Use a multi-stage build, with a layered jar.",
+   "dur": 2.77
+  },
+  {
+   "text": "Use the exec form, so Java is process one.",
+   "dur": 2.869
+  },
+  {
+   "text": "A hundred and thirty-seven means SIGKILL.",
+   "dur": 2.065
+  },
+  {
+   "text": "Size the heap at seventy to seventy-five percent.",
+   "dur": 2.927
+  },
+  {
+   "text": "And run as non-root, pinned, scanned, with no secrets in layers.",
+   "dur": 3.913
+  },
+  {
+   "text": "Now try it yourself: open the image layer lab on The Java Loom, change some code, and watch how much gets pushed.",
+   "dur": 7.104
+  }
+ ]
+}
