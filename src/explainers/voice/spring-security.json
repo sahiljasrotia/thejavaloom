@@ -1,0 +1,166 @@
+{
+ "src": "/explainers/spring-security/voice.mp3?v=d9255ef036",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Spring Security, explained from zero.",
+   "dur": 2.393
+  },
+  {
+   "text": "How a request is checked, how to validate a JWT properly, and the hole that lets customers read each other’s orders.",
+   "dur": 7.559
+  },
+  {
+   "text": "Spring Security works like airport security.",
+   "dur": 2.486
+  },
+  {
+   "text": "At check-in you prove who you are, with a password or a token. Fail, and you get 401: we don’t know who you are.",
+   "dur": 6.819
+  },
+  {
+   "text": "At the gate, they check whether you may board this flight. Fail, and it’s 403: we know you, but you can’t go here.",
+   "dur": 6.437
+  },
+  {
+   "text": "And even with a valid pass, you can’t take someone else’s seat. In an API, that means someone else’s order.",
+   "dur": 6.349
+  },
+  {
+   "text": "Each checkpoint is a servlet filter, running in a fixed order, before your controller.",
+   "dur": 4.655
+  },
+  {
+   "text": "A request arrives. The FilterChainProxy picks the first chain whose path matches.",
+   "dur": 5.081
+  },
+  {
+   "text": "An API chain for slash API: stateless, checking a bearer token, then authorization rules.",
+   "dur": 6.006
+  },
+  {
+   "text": "A second chain for browser pages, with sessions, a login page and CSRF protection.",
+   "dur": 6.093
+  },
+  {
+   "text": "CSRF protection matters only for cookies. A pure token API can turn it off.",
+   "dur": 5.699
+  },
+  {
+   "text": "Once authenticated, the caller is kept in the SecurityContextHolder, for this thread.",
+   "dur": 5.074
+  },
+  {
+   "text": "In Security 6, you configure all this by exposing SecurityFilterChain beans.",
+   "dur": 5.063
+  },
+  {
+   "text": "A JWT is a signed set of claims: who the subject is, who issued it, who it’s for, when it expires, and its scopes.",
+   "dur": 7.487
+  },
+  {
+   "text": "Spring checks the signature, the expiry, and the issuer.",
+   "dur": 3.054
+  },
+  {
+   "text": "But not the audience. A token issued for the billing API would be accepted by your orders API.",
+   "dur": 6.031
+  },
+  {
+   "text": "So add an audience validator.",
+   "dur": 1.727
+  },
+  {
+   "text": "A JWT can’t be revoked before it expires. Keep access tokens short, five to fifteen minutes, with rotating refresh tokens.",
+   "dur": 8.795
+  },
+  {
+   "text": "And it’s only signed, not encrypted. Anyone can read it, so keep secrets out.",
+   "dur": 4.665
+  },
+  {
+   "text": "Point Spring at your issuer, and it fetches the signing keys for you.",
+   "dur": 3.375
+  },
+  {
+   "text": "Which OAuth flow should you use?",
+   "dur": 1.653
+  },
+  {
+   "text": "For a user signing in to an app: Authorization Code, with PKCE.",
+   "dur": 3.795
+  },
+  {
+   "text": "For one service calling another, with no user: Client Credentials.",
+   "dur": 3.958
+  },
+  {
+   "text": "For a service calling onward on a user’s behalf: Token Exchange, with a narrower token.",
+   "dur": 5.445
+  },
+  {
+   "text": "Implicit and Password flows are deprecated.",
+   "dur": 2.556
+  },
+  {
+   "text": "And for single-page apps, a backend-for-frontend keeps tokens on the server, so they never sit in local storage.",
+   "dur": 6.802
+  },
+  {
+   "text": "The bug that leaks real data. Customer A has a valid token, and asks for order forty-two.",
+   "dur": 5.75
+  },
+  {
+   "text": "The rule says authenticated. A is logged in, so the order comes back. But it belongs to customer B.",
+   "dur": 6.274
+  },
+  {
+   "text": "That’s IDOR, insecure direct object reference, the number one risk on the OWASP API list.",
+   "dur": 7.473
+  },
+  {
+   "text": "URL rules can’t know who owns order forty-two. Add an object-level check with PreAuthorize and a guard bean.",
+   "dur": 7.522
+  },
+  {
+   "text": "Or filter by owner in the query itself.",
+   "dur": 2.298
+  },
+  {
+   "text": "Then write the test: customer A asks for customer B’s order, and expects 403.",
+   "dur": 5.356
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "401 means we don’t know you. 403 means you’re not allowed.",
+   "dur": 3.83
+  },
+  {
+   "text": "The first matching filter chain wins.",
+   "dur": 2.031
+  },
+  {
+   "text": "CSRF protection is for cookies. Token APIs can skip it.",
+   "dur": 4.306
+  },
+  {
+   "text": "Validate the signature, expiry, issuer and audience.",
+   "dur": 3.392
+  },
+  {
+   "text": "Keep access tokens short, and rotate refresh tokens.",
+   "dur": 3.356
+  },
+  {
+   "text": "Always check ownership, not just login.",
+   "dur": 2.311
+  },
+  {
+   "text": "Now try it yourself: open the filter chain lab on The Java Loom, and step a request through every security filter.",
+   "dur": 7.181
+  }
+ ]
+}

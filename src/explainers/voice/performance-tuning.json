@@ -1,0 +1,178 @@
+{
+ "src": "/explainers/performance-tuning/voice.mp3?v=ed3aa4b6e1",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Performance tuning, explained from zero.",
+   "dur": 2.44
+  },
+  {
+   "text": "How to find the real bottleneck, size a connection pool with one formula, and stop failed requests on every deploy.",
+   "dur": 7.031
+  },
+  {
+   "text": "Traffic on a motorway moves at the speed of its narrowest point.",
+   "dur": 3.538
+  },
+  {
+   "text": "While one lane is closed at the bridge, widening every other stretch does nothing.",
+   "dur": 4.335
+  },
+  {
+   "text": "In a Spring Boot service, the bridge is usually the database, a slow downstream service, a pool that’s the wrong size, or CPU and GC.",
+   "dur": 9.288
+  },
+  {
+   "text": "One formula is worth memorizing: Little’s Law. Requests in flight equal the arrival rate, times how long each one takes.",
+   "dur": 7.78
+  },
+  {
+   "text": "Four hundred requests a second, at a quarter of a second each, is a hundred in flight. Every layer needs room for them.",
+   "dur": 6.851
+  },
+  {
+   "text": "Don’t start with JVM flags. Start with a method.",
+   "dur": 3.122
+  },
+  {
+   "text": "Reproduce the problem with production-like load and data.",
+   "dur": 3.24
+  },
+  {
+   "text": "Raise the load, and watch which resource saturates first.",
+   "dur": 3.213
+  },
+  {
+   "text": "Profile right at that knee in the curve, with async-profiler or Flight Recorder.",
+   "dur": 4.427
+  },
+  {
+   "text": "Fix the biggest contributor, and only that.",
+   "dur": 2.384
+  },
+  {
+   "text": "Then measure again, and keep a test or an alert so it can’t come back.",
+   "dur": 3.742
+  },
+  {
+   "text": "Bigger pools feel safer, but a hundred connections makes the database fight itself.",
+   "dur": 4.873
+  },
+  {
+   "text": "A small pool of around sixteen is often faster, because there’s less contention inside the database.",
+   "dur": 6.113
+  },
+  {
+   "text": "And multiply by your pods. Fifty pods with twenty connections each is a thousand: more than the database allows.",
+   "dur": 7.244
+  },
+  {
+   "text": "With that many pods, put a pooler like PgBouncer in front.",
+   "dur": 3.549
+  },
+  {
+   "text": "Lower the connection timeout from thirty seconds to about two, so overload fails fast, instead of piling up waiting requests.",
+   "dur": 7.773
+  },
+  {
+   "text": "A real case. A quote service is fine at three hundred requests a second. At four hundred, p99 jumps from 120 milliseconds to six seconds, and connection errors appear.",
+   "dur": 11.912
+  },
+  {
+   "text": "Reproduce it, and watch saturation. Every Tomcat thread is busy. All ten connections are in use, and a hundred and eighty threads are waiting.",
+   "dur": 8.668
+  },
+  {
+   "text": "But the database is only at thirty-five percent. It isn’t slow. Requests are queueing for connections.",
+   "dur": 6.081
+  },
+  {
+   "text": "Why are connections held so long? A wall-clock profile shows twenty-five milliseconds of SQL...",
+   "dur": 5.764
+  },
+  {
+   "text": "plus sixty milliseconds of an HTTP call to a currency service, made inside the transaction.",
+   "dur": 6.193
+  },
+  {
+   "text": "The connection sits idle the whole time.",
+   "dur": 2.161
+  },
+  {
+   "text": "Fetch the rate first, then open a short transaction. Hold time drops from eighty-five milliseconds to twenty-five.",
+   "dur": 7.277
+  },
+  {
+   "text": "Now size the pool with Little’s Law: five hundred a second, times twenty-five milliseconds, is about thirteen busy connections. A pool of sixteen.",
+   "dur": 9.349
+  },
+  {
+   "text": "And a two-second timeout, so overload fails fast.",
+   "dur": 3.068
+  },
+  {
+   "text": "Result: six hundred and fifty requests a second, at p99 140 milliseconds, on the same hardware.",
+   "dur": 7.473
+  },
+  {
+   "text": "Two Kubernetes traps. First: every deploy causes a burst of 502 errors.",
+   "dur": 5.412
+  },
+  {
+   "text": "When a pod is terminated, its removal from the load balancer happens asynchronously.",
+   "dur": 5.055
+  },
+  {
+   "text": "So add a short preStop sleep. Traffic stops arriving, and only then does Spring receive the signal and drain in-flight requests.",
+   "dur": 7.858
+  },
+  {
+   "text": "With graceful shutdown and that sleep, deploys fail zero requests.",
+   "dur": 3.971
+  },
+  {
+   "text": "Second: tight CPU limits. Use up the quota, and the whole JVM, garbage collector included, is paused until the next period. Latency spikes.",
+   "dur": 10.367
+  },
+  {
+   "text": "For latency-critical services, set CPU requests with generous limits, or none.",
+   "dur": 5.152
+  },
+  {
+   "text": "For memory, set requests equal to limits, and cap the heap at about seventy-five percent.",
+   "dur": 5.459
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "Find the one bottleneck, fix it, and measure again.",
+   "dur": 2.773
+  },
+  {
+   "text": "Little’s Law: in flight equals rate times time.",
+   "dur": 2.797
+  },
+  {
+   "text": "Small pools and short timeouts, within the database’s limit.",
+   "dur": 3.427
+  },
+  {
+   "text": "No remote calls inside a transaction.",
+   "dur": 2.245
+  },
+  {
+   "text": "Graceful shutdown, plus a preStop sleep.",
+   "dur": 2.518
+  },
+  {
+   "text": "And beware tight CPU limits.",
+   "dur": 1.837
+  },
+  {
+   "text": "Now try it yourself: open the connection pool playground on The Java Loom, size a pool, and watch the queue.",
+   "dur": 6.581
+  }
+ ]
+}

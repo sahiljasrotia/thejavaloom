@@ -1,0 +1,162 @@
+{
+ "src": "/explainers/testing-strategy/voice.mp3?v=ecbe31cda8",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Testing Spring Boot services, explained from zero.",
+   "dur": 3.071
+  },
+  {
+   "text": "What to test where, why real databases beat mocks, and how one team cut a twenty-five minute build to seven.",
+   "dur": 6.52
+  },
+  {
+   "text": "Think of testing a car.",
+   "dur": 1.236
+  },
+  {
+   "text": "Unit tests check each part on the bench: the brake pad, the bulb. Fast, precise, and you have thousands.",
+   "dur": 6.327
+  },
+  {
+   "text": "Slice and integration tests start the engine with real fuel: your service with a real Postgres and Kafka.",
+   "dur": 6.678
+  },
+  {
+   "text": "Contract tests check that your plug fits the charger another team builds.",
+   "dur": 4.162
+  },
+  {
+   "text": "And end-to-end tests are a test drive. Valuable, but slow and sometimes flaky, so keep a few.",
+   "dur": 5.829
+  },
+  {
+   "text": "For any risk, ask: what’s the cheapest test that would really catch it?",
+   "dur": 3.611
+  },
+  {
+   "text": "Unit tests need no Spring at all.",
+   "dur": 1.856
+  },
+  {
+   "text": "Constructor injection lets you build the service by hand. Inject a fixed clock, so time never makes a test flaky.",
+   "dur": 7.215
+  },
+  {
+   "text": "For one layer, use a test slice: it starts only part of Spring.",
+   "dur": 3.64
+  },
+  {
+   "text": "WebMvcTest loads the web layer: request mapping, validation, the error JSON and security rules.",
+   "dur": 7.06
+  },
+  {
+   "text": "DataJpaTest loads repositories, for queries and mappings, ideally against a real database.",
+   "dur": 6.968
+  },
+  {
+   "text": "And smaller slices cover JSON and outbound HTTP clients.",
+   "dur": 4.312
+  },
+  {
+   "text": "Testing with an in-memory H2 database hides real bugs: its SQL dialect isn’t Postgres.",
+   "dur": 6.631
+  },
+  {
+   "text": "Testcontainers starts a real Postgres in Docker, just for the tests.",
+   "dur": 4.081
+  },
+  {
+   "text": "And with ServiceConnection, Spring Boot wires its host and port into your config. No boilerplate.",
+   "dur": 5.774
+  },
+  {
+   "text": "For async results, like an event on Kafka, wait with Awaitility. It polls until the assertion passes. Never sleep for a fixed time.",
+   "dur": 8.524
+  },
+  {
+   "text": "Third-party HTTP APIs you don’t own? Stub them with WireMock.",
+   "dur": 4.296
+  },
+  {
+   "text": "A real case. Eighteen hundred tests take twenty-five minutes. People skip them locally, and re-run failures until they go green.",
+   "dur": 7.888
+  },
+  {
+   "text": "Measure first. The logs show nineteen separate Spring contexts, each taking eight to ten seconds to start, plus a new Postgres container for every test class.",
+   "dur": 9.941
+  },
+  {
+   "text": "Why? Spring caches a context by its configuration. Each class mocked a slightly different set of beans, so each needed its own.",
+   "dur": 8.027
+  },
+  {
+   "text": "And a few classes used DirtiesContext, which throws the cached one away.",
+   "dur": 4.319
+  },
+  {
+   "text": "The fix: one shared base class. One set of containers, started once, and one agreed set of mocks.",
+   "dur": 6.063
+  },
+  {
+   "text": "Forty controller tests only checked mapping and validation, so they became WebMvcTest slices.",
+   "dur": 6.397
+  },
+  {
+   "text": "Sleeps became Awaitility, and every test creates its own data.",
+   "dur": 3.963
+  },
+  {
+   "text": "Result: four contexts, seven minutes, and no more re-runs.",
+   "dur": 3.524
+  },
+  {
+   "text": "Between services, contract tests check that a provider still gives consumers what they use, without starting the whole system.",
+   "dur": 6.943
+  },
+  {
+   "text": "Architecture tests enforce your layering rules, like keeping the domain free of web code.",
+   "dur": 5.232
+  },
+  {
+   "text": "Mutation testing checks whether your tests fail when the code is wrong.",
+   "dur": 3.891
+  },
+  {
+   "text": "And treat flaky tests as bugs. Quarantine them with an owner and a deadline, then fix the real cause.",
+   "dur": 6.217
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "Many fast unit tests, with no Spring.",
+   "dur": 2.363
+  },
+  {
+   "text": "Slices for one layer: WebMvcTest and DataJpaTest.",
+   "dur": 4.592
+  },
+  {
+   "text": "Real infrastructure with Testcontainers, not H2.",
+   "dur": 3.05
+  },
+  {
+   "text": "Awaitility for async, never sleep.",
+   "dur": 2.018
+  },
+  {
+   "text": "Protect context caching with one shared configuration.",
+   "dur": 3.268
+  },
+  {
+   "text": "And contract tests between your own services.",
+   "dur": 2.489
+  },
+  {
+   "text": "Now try it yourself: open the test suite lab on The Java Loom, and trade build time for confidence.",
+   "dur": 6.49
+  }
+ ]
+}

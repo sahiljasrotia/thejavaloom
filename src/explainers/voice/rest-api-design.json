@@ -1,0 +1,186 @@
+{
+ "src": "/explainers/rest-api-design/voice.mp3?v=e2e4edd65e",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "REST API design, explained from zero.",
+   "dur": 2.715
+  },
+  {
+   "text": "Honest status codes, one error format, and retries that never charge a card twice.",
+   "dur": 5.115
+  },
+  {
+   "text": "Think of an API as a well-run post office. Resources are addresses, like customers, forty-two, orders.",
+   "dur": 7.074
+  },
+  {
+   "text": "HTTP methods are what you do there. GET looks. POST delivers a new parcel. PUT replaces, PATCH adjusts, and DELETE removes.",
+   "dur": 8.781
+  },
+  {
+   "text": "GET, PUT and DELETE are idempotent: doing them twice is the same as once. POST is not.",
+   "dur": 5.514
+  },
+  {
+   "text": "Status codes are the receipt. 201, accepted, with a Location header. 404, no such address. 409, someone changed it first. 429, come back later.",
+   "dur": 11.88
+  },
+  {
+   "text": "And never send 200 with an error hidden in the body.",
+   "dur": 3.322
+  },
+  {
+   "text": "Follow one request through Spring MVC.",
+   "dur": 2.51
+  },
+  {
+   "text": "Servlet filters run first: security, CORS and tracing. Then the DispatcherServlet finds the matching controller method.",
+   "dur": 7.864
+  },
+  {
+   "text": "Argument resolvers turn the JSON body into a request object, and validate it.",
+   "dur": 4.821
+  },
+  {
+   "text": "Your controller calls the service, and a message converter writes the response as JSON.",
+   "dur": 5.089
+  },
+  {
+   "text": "If validation fails, the controller never runs. One global handler turns it into a 400, in the same shape as every other error.",
+   "dur": 8.522
+  },
+  {
+   "text": "And send DTOs, never entities. Then the API survives a schema change.",
+   "dur": 4.98
+  },
+  {
+   "text": "Every error, from every endpoint, uses one shape: ProblemDetail, the standard built into Spring 6.",
+   "dur": 6.256
+  },
+  {
+   "text": "A type URI that names the problem, a title, and the status.",
+   "dur": 3.831
+  },
+  {
+   "text": "For validation, a list of field errors, so the client can highlight the right input.",
+   "dur": 4.888
+  },
+  {
+   "text": "And a trace id, so support can find the request in the logs.",
+   "dur": 3.548
+  },
+  {
+   "text": "Never leak stack traces, SQL or internal class names.",
+   "dur": 3.863
+  },
+  {
+   "text": "A real problem: a mobile app pays for an order.",
+   "dur": 2.816
+  },
+  {
+   "text": "The card is charged, but the response is lost to a network timeout.",
+   "dur": 3.833
+  },
+  {
+   "text": "So the app retries, and the customer is charged twice.",
+   "dur": 3.241
+  },
+  {
+   "text": "The fix: the client sends an idempotency key, a UUID, with every attempt.",
+   "dur": 5.295
+  },
+  {
+   "text": "The server stores each key in a table, where the key is the primary key.",
+   "dur": 3.886
+  },
+  {
+   "text": "A new key: insert it as in progress, charge the card, and store the response.",
+   "dur": 4.662
+  },
+  {
+   "text": "The same key again, already completed: return the stored response. No second charge.",
+   "dur": 5.199
+  },
+  {
+   "text": "Still in progress: 409. Same key with a different body: 422.",
+   "dur": 5.286
+  },
+  {
+   "text": "Now a list with a million rows. Offset pagination asks for page two thousand.",
+   "dur": 5.249
+  },
+  {
+   "text": "The database scans and throws away a hundred thousand rows, every time. And rows shift when someone inserts.",
+   "dur": 6.721
+  },
+  {
+   "text": "Keyset, or cursor, pagination asks for fifty rows after the last one you saw.",
+   "dur": 5.039
+  },
+  {
+   "text": "It uses the index, so every page is as fast as the first, and stays stable while rows are added.",
+   "dur": 6.068
+  },
+  {
+   "text": "Spring Data supports it with ScrollPosition and Window.",
+   "dur": 3.169
+  },
+  {
+   "text": "Clients depend on you for years. Adding an optional field is safe: good clients ignore what they don’t know.",
+   "dur": 5.985
+  },
+  {
+   "text": "Renaming or removing a field breaks them.",
+   "dur": 2.322
+  },
+  {
+   "text": "So a breaking change becomes version two. Version one announces its end with Deprecation and Sunset headers.",
+   "dur": 7.088
+  },
+  {
+   "text": "Measure who still calls version one, before you remove it.",
+   "dur": 3.062
+  },
+  {
+   "text": "Contract tests catch accidental breaks before release.",
+   "dur": 3.119
+  },
+  {
+   "text": "And for the APIs you call: set connect and read timeouts, every time.",
+   "dur": 4.093
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "Nouns for URLs, and methods say what you do.",
+   "dur": 2.87
+  },
+  {
+   "text": "Honest status codes. Never 200 with an error.",
+   "dur": 3.028
+  },
+  {
+   "text": "One ProblemDetail shape for every error.",
+   "dur": 2.516
+  },
+  {
+   "text": "Idempotency keys make POST retries safe.",
+   "dur": 2.44
+  },
+  {
+   "text": "Use keyset pagination for big lists.",
+   "dur": 2.282
+  },
+  {
+   "text": "Make additive changes, and version only when you must break.",
+   "dur": 3.505
+  },
+  {
+   "text": "Now try it yourself: open the idempotency lab on The Java Loom, retry a payment, and see what stops the double charge.",
+   "dur": 7.784
+  }
+ ]
+}

@@ -1,0 +1,166 @@
+{
+ "src": "/explainers/observability/voice.mp3?v=fafb31c257",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Observability, explained from zero.",
+   "dur": 2.264
+  },
+  {
+   "text": "Metrics, traces and logs, the health probe that restarts every pod, and how to find a slow request’s real cause.",
+   "dur": 7.03
+  },
+  {
+   "text": "Think of running a hospital.",
+   "dur": 1.439
+  },
+  {
+   "text": "Metrics are the vital signs on the monitor. Cheap to collect all the time, and great for alarms. But they don’t tell you why.",
+   "dur": 7.213
+  },
+  {
+   "text": "Traces are the patient’s journey through departments. They show where the time went, across services.",
+   "dur": 5.577
+  },
+  {
+   "text": "Logs are the doctor’s notes: exactly what happened, with context.",
+   "dur": 3.979
+  },
+  {
+   "text": "And one trace id connects all three.",
+   "dur": 2.077
+  },
+  {
+   "text": "The SLO is the hospital’s promise, like ninety-nine point nine percent of checkouts in under three hundred milliseconds.",
+   "dur": 7.437
+  },
+  {
+   "text": "Kubernetes asks two questions. Liveness: is this process broken beyond repair? If it fails, the container restarts.",
+   "dur": 7.829
+  },
+  {
+   "text": "Readiness: can it take traffic right now? If it fails, the pod is just taken out of the load balancer.",
+   "dur": 5.862
+  },
+  {
+   "text": "Now a mistake. Liveness checks the database, and the database has a twenty-second blip.",
+   "dur": 5.431
+  },
+  {
+   "text": "Every pod fails liveness at the same moment, and Kubernetes restarts all of them. A blip becomes an outage.",
+   "dur": 6.596
+  },
+  {
+   "text": "So liveness checks only the process itself. Readiness may check critical dependencies.",
+   "dur": 5.203
+  },
+  {
+   "text": "Actuator exposes both probes. Serve them on a separate management port.",
+   "dur": 4.497
+  },
+  {
+   "text": "Which metrics? For every service, RED: request rate, errors, and duration.",
+   "dur": 4.503
+  },
+  {
+   "text": "For every resource, like a connection pool, a queue or the garbage collector, USE: utilization, saturation, and errors.",
+   "dur": 7.59
+  },
+  {
+   "text": "Publish latency histograms, and compute percentiles in Prometheus. Percentiles from separate pods can’t be averaged.",
+   "dur": 7.333
+  },
+  {
+   "text": "And watch cardinality. Every distinct tag value is a new time series. Tag with an order id, and you create millions.",
+   "dur": 7.613
+  },
+  {
+   "text": "Tag with the URL template instead, never raw ids.",
+   "dur": 3.444
+  },
+  {
+   "text": "A request crosses three services and a Kafka topic.",
+   "dur": 3.241
+  },
+  {
+   "text": "Micrometer Tracing passes a traceparent header along every hop. The trace id stays the same; each hop adds a span.",
+   "dur": 7.653
+  },
+  {
+   "text": "It also puts the trace id into the logging context, so every log line carries it.",
+   "dur": 5.069
+  },
+  {
+   "text": "Log as structured JSON, one event per line. Then a single search finds every line from one request.",
+   "dur": 6.581
+  },
+  {
+   "text": "One catch: build HTTP clients from the injected builder, or the header isn’t sent.",
+   "dur": 5.375
+  },
+  {
+   "text": "And sample: keep a share of normal traces, but every error and every slow one.",
+   "dur": 4.718
+  },
+  {
+   "text": "A real investigation. An alert fires: the checkout SLO is burning fourteen times too fast. p99 jumped from four hundred milliseconds to almost three seconds.",
+   "dur": 11.619
+  },
+  {
+   "text": "CPU, memory and GC all look normal.",
+   "dur": 2.802
+  },
+  {
+   "text": "Metrics by endpoint and pod narrow it down: only checkout, and on every pod. Not one bad node.",
+   "dur": 6.269
+  },
+  {
+   "text": "Open a slow trace from the latency graph. Pricing is quick.",
+   "dur": 3.557
+  },
+  {
+   "text": "Inventory takes two and a half seconds, almost all of it in one select for update, waiting for a row lock.",
+   "dur": 6.38
+  },
+  {
+   "text": "Search the logs by the same trace id: lock waits. An hour ago, a deploy added a nightly report that holds locks on the stock table.",
+   "dur": 8.878
+  },
+  {
+   "text": "Move the report to the read replica now, rewrite it later, and add a lock-wait metric, so next time the dashboard says it first.",
+   "dur": 7.673
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "Metrics notice, traces locate, and logs explain.",
+   "dur": 3.248
+  },
+  {
+   "text": "Liveness checks only the process. Readiness asks: can I serve?",
+   "dur": 3.973
+  },
+  {
+   "text": "RED for services, USE for resources.",
+   "dur": 2.356
+  },
+  {
+   "text": "Never tag metrics with ids.",
+   "dur": 1.884
+  },
+  {
+   "text": "One trace id in every span and every log line.",
+   "dur": 2.954
+  },
+  {
+   "text": "Alert on SLO burn rate, not on CPU.",
+   "dur": 2.996
+  },
+  {
+   "text": "Now try it yourself: open the Kubernetes probe lab on The Java Loom, break a dependency, and watch what the probes do.",
+   "dur": 7.525
+  }
+ ]
+}

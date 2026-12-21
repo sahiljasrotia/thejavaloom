@@ -1,0 +1,178 @@
+{
+ "src": "/explainers/jpa-hibernate/voice.mp3?v=53ee86f7cb",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "JPA and Hibernate, explained from zero.",
+   "dur": 2.898
+  },
+  {
+   "text": "What the persistence context really does, where hidden queries come from, and how one page went from five hundred queries to one.",
+   "dur": 7.344
+  },
+  {
+   "text": "Hibernate works like a librarian’s desk. You ask for order forty-two, and it’s fetched from the stacks, the database.",
+   "dur": 6.866
+  },
+  {
+   "text": "It stays on the desk for this transaction: the persistence context. Hibernate also keeps a snapshot of how it looked.",
+   "dur": 7.072
+  },
+  {
+   "text": "Ask for it again, and you get the same object, with no second query.",
+   "dur": 4.072
+  },
+  {
+   "text": "Now change a field. You don’t call save.",
+   "dur": 2.332
+  },
+  {
+   "text": "At flush, Hibernate compares every entity on the desk with its snapshot, and writes an update for what changed. That’s dirty checking.",
+   "dur": 7.618
+  },
+  {
+   "text": "So a managed entity needs no save call.",
+   "dur": 2.402
+  },
+  {
+   "text": "When the transaction ends, the desk is cleared.",
+   "dur": 2.456
+  },
+  {
+   "text": "The most common JPA bug. Load all orders: one query.",
+   "dur": 3.712
+  },
+  {
+   "text": "Then touch each order’s lines. Lines are lazy, so each touch is another query.",
+   "dur": 4.985
+  },
+  {
+   "text": "A hundred orders, a hundred and one queries. That’s N plus one.",
+   "dur": 3.824
+  },
+  {
+   "text": "Fix one: a fetch join, or an entity graph, loads the lines in the same query.",
+   "dur": 4.887
+  },
+  {
+   "text": "Fix two: a batch fetch size. Hibernate loads lazy lines for fifty orders at once, with an IN query.",
+   "dur": 6.59
+  },
+  {
+   "text": "Fix three: for read screens, skip entities, and project only the columns you need.",
+   "dur": 4.957
+  },
+  {
+   "text": "And catch it early: assert the number of statements in your tests.",
+   "dur": 3.392
+  },
+  {
+   "text": "Watch the defaults. Many-to-one and one-to-one are eager: they load every time, whether you need them or not.",
+   "dur": 6.353
+  },
+  {
+   "text": "So mark them lazy, explicitly. Collections are already lazy.",
+   "dur": 3.912
+  },
+  {
+   "text": "Now the controller touches a lazy collection, after the transaction ended.",
+   "dur": 4.372
+  },
+  {
+   "text": "The desk is cleared. LazyInitializationException.",
+   "dur": 3.099
+  },
+  {
+   "text": "Don’t fix it by making everything eager, or by turning on open-in-view.",
+   "dur": 4.076
+  },
+  {
+   "text": "Fetch what the use case needs, in the query.",
+   "dur": 2.383
+  },
+  {
+   "text": "Writes have a trap too. With identity columns, the database creates the id during the insert.",
+   "dur": 5.77
+  },
+  {
+   "text": "Hibernate needs that id at once, so it can’t batch. A thousand inserts, a thousand round trips.",
+   "dur": 5.924
+  },
+  {
+   "text": "With a sequence, Hibernate reserves fifty ids at a time, ahead of the insert.",
+   "dur": 4.818
+  },
+  {
+   "text": "Now it can batch them: fifty per round trip. Twenty trips instead of a thousand.",
+   "dur": 4.604
+  },
+  {
+   "text": "For bigger loads, use JDBC batch updates, or Postgres COPY.",
+   "dur": 4.912
+  },
+  {
+   "text": "And flush and clear the persistence context every few hundred rows, so memory stays flat.",
+   "dur": 5.279
+  },
+  {
+   "text": "A real incident. The recent orders admin page takes four seconds.",
+   "dur": 4.119
+  },
+  {
+   "text": "Turn on SQL logging. One query for orders, then a hundred for lines, a hundred for the eager customer, a hundred for payments. About five hundred statements.",
+   "dur": 10.414
+  },
+  {
+   "text": "But the screen only shows five columns. It doesn’t need entities at all.",
+   "dur": 3.949
+  },
+  {
+   "text": "So project straight into a record.",
+   "dur": 1.816
+  },
+  {
+   "text": "One query joins, groups and sums, and returns exactly what the screen shows.",
+   "dur": 4.955
+  },
+  {
+   "text": "One statement, a hundred rows. The page drops to sixty milliseconds.",
+   "dur": 4.344
+  },
+  {
+   "text": "Then set safe defaults: open-in-view off, a batch fetch size, and a test that fails if the query count creeps back up.",
+   "dur": 7.19
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "The persistence context tracks every entity you loaded.",
+   "dur": 3.068
+  },
+  {
+   "text": "Managed entities save themselves at flush.",
+   "dur": 2.528
+  },
+  {
+   "text": "Fix N plus one with a fetch join, a batch size, or a projection.",
+   "dur": 4.067
+  },
+  {
+   "text": "Many-to-one is eager by default. Make it lazy.",
+   "dur": 2.932
+  },
+  {
+   "text": "Use sequence ids and a batch size for bulk inserts.",
+   "dur": 3.207
+  },
+  {
+   "text": "And assert query counts in your tests.",
+   "dur": 1.895
+  },
+  {
+   "text": "Now try it yourself: open the N plus one query lab on The Java Loom, load some orders, and watch the query counter.",
+   "dur": 7.58
+  }
+ ]
+}

@@ -29,4 +29,10 @@ export const EXPLAINERS: Record<string, ExplainerEntry> = {
   'aop-proxies': { minutes: 3, load: () => import('./scripts/aop-proxies'), voice: () => import('./voice/aop-proxies.json') },
   transactions: { minutes: 4, load: () => import('./scripts/transactions'), voice: () => import('./voice/transactions.json') },
   'boot-autoconfiguration': { minutes: 4, load: () => import('./scripts/boot-autoconfiguration'), voice: () => import('./voice/boot-autoconfiguration.json') },
+  'rest-api-design': { minutes: 4, load: () => import('./scripts/rest-api-design'), voice: () => import('./voice/rest-api-design.json') },
+  'jpa-hibernate': { minutes: 4, load: () => import('./scripts/jpa-hibernate'), voice: () => import('./voice/jpa-hibernate.json') },
+  'spring-security': { minutes: 3, load: () => import('./scripts/spring-security'), voice: () => import('./voice/spring-security.json') },
+  'testing-strategy': { minutes: 4, load: () => import('./scripts/testing-strategy'), voice: () => import('./voice/testing-strategy.json') },
+  observability: { minutes: 4, load: () => import('./scripts/observability'), voice: () => import('./voice/observability.json') },
+  'performance-tuning': { minutes: 4, load: () => import('./scripts/performance-tuning'), voice: () => import('./voice/performance-tuning.json') },
 };
