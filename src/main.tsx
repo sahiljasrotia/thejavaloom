@@ -10,6 +10,7 @@ import { Practice } from './pages/Practice';
 import { Roadmap } from './pages/Roadmap';
 import { NotFound } from './pages/NotFound';
 import { Watch } from './pages/Watch';
+import { Videos } from './pages/Videos';
 import './styles.css';
 import './viz/viz.css';
 
@@ -25,6 +26,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="questions" element={<Questions />} />
           <Route path="practice" element={<Practice />} />
           <Route path="roadmap" element={<Roadmap />} />
+          <Route path="videos" element={<Videos />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

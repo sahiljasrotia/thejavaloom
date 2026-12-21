@@ -1,0 +1,48 @@
+/** How subtitles are read aloud by the voice-over (scripts/voice-explainer.ts). */
+
+/** acronyms that are said as a word, not spelled out */
+const AS_WORD: Record<string, string> = { REST: 'rest', JSON: 'jason', JAR: 'jar', CRUD: 'crud', OK: 'okay', NULL: 'null', ACID: 'acid', YAML: 'yammel', SLA: 'S L A' };
+
+/** Subtitles are written for reading; this rewrites code and symbols so they sound right spoken. */
+export function toSpeech(text: string): string {
+  const rules: [RegExp, string | ((...m: string[]) => string)][] = [
+    [/`put\(key, value\)`/g, 'put key, value'],
+    [/`get\(key\)`/g, 'get key'],
+    [/`get\("(\w+)"\)`/g, 'get $1'],
+    [/`Map\.copyOf`/g, 'Map dot copy of'],
+    [/Integer::sum/g, 'Integer sum'],
+    [/(\w)::(\w)/g, '$1 $2'],
+    [/(\w)\(\)/g, '$1'],
+    [/\bgRPC\b/g, 'G R P C'],
+    [/\bk8s\b/gi, 'Kubernetes'],
+    [/\bp(\d{2,3})\b/g, 'P $1'],
+    [/(\d+)\s?ms\b/g, '$1 milliseconds'],
+    [/(\d+)\s?µs\b/g, '$1 microseconds'],
+    [/(\d+)\s?ns\b/g, '$1 nanoseconds'],
+    [/(\d+)\s?GB\b/g, '$1 gigabytes'],
+    [/(\d+)\s?MB\b/g, '$1 megabytes'],
+    [/(\d+)\s?KB\b/g, '$1 kilobytes'],
+    [/\bI\/O\b/g, 'I O'],
+    [/(\d)x\b/g, '$1 times'],
+    [/\be\.g\./g, 'for example'],
+    [/\bi\.e\./g, 'that is'],
+    // method calls and hostnames: ExecutorService.submit → ExecutorService dot submit (not decimals or sentence ends)
+    [/([A-Za-z])\.([a-z])/g, '$1 dot $2'],
+    [/\bvs\.?\s/g, 'versus '],
+    [/→/g, ' to '],
+    [/←/g, ' from '],
+    [/…/g, '...'],
+    [/(\d)\s*%/g, '$1 percent'],
+    [/&/g, ' and '],
+    [/\+\+/g, ' plus plus'],
+    [/!=/g, ' not equal to '],
+    [/==/g, ' equals '],
+    [/\*\*|\*|`/g, ''],
+    // camelCase reads as one mumbled word: HashMap → Hash Map, computeIfAbsent → compute If Absent
+    [/([a-z])([A-Z])/g, '$1 $2'],
+    // acronyms are spelled out (CAS → C A S) unless they are normally said as a word
+    [/\b([A-Z]{2,5})(s?)\b/g, (_m, w: string, s: string) => (AS_WORD[w] ?? w.split('').join(' ')) + (s ? "'s" : '')],
+    [/\s+/g, ' '],
+  ];
+  return rules.reduce((s, [re, to]) => s.replace(re, to as string), text).trim();
+}

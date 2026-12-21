@@ -50,7 +50,7 @@ export interface StepProps {
 }
 
 export type Props = NumProps & StepProps;
-export type ActorKind = 'box' | 'chip' | 'text' | 'emoji' | 'arrow' | 'code' | 'panel';
+export type ActorKind = 'box' | 'chip' | 'text' | 'emoji' | 'arrow' | 'code' | 'panel' | 'rule';
 
 export interface Keyframe extends Partial<Props> {
   t: number;

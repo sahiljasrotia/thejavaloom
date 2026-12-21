@@ -99,6 +99,14 @@
   white-space: nowrap;
 }
 
+/* thin lines: thread lanes and timelines */
+.ex-rule {
+  height: 0;
+  border-top: 3px dashed #2b3a50;
+}
+.ex-rule.tone-ok { border-top-color: #2f7d52; }
+.ex-rule.tone-bad { border-top-color: #9f3a4b; }
+
 /* panels group a region (e.g. "HashMap" vs "ConcurrentHashMap") */
 .ex-panel {
   border: 2px dashed #33445c;

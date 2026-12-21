@@ -1,0 +1,262 @@
+{
+ "src": "/explainers/java-memory-model/voice.mp3?v=2c9bcfb8e1",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "The Java Memory Model, explained from zero.",
+   "dur": 2.756
+  },
+  {
+   "text": "It answers one question: when does one thread see what another thread wrote?",
+   "dur": 4.146
+  },
+  {
+   "text": "Picture each CPU core working from its own notebook: its registers and caches.",
+   "dur": 5.135
+  },
+  {
+   "text": "All cores share one whiteboard: main memory. Notebooks are fast and the whiteboard is slow, so cores sync with it only now and then.",
+   "dur": 8.07
+  },
+  {
+   "text": "Thread A sets `ready = true`. It writes that in its own notebook first.",
+   "dur": 4.312
+  },
+  {
+   "text": "Thread B checks `ready` in *its* notebook and still sees false. It might keep seeing false for a long time.",
+   "dur": 5.877
+  },
+  {
+   "text": "Nothing is broken. The CPU and the compiler are allowed to work this way, because it makes single-threaded code fast.",
+   "dur": 7.343
+  },
+  {
+   "text": "When threads share data, three different things can go wrong. Mixing them up leads to the wrong fix.",
+   "dur": 5.438
+  },
+  {
+   "text": "One: **atomicity**. `count++` is really three steps, read, add, write, and another thread can slip in between.",
+   "dur": 7.268
+  },
+  {
+   "text": "Two: **visibility**. Will the other thread *ever* see my write? That’s the notebook problem we just saw.",
+   "dur": 5.352
+  },
+  {
+   "text": "Three: **ordering**. Even if it sees my writes, will it see them in the order I made them?",
+   "dur": 4.872
+  },
+  {
+   "text": "Keep these three apart. Each tool in Java fixes a different mix of them.",
+   "dur": 4.272
+  },
+  {
+   "text": "Start with atomicity. Two threads run `count++` on a shared counter that holds 5.",
+   "dur": 5.523
+  },
+  {
+   "text": "Thread A reads 5. A moment later, Thread B also reads 5.",
+   "dur": 3.946
+  },
+  {
+   "text": "Both add one: each now holds 6.",
+   "dur": 2.366
+  },
+  {
+   "text": "A writes 6. Then B writes 6 too. Two increments, but the counter only went up by one.",
+   "dur": 5.618
+  },
+  {
+   "text": "This is a **lost update**. `volatile` can’t fix it, because the problem is the gap between the read and the write.",
+   "dur": 6.313
+  },
+  {
+   "text": "The fix is one indivisible step: `AtomicInteger.incrementAndGet()` uses compare-and-swap. Or put a lock around the whole update.",
+   "dur": 8.701
+  },
+  {
+   "text": "Now visibility. Here’s a real production bug: a background poller that should stop when the app shuts down.",
+   "dur": 6.269
+  },
+  {
+   "text": "The shutdown thread calls `stop()`, which sets `running` to false. The poller thread loops while `running` is true.",
+   "dur": 6.025
+  },
+  {
+   "text": "In production the loop never ends, and the JVM hangs on exit. In the debugger, it works fine.",
+   "dur": 6.218
+  },
+  {
+   "text": "Why? Nothing connects the write in one thread to the read in the other. Once the loop is hot, the JIT compiler may read the flag once and loop forever.",
+   "dur": 9.233
+  },
+  {
+   "text": "That’s legal: as far as one thread can tell, nobody changes `running` inside the loop.",
+   "dur": 5.103
+  },
+  {
+   "text": "The fix is one word: make the field `volatile`. Every read then sees the latest write.",
+   "dur": 5.098
+  },
+  {
+   "text": "Third, ordering. Thread A prepares some data, then raises a flag to say it’s ready.",
+   "dur": 5.027
+  },
+  {
+   "text": "In A’s own code the order is clear: first `data = 42`, then `ready = true`.",
+   "dur": 5.558
+  },
+  {
+   "text": "But the compiler and the CPU may publish those writes in a different order. Here the flag reaches main memory first.",
+   "dur": 7.17
+  },
+  {
+   "text": "Thread B sees that `ready` is true and goes to read the data… and gets the old value, zero.",
+   "dur": 5.665
+  },
+  {
+   "text": "The data arrives a moment later. Too late: B already used the wrong value.",
+   "dur": 4.502
+  },
+  {
+   "text": "A single thread can never notice this reordering. Only another thread can, and that’s exactly what bites us.",
+   "dur": 6.437
+  },
+  {
+   "text": "The Java Memory Model fixes all this with one rule, called **happens-before**.",
+   "dur": 4.333
+  },
+  {
+   "text": "If action X happens-before action Y, then Y is guaranteed to see everything X did, in the right order.",
+   "dur": 6.749
+  },
+  {
+   "text": "Inside one thread, every action happens-before the next one. That’s program order.",
+   "dur": 4.941
+  },
+  {
+   "text": "And a write to a `volatile` field happens-before every later read of that same field, in any thread.",
+   "dur": 5.518
+  },
+  {
+   "text": "Chain them together: data, then the volatile write, then B’s volatile read, then B’s read of data. So B is guaranteed to see 42.",
+   "dur": 8.527
+  },
+  {
+   "text": "This is called **piggybacking**: everything written before a volatile write becomes visible to whoever reads that volatile.",
+   "dur": 6.748
+  },
+  {
+   "text": "You don’t need to memorise the spec, just these edges.",
+   "dur": 2.892
+  },
+  {
+   "text": "Releasing a lock happens-before the next time anyone takes the same lock. So everything written inside `synchronized` is visible to the next holder.",
+   "dur": 8.517
+  },
+  {
+   "text": "A `volatile` write happens-before every later read of that field.",
+   "dur": 3.47
+  },
+  {
+   "text": "Starting a thread happens-before everything that thread does. And everything the thread did happens-before `join()` returns.",
+   "dur": 6.756
+  },
+  {
+   "text": "Handing a task to an executor happens-before the task runs, and the task’s work happens-before `future.get()` returns.",
+   "dur": 7.394
+  },
+  {
+   "text": "And once a constructor finishes, every thread sees its `final` fields correctly, as long as `this` didn’t escape during construction.",
+   "dur": 7.348
+  },
+  {
+   "text": "So which tool fixes which problem?",
+   "dur": 1.844
+  },
+  {
+   "text": "`volatile` gives visibility and ordering for one variable, but not atomicity. A volatile `count++` still loses updates.",
+   "dur": 7.827
+  },
+  {
+   "text": "`synchronized` and other locks give all three, for everything inside the block, at the cost of threads waiting their turn.",
+   "dur": 6.821
+  },
+  {
+   "text": "Atomics like `AtomicInteger` and `AtomicLong` give all three for a single variable, without blocking, using compare-and-swap.",
+   "dur": 7.896
+  },
+  {
+   "text": "Busy counters under heavy contention? `LongAdder` spreads the updates across cells and adds them up when you read.",
+   "dur": 6.497
+  },
+  {
+   "text": "A classic interview question: double-checked locking, a lazy singleton that avoids taking a lock on every call.",
+   "dur": 6.89
+  },
+  {
+   "text": "Check once without the lock. If it’s null, take the lock, check again, and create the object.",
+   "dur": 5.241
+  },
+  {
+   "text": "Why must `instance` be `volatile`? Because creating an object is several steps: allocate memory, run the constructor, store the reference.",
+   "dur": 8.008
+  },
+  {
+   "text": "Without `volatile`, those steps can be reordered. Another thread can see a non-null reference to an object whose constructor hasn’t finished.",
+   "dur": 8.028
+  },
+  {
+   "text": "With `volatile`, the store happens-before the other thread’s read, so it always sees a fully built object.",
+   "dur": 5.813
+  },
+  {
+   "text": "Simpler options: the holder-class idiom, an `enum`, or in Spring, just a singleton bean.",
+   "dur": 5.521
+  },
+  {
+   "text": "One more performance trap: false sharing.",
+   "dur": 2.26
+  },
+  {
+   "text": "Memory moves between cores in 64-byte blocks called cache lines.",
+   "dur": 4.43
+  },
+  {
+   "text": "If two threads write two different variables that happen to sit on the same line, the whole line ping-pongs between the cores on every write.",
+   "dur": 7.581
+  },
+  {
+   "text": "There’s no real sharing, but throughput falls as you add threads. Padding, `@Contended`, or `LongAdder`’s spread-out cells fix it.",
+   "dur": 7.663
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "Atomicity, visibility and ordering are three different problems. Name the one you have before picking a tool.",
+   "dur": 6.206
+  },
+  {
+   "text": "Happens-before is the rule: if X happens-before Y, then Y sees everything X did, in order.",
+   "dur": 6.012
+  },
+  {
+   "text": "A `volatile` field gives visibility and ordering for one variable, but it doesn’t make `count++` safe.",
+   "dur": 6.122
+  },
+  {
+   "text": "Locks fix all three for a whole block; atomics fix all three for a single variable.",
+   "dur": 4.968
+  },
+  {
+   "text": "And if something works in the debugger but not in production, suspect a missing happens-before.",
+   "dur": 5.043
+  },
+  {
+   "text": "Now try it yourself: run the race condition lab on The Java Loom and watch the updates vanish.",
+   "dur": 5.854
+  }
+ ]
+}

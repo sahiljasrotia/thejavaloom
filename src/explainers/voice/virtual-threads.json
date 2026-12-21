@@ -1,0 +1,178 @@
+{
+ "src": "/explainers/virtual-threads/voice.mp3?v=5ac588859f",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Virtual threads, explained from zero.",
+   "dur": 2.326
+  },
+  {
+   "text": "We’ll see why they let simple blocking code handle tens of thousands of requests, and the three catches that come with them.",
+   "dur": 6.802
+  },
+  {
+   "text": "Picture a restaurant. A classic **platform thread** is a waiter backed by a real OS thread.",
+   "dur": 5.509
+  },
+  {
+   "text": "Each waiter takes an order, then stands at the kitchen door until the food is ready.",
+   "dur": 4.518
+  },
+  {
+   "text": "With four waiters, only four tables get served, even though every waiter is just standing there.",
+   "dur": 5.571
+  },
+  {
+   "text": "In a server, that waiting is a database query or an HTTP call. Each platform thread costs about a megabyte, so you get a few hundred of them.",
+   "dur": 9.098
+  },
+  {
+   "text": "A **virtual thread** is a waiter who drops the ticket in the kitchen and goes to serve other tables.",
+   "dur": 5.538
+  },
+  {
+   "text": "Underneath, a few real OS threads, the **carriers**, run whichever virtual thread is ready.",
+   "dur": 5.472
+  },
+  {
+   "text": "When a virtual thread makes a blocking call, like a database query, the JVM **unmounts** it. Its stack is saved on the heap, and the carrier is free.",
+   "dur": 9.374
+  },
+  {
+   "text": "When the answer comes back, that virtual thread is ready to run again...",
+   "dur": 3.729
+  },
+  {
+   "text": "...and it mounts again, maybe on a different carrier. Two OS threads, many requests in flight.",
+   "dur": 5.035
+  },
+  {
+   "text": "And a parked virtual thread costs only a little heap, not a megabyte of stack.",
+   "dur": 4.379
+  },
+  {
+   "text": "Using them is easy. This executor starts a new virtual thread for every task.",
+   "dur": 5.032
+  },
+  {
+   "text": "Ten thousand tasks that each sleep for a second finish in about one second, on a handful of OS threads.",
+   "dur": 6.032
+  },
+  {
+   "text": "In Spring Boot 3.2 and later, one property switches Tomcat, `@Async`, schedulers and message listeners to virtual threads.",
+   "dur": 8.107
+  },
+  {
+   "text": "And never pool virtual threads. Pools exist because threads were expensive. These are cheap, so create one per task.",
+   "dur": 7.664
+  },
+  {
+   "text": "Virtual threads shine when requests spend most of their time waiting: HTTP calls, JDBC, messaging.",
+   "dur": 7.493
+  },
+  {
+   "text": "They let you replace complex async code with plain blocking code, and keep one thread per request at huge scale.",
+   "dur": 6.634
+  },
+  {
+   "text": "But CPU-heavy work is still limited by your cores.",
+   "dur": 3.162
+  },
+  {
+   "text": "They don’t make the database faster, either. Ten thousand virtual threads still share a twenty-connection pool.",
+   "dur": 6.18
+  },
+  {
+   "text": "And big `ThreadLocal` caches get multiplied by every thread. `ScopedValue` is the lighter replacement.",
+   "dur": 6.417
+  },
+  {
+   "text": "One catch: **pinning**. A pinned virtual thread can’t unmount, so it blocks its carrier while it waits.",
+   "dur": 5.698
+  },
+  {
+   "text": "On JDK 21 to 23, the classic cause is blocking I/O inside `synchronized`. Native code pins too.",
+   "dur": 7.878
+  },
+  {
+   "text": "If every carrier gets pinned, throughput collapses, even with thousands of virtual threads.",
+   "dur": 5.131
+  },
+  {
+   "text": "The fix: JDK 24 removed pinning for `synchronized`. On older versions, use a `ReentrantLock` around the I/O, or upgrade old libraries.",
+   "dur": 10.063
+  },
+  {
+   "text": "Find it with the JFR event `jdk.VirtualThreadPinned`.",
+   "dur": 4.016
+  },
+  {
+   "text": "Here’s the twist. With platform threads, the pool size quietly limited how hard you hit other services.",
+   "dur": 6.308
+  },
+  {
+   "text": "With virtual threads, that limit is gone. One service sent three thousand calls at once to inventory, and inventory fell over.",
+   "dur": 7.83
+  },
+  {
+   "text": "So limit the resource, not the threads. A `Semaphore` lets at most two hundred calls through at a time.",
+   "dur": 5.657
+  },
+  {
+   "text": "The same goes for databases: your connection pool size is now the real limit, so set it on purpose.",
+   "dur": 6.238
+  },
+  {
+   "text": "Virtual threads pair well with **structured concurrency**: a group of subtasks treated as one unit.",
+   "dur": 5.829
+  },
+  {
+   "text": "Fork the user lookup and the orders lookup, each on its own virtual thread.",
+   "dur": 4.121
+  },
+  {
+   "text": "`join` waits for both. If one fails, the other is cancelled automatically.",
+   "dur": 4.391
+  },
+  {
+   "text": "And no subtask can outlive the block, so nothing leaks. The API is still a preview, so check your JDK version.",
+   "dur": 7.228
+  },
+  {
+   "text": "Compared with `CompletableFuture`, it’s plain blocking code with normal stack traces.",
+   "dur": 4.938
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "A virtual thread steps aside while it waits, and frees its carrier.",
+   "dur": 3.599
+  },
+  {
+   "text": "A few carrier threads run many virtual threads.",
+   "dur": 2.676
+  },
+  {
+   "text": "Never pool them. Create one per task.",
+   "dur": 2.329
+  },
+  {
+   "text": "They don’t help CPU-bound work.",
+   "dur": 1.786
+  },
+  {
+   "text": "Watch for pinning: blocking inside `synchronized` before JDK 24.",
+   "dur": 4.98
+  },
+  {
+   "text": "And limit resources, not threads, with semaphores and connection pools.",
+   "dur": 4.128
+  },
+  {
+   "text": "Now try it yourself: open the virtual threads playground on The Java Loom and compare both kinds of thread under the same load.",
+   "dur": 7.468
+  }
+ ]
+}

@@ -10,7 +10,8 @@
     "typecheck": "tsc -b",
     "og-images": "node scripts/og-images.mjs",
     "render:video": "node scripts/render-explainer.mjs",
-    "voice:video": "npx -y tsx scripts/voice-explainer.ts"
+    "voice:video": "npx -y tsx scripts/voice-explainer.ts",
+    "check:video": "npx -y tsx scripts/check-explainers.ts"
   },
   "dependencies": {
     "@vercel/analytics": "^1.6.1",

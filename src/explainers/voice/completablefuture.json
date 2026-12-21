@@ -1,0 +1,174 @@
+{
+ "src": "/explainers/completablefuture/voice.mp3?v=6798f1eba7",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "`CompletableFuture`, explained from zero.",
+   "dur": 2.571
+  },
+  {
+   "text": "We’ll start slow calls at the same time, combine their results, and survive when one of them fails.",
+   "dur": 5.431
+  },
+  {
+   "text": "A `CompletableFuture` is like the buzzer you get at a food court.",
+   "dur": 3.656
+  },
+  {
+   "text": "You order a burger, and instead of the burger you get a buzzer: a placeholder for a result that isn’t ready yet.",
+   "dur": 6.109
+  },
+  {
+   "text": "You’re free to do other things. When the burger is ready, the buzzer goes off.",
+   "dur": 4.051
+  },
+  {
+   "text": "In code, `supplyAsync` starts the work on an executor and hands you the future straight away.",
+   "dur": 5.088
+  },
+  {
+   "text": "Why bother? Say a product page needs three calls: 200, 250 and 300 milliseconds.",
+   "dur": 6.632
+  },
+  {
+   "text": "One after another, you wait for the sum: 750 milliseconds.",
+   "dur": 4.271
+  },
+  {
+   "text": "Start all three at once, and you wait only for the slowest one: 300 milliseconds.",
+   "dur": 5.236
+  },
+  {
+   "text": "That’s **fan-out, fan-in**: start the independent calls together, then gather the results.",
+   "dur": 4.847
+  },
+  {
+   "text": "Once you have futures, you chain steps onto them.",
+   "dur": 2.596
+  },
+  {
+   "text": "`thenApply` transforms the result when it arrives, like `map`.",
+   "dur": 3.358
+  },
+  {
+   "text": "`thenCompose` starts another async call that needs the first result, like fetching a user and then their orders. Think `flatMap`.",
+   "dur": 7.695
+  },
+  {
+   "text": "`thenCombine` merges two independent results, like `zip`.",
+   "dur": 3.236
+  },
+  {
+   "text": "And `allOf` waits until every future is done. That’s the fan-in.",
+   "dur": 3.535
+  },
+  {
+   "text": "Which thread runs each step? It depends on the method name.",
+   "dur": 3.116
+  },
+  {
+   "text": "A plain `thenApply` runs on whichever thread finished the step before it, or on your own thread if that step was already done.",
+   "dur": 6.946
+  },
+  {
+   "text": "The `Async` versions hand the step to an executor. Leave the executor out, and that’s the shared common pool.",
+   "dur": 6.193
+  },
+  {
+   "text": "So for anything slow, pass your own executor.",
+   "dur": 2.546
+  },
+  {
+   "text": "Here’s a real product page. Each call starts on our own executor, `io`, and each one gets its own rule.",
+   "dur": 6.49
+  },
+  {
+   "text": "The product is required. If it takes more than 400 milliseconds, `orTimeout` fails the future.",
+   "dur": 6.161
+  },
+  {
+   "text": "Price is nice to have. `completeOnTimeout` waits 300 milliseconds, then answers “price unavailable”.",
+   "dur": 6.598
+  },
+  {
+   "text": "Reviews are optional. If that call fails, `exceptionally` returns an empty list.",
+   "dur": 4.778
+  },
+  {
+   "text": "Then `allOf` waits for all three, and `thenApply` builds the page. The `join` calls inside don’t block, because everything is already done.",
+   "dur": 8.162
+  },
+  {
+   "text": "Latency is now the slowest call, and a slow pricing service no longer drags the whole page down.",
+   "dur": 6.29
+  },
+  {
+   "text": "Four traps catch almost everyone.",
+   "dur": 1.965
+  },
+  {
+   "text": "One: without an executor, async stages run on the common pool. It’s tiny and shared by the whole JVM, so blocking I/O there starves everyone.",
+   "dur": 9.515
+  },
+  {
+   "text": "Two: a timeout only stops the *waiting*. `orTimeout`, and even `cancel(true)`, don’t interrupt the running call. Put timeouts on the HTTP or database client too.",
+   "dur": 10.951
+  },
+  {
+   "text": "Three: exceptions arrive wrapped in a `CompletionException`. Unwrap them with `getCause`. And `allOf` doesn’t cancel the others when one fails.",
+   "dur": 8.338
+  },
+  {
+   "text": "Four: don’t call `join` inside a stage running on the same small pool. Every thread ends up waiting for tasks that can never start.",
+   "dur": 8.035
+  },
+  {
+   "text": "How does this compare with the other options?",
+   "dur": 2.136
+  },
+  {
+   "text": "`CompletableFuture` is built in and great for fanning out a few calls, but long callback chains get hard to read.",
+   "dur": 6.776
+  },
+  {
+   "text": "Reactive libraries like Reactor add streaming and back-pressure, at the cost of harder debugging.",
+   "dur": 5.449
+  },
+  {
+   "text": "On Java 21 and later, virtual threads let you write plain blocking code with the same speed-up. That’s the next video.",
+   "dur": 7.834
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "A future is a buzzer: a placeholder for a result that arrives later.",
+   "dur": 4.155
+  },
+  {
+   "text": "Fan out independent calls, and you wait for the slowest one, not the sum.",
+   "dur": 4.165
+  },
+  {
+   "text": "`thenApply` is map, `thenCompose` is flatMap, and `allOf` is the fan-in.",
+   "dur": 4.278
+  },
+  {
+   "text": "Always pass your own executor for I/O.",
+   "dur": 2.111
+  },
+  {
+   "text": "Put timeouts on the future and on the client underneath.",
+   "dur": 3.03
+  },
+  {
+   "text": "And decide, per dependency, whether a failure breaks the page or falls back.",
+   "dur": 4.432
+  },
+  {
+   "text": "Now try it yourself: open the fan-out timeline on The Java Loom and watch the total drop to the slowest call.",
+   "dur": 6.756
+  }
+ ]
+}

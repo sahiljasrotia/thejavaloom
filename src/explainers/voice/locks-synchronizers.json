@@ -1,0 +1,290 @@
+{
+ "src": "/explainers/locks-synchronizers/voice.mp3?v=00f8fab1e6",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Locks, synchronizers and deadlocks, explained from zero.",
+   "dur": 3.421
+  },
+  {
+   "text": "We’ll see how threads take turns, and how two of them can end up waiting for each other forever.",
+   "dur": 4.923
+  },
+  {
+   "text": "A lock is like the single key to a meeting room.",
+   "dur": 2.593
+  },
+  {
+   "text": "Thread A takes the key and goes in. The code inside the room is the **critical section**.",
+   "dur": 4.864
+  },
+  {
+   "text": "Thread B arrives and finds no key. It waits at the door.",
+   "dur": 3.394
+  },
+  {
+   "text": "A leaves and the key passes to B. Only one thread is ever inside: that’s **mutual exclusion**.",
+   "dur": 5.824
+  },
+  {
+   "text": "Java gives you this key in two flavours: `synchronized` and `ReentrantLock`.",
+   "dur": 4.316
+  },
+  {
+   "text": "The simplest lock is `synchronized`. Mark a method or a block, and Java handles the key for you.",
+   "dur": 5.697
+  },
+  {
+   "text": "The key is taken when a thread enters the method, and given back when it leaves...",
+   "dur": 4.105
+  },
+  {
+   "text": "...even if the code throws an exception halfway. You can’t forget to unlock.",
+   "dur": 4.132
+  },
+  {
+   "text": "It’s also **reentrant**. If `debit` calls another synchronized method on the same wallet, the same thread simply goes in again.",
+   "dur": 7.33
+  },
+  {
+   "text": "Java counts the holds: one, two, back to one, and only at zero is the key really free.",
+   "dur": 5.167
+  },
+  {
+   "text": "`ReentrantLock` does the same job, but you handle the key yourself.",
+   "dur": 3.764
+  },
+  {
+   "text": "You call `lock()`, and you **must** call `unlock()` in a `finally` block. Forget it once, and that key is gone for good.",
+   "dur": 6.074
+  },
+  {
+   "text": "In return you get extras. `tryLock` waits at most a few seconds, then gives up.",
+   "dur": 4.596
+  },
+  {
+   "text": "A waiting thread can be interrupted instead of hanging.",
+   "dur": 2.751
+  },
+  {
+   "text": "A fair mode serves threads in the order they arrived, at some cost in speed.",
+   "dur": 4.279
+  },
+  {
+   "text": "And you can create several conditions, which we’ll see next.",
+   "dur": 3.247
+  },
+  {
+   "text": "Modern `synchronized` is fast, so choose `ReentrantLock` for these features, not for performance.",
+   "dur": 5.68
+  },
+  {
+   "text": "A lock can also hand out **conditions**: named waiting rooms. Here, `take` waits until the queue has an item.",
+   "dur": 6.395
+  },
+  {
+   "text": "`await` lets go of the lock while it waits, so a producer can get in and add an item.",
+   "dur": 4.588
+  },
+  {
+   "text": "Notice the `while`, not an `if`. A thread can wake up with no signal at all. That’s a **spurious wakeup**.",
+   "dur": 5.798
+  },
+  {
+   "text": "Or another thread grabs the item first. So always check the condition again, in a loop.",
+   "dur": 5.197
+  },
+  {
+   "text": "Many workloads read far more than they write. A **read-write lock** lets many readers in at once.",
+   "dur": 5.352
+  },
+  {
+   "text": "A writer has to wait until every reader has left...",
+   "dur": 2.893
+  },
+  {
+   "text": "...and while it writes, it’s alone. New readers wait at the door.",
+   "dur": 3.217
+  },
+  {
+   "text": "`StampedLock` goes further with **optimistic reads**: read without taking any lock at all...",
+   "dur": 5.042
+  },
+  {
+   "text": "...then check the stamp. If a write happened meanwhile, read again under a real read lock.",
+   "dur": 4.931
+  },
+  {
+   "text": "It’s fast, but not reentrant, so keep it for tiny, read-heavy sections.",
+   "dur": 4.192
+  },
+  {
+   "text": "Under the hood, most of these tools share one engine: **AQS**, the AbstractQueuedSynchronizer.",
+   "dur": 5.83
+  },
+  {
+   "text": "It’s just one `volatile int`, called the state...",
+   "dur": 2.381
+  },
+  {
+   "text": "...plus a first-in, first-out queue of threads that are parked, waiting their turn.",
+   "dur": 4.181
+  },
+  {
+   "text": "Each tool reads that number its own way. For `ReentrantLock`, it’s the hold count.",
+   "dur": 4.756
+  },
+  {
+   "text": "For a `Semaphore`, it’s the permits left.",
+   "dur": 2.146
+  },
+  {
+   "text": "For a `CountDownLatch`, it’s the count down to zero. Same engine, different meaning.",
+   "dur": 4.705
+  },
+  {
+   "text": "On top of that engine sits a toolbox. Pick a tool by the shape of the waiting.",
+   "dur": 4.553
+  },
+  {
+   "text": "`CountDownLatch`: wait until N things have happened, like services finishing start-up. It only works once.",
+   "dur": 6.356
+  },
+  {
+   "text": "`CyclicBarrier`: N threads wait for each other, then all go on together. It resets, so it works round after round.",
+   "dur": 6.886
+  },
+  {
+   "text": "`Semaphore`: at most N threads at a time. For example, a cap on calls to a slow downstream service.",
+   "dur": 6.411
+  },
+  {
+   "text": "`BlockingQueue`: producers hand work to consumers. A bounded queue pushes back when it’s full.",
+   "dur": 5.609
+  },
+  {
+   "text": "Reach for these before you write your own `wait` and `notify` code.",
+   "dur": 3.487
+  },
+  {
+   "text": "Now the scary part: **deadlock**. Here’s a money transfer that locks the sender’s wallet, then the receiver’s.",
+   "dur": 5.992
+  },
+  {
+   "text": "Thread A moves money from wallet 3 to wallet 7. At the same moment, Thread B moves money from 7 to 3.",
+   "dur": 6.835
+  },
+  {
+   "text": "A locks wallet 3. B locks wallet 7.",
+   "dur": 2.803
+  },
+  {
+   "text": "Now A wants 7, which B holds. And B wants 3, which A holds.",
+   "dur": 3.975
+  },
+  {
+   "text": "Neither will ever let go, so both wait forever. The CPU sits idle while requests pile up and health checks fail.",
+   "dur": 7.16
+  },
+  {
+   "text": "It rarely shows up in tests, and often under peak load, because the timing has to line up.",
+   "dur": 5.168
+  },
+  {
+   "text": "A deadlock needs four things at once.",
+   "dur": 1.937
+  },
+  {
+   "text": "**Mutual exclusion**: only one thread can hold a lock.",
+   "dur": 3.247
+  },
+  {
+   "text": "**Hold and wait**: a thread keeps one lock while waiting for another.",
+   "dur": 3.656
+  },
+  {
+   "text": "**No preemption**: nobody can take a lock away from its holder.",
+   "dur": 3.462
+  },
+  {
+   "text": "**Circular wait**: A waits for B, and B waits for A.",
+   "dur": 3.078
+  },
+  {
+   "text": "Break any one of the four and deadlock can’t happen. The easiest one to break is the circle.",
+   "dur": 4.863
+  },
+  {
+   "text": "The fix: always take locks in the **same global order**. Here, the wallet with the lower id goes first.",
+   "dur": 6.487
+  },
+  {
+   "text": "Now both transfers lock wallet 3 first, then wallet 7.",
+   "dur": 3.643
+  },
+  {
+   "text": "If B arrives second, it waits for wallet 3 while holding nothing. No circle, so no deadlock.",
+   "dur": 5.849
+  },
+  {
+   "text": "Another option is `tryLock` with a timeout. If you can’t get the second lock, let go of the first, back off and retry.",
+   "dur": 7.035
+  },
+  {
+   "text": "And never call unknown code, like listeners or remote calls, while holding a lock.",
+   "dur": 4.858
+  },
+  {
+   "text": "In production, take a thread dump with `jcmd Thread.print`, or `jstack`.",
+   "dur": 4.929
+  },
+  {
+   "text": "The JVM finds the cycle for you: “Found one Java-level deadlock”, with who holds what and who waits for what.",
+   "dur": 7.235
+  },
+  {
+   "text": "If threads aren’t stuck but just slow, that’s **contention**. JFR’s monitor events, or async-profiler in lock mode, show which lock is hot.",
+   "dur": 9.006
+  },
+  {
+   "text": "One last catch: a Java lock only protects one JVM. Run three pods, and each pod has its own copy of the lock.",
+   "dur": 8.303
+  },
+  {
+   "text": "So for money, put the rule in the database: an atomic `UPDATE … WHERE balance >= amount`, or row locks taken in id order.",
+   "dur": 9.923
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "A lock is one key to a room. Keep the code inside it small.",
+   "dur": 3.449
+  },
+  {
+   "text": "Default to `synchronized`. Use `ReentrantLock` when you need `tryLock`, timeouts, interruptible waits or several conditions.",
+   "dur": 7.312
+  },
+  {
+   "text": "Always unlock in a `finally` block, and always wait inside a `while` loop.",
+   "dur": 4.124
+  },
+  {
+   "text": "Latch for once, barrier for rounds, semaphore for a cap, blocking queue for hand-offs.",
+   "dur": 4.984
+  },
+  {
+   "text": "A deadlock is a cycle of waiting. Take locks in the same order everywhere, and the cycle can’t form.",
+   "dur": 5.994
+  },
+  {
+   "text": "And with several instances, the real lock belongs in the database.",
+   "dur": 3.769
+  },
+  {
+   "text": "Now try it yourself: open the deadlock lab on The Java Loom, cause a deadlock, then fix it with lock ordering.",
+   "dur": 6.819
+  }
+ ]
+}

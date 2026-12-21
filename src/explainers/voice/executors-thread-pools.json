@@ -1,0 +1,230 @@
+{
+ "src": "/explainers/executors-thread-pools/voice.mp3?v=175bed22e5",
+ "voice": "af_heart",
+ "lines": [
+  {
+   "text": "Executors and thread pools, explained from zero.",
+   "dur": 3.049
+  },
+  {
+   "text": "We’ll run a coffee shop, and see why the size of the line matters more than the number of baristas.",
+   "dur": 5.313
+  },
+  {
+   "text": "Why do we need pools? Picture starting a brand-new thread for every request.",
+   "dur": 4.322
+  },
+  {
+   "text": "Each platform thread costs about a megabyte of stack, plus real start-up time.",
+   "dur": 4.568
+  },
+  {
+   "text": "Ten thousand requests means ten thousand threads, and the server falls over.",
+   "dur": 4.305
+  },
+  {
+   "text": "A thread pool keeps a few workers alive and reuses them. Tasks wait in a line, and a free worker picks up the next one.",
+   "dur": 6.974
+  },
+  {
+   "text": "In Java, that’s an `ExecutorService`. You submit tasks, and it decides which thread runs them.",
+   "dur": 5.672
+  },
+  {
+   "text": "Think of a thread pool as a coffee shop.",
+   "dur": 2.139
+  },
+  {
+   "text": "**Core threads** are the baristas always on shift. Here, there are two of them.",
+   "dur": 4.305
+  },
+  {
+   "text": "The **work queue** is the line of customers waiting to order. This line holds three.",
+   "dur": 4.444
+  },
+  {
+   "text": "**Max threads** sets how many baristas you may have in total. Here, two extras can be called in.",
+   "dur": 5.619
+  },
+  {
+   "text": "And the **rejection policy** decides what happens when the line is full and every barista is busy.",
+   "dur": 5.778
+  },
+  {
+   "text": "Let’s open the shop and watch the orders come in.",
+   "dur": 2.693
+  },
+  {
+   "text": "While fewer than two baristas are working, each new order gets a fresh core barista.",
+   "dur": 4.633
+  },
+  {
+   "text": "Both baristas are busy, so the next orders join the line. Notice: no extra barista yet.",
+   "dur": 6.021
+  },
+  {
+   "text": "Only when the line is **full** does the pool call in extra baristas, up to four in total.",
+   "dur": 5.131
+  },
+  {
+   "text": "Line full, all four busy: order eight is rejected.",
+   "dur": 3.233
+  },
+  {
+   "text": "So the order is: core threads, then the queue, then extra threads, then rejection. Most people guess the queue comes last.",
+   "dur": 7.14
+  },
+  {
+   "text": "Here’s the trap behind many outages. Core ten, max fifty, and a `LinkedBlockingQueue` with no limit.",
+   "dur": 6.227
+  },
+  {
+   "text": "Under heavy load, how many threads run? Only ten.",
+   "dur": 2.811
+  },
+  {
+   "text": "An unbounded line never refuses an order, so the pool never calls in extra workers. Max fifty is simply ignored.",
+   "dur": 7.68
+  },
+  {
+   "text": "Instead, the line grows and grows. Every task waits longer, and each one holds memory.",
+   "dur": 5.581
+  },
+  {
+   "text": "Latency climbs from seconds to minutes, until the heap runs out. `Executors.newFixedThreadPool` uses exactly this kind of unbounded queue.",
+   "dur": 9.507
+  },
+  {
+   "text": "Its cousin, `newCachedThreadPool`, has the opposite problem: no line and no thread limit, so it can start thousands of threads.",
+   "dur": 7.787
+  },
+  {
+   "text": "The senior default: build `ThreadPoolExecutor` yourself, so every choice is written down.",
+   "dur": 5.296
+  },
+  {
+   "text": "Sixteen core threads, up to thirty-two, and the extras retire after sixty idle seconds.",
+   "dur": 5.763
+  },
+  {
+   "text": "A bounded queue of five hundred. Now the pool really can grow, and memory has a ceiling.",
+   "dur": 5.093
+  },
+  {
+   "text": "Named threads, so thread dumps and logs tell you whose pool this is.",
+   "dur": 3.701
+  },
+  {
+   "text": "And a rejection policy chosen on purpose.",
+   "dur": 2.643
+  },
+  {
+   "text": "`Abort`, the default, throws an exception. Catch it and answer 503 quickly.",
+   "dur": 5.184
+  },
+  {
+   "text": "`CallerRuns` makes the submitting thread do the work itself, which slows producers down. Just never use it on an event loop.",
+   "dur": 7.268
+  },
+  {
+   "text": "`Discard` and `DiscardOldest` throw work away. Use them only for work you can afford to lose.",
+   "dur": 5.541
+  },
+  {
+   "text": "How big should a pool be? Use **Little’s Law**: work in flight equals arrival rate times time per task.",
+   "dur": 6.097
+  },
+  {
+   "text": "Two hundred requests a second, each taking a quarter of a second...",
+   "dur": 3.52
+  },
+  {
+   "text": "...means about fifty tasks in flight. That’s your starting size. Add headroom for slow requests.",
+   "dur": 5.512
+  },
+  {
+   "text": "For pure CPU work, more threads than cores only adds switching. Stay near the core count.",
+   "dur": 5.763
+  },
+  {
+   "text": "And check what’s downstream. Two hundred threads calling a database with twenty connections still run only twenty queries at once.",
+   "dur": 7.478
+  },
+  {
+   "text": "Give each slow dependency its own pool, a **bulkhead**, so one slow service can’t take every thread.",
+   "dur": 5.917
+  },
+  {
+   "text": "One more pool: `ForkJoinPool`. Each worker has its own double-ended queue of tasks.",
+   "dur": 5.243
+  },
+  {
+   "text": "A worker takes its own newest task first. When it runs dry, it **steals** the oldest task from a busy neighbour.",
+   "dur": 6.587
+  },
+  {
+   "text": "That’s **work stealing**, perfect for splitting a big job into many small ones.",
+   "dur": 4.171
+  },
+  {
+   "text": "There’s a shared one, the **common pool**, sized to your cores minus one. Parallel streams and `supplyAsync` without an executor run there.",
+   "dur": 8.243
+  },
+  {
+   "text": "So never block in it. One slow call there stalls everyone who shares it.",
+   "dur": 4.019
+  },
+  {
+   "text": "Shut pools down properly. `shutdown` stops new tasks and lets queued ones finish.",
+   "dur": 4.724
+  },
+  {
+   "text": "`awaitTermination` waits a while. If time runs out, `shutdownNow` interrupts the rest, so your tasks must respect interruption.",
+   "dur": 7.8
+  },
+  {
+   "text": "In Spring, watch for three gotchas. `@Async` works through a proxy, so calling it from the same class isn’t async at all.",
+   "dur": 7.326
+  },
+  {
+   "text": "Boot’s default executor has an unbounded queue, so the max pool size does nothing until you set a queue capacity.",
+   "dur": 6.666
+  },
+  {
+   "text": "And log context, like MDC trace ids, lives in thread-locals. Copy it across with a `TaskDecorator`.",
+   "dur": 7.276
+  },
+  {
+   "text": "Quick recap.",
+   "dur": 0.84
+  },
+  {
+   "text": "The order is core threads, then the queue, then extra threads, then rejection.",
+   "dur": 4.196
+  },
+  {
+   "text": "With an unbounded queue, max size is ignored and the line grows until memory runs out.",
+   "dur": 5.362
+  },
+  {
+   "text": "Build pools yourself, with a bounded queue, named threads and a deliberate rejection policy.",
+   "dur": 5.362
+  },
+  {
+   "text": "Size with Little’s Law, then check what the downstream can handle.",
+   "dur": 3.369
+  },
+  {
+   "text": "Never block inside the common ForkJoinPool.",
+   "dur": 2.534
+  },
+  {
+   "text": "And in Spring, remember the proxy, the unbounded default queue, and copying MDC.",
+   "dur": 5.322
+  },
+  {
+   "text": "Now try it yourself: open the thread pool playground on The Java Loom, change the queue size, and flood it with tasks.",
+   "dur": 7.065
+  }
+ ]
+}

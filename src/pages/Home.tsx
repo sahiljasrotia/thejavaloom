@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { allQuestions, allTopics, categories, stats, topicBySlug } from '../content';
 import { LevelBadge, ProgressBar } from '../components/ui';
 import { useProgress } from '../store';
+import { EXPLAINERS } from '../explainers/registry';
 
 export function Home() {
   const { done, known, lastTopic } = useProgress();
@@ -103,7 +104,15 @@ export function Home() {
                         <span className={`check ${done.includes(t.slug) ? 'done' : ''}`} aria-hidden>
                           {done.includes(t.slug) ? '✓' : ''}
                         </span>
-                        <span className="track-topic">{t.title}</span>
+                        <span className="track-topic">
+                          {t.title}
+                          {EXPLAINERS[t.slug] && (
+                            <span className="has-video" title="Has an animated video" aria-label="Has a video">
+                              {' '}
+                              🎬
+                            </span>
+                          )}
+                        </span>
                         <LevelBadge level={t.level} />
                       </Link>
                     </li>

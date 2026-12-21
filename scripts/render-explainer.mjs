@@ -6,7 +6,8 @@
  * The voice-over from scripts/voice-explainer.ts (public/explainers/<slug>/voice.mp3) is added when present.
  *   - <slug>-youtube.txt          title, description and chapter list for YouTube
  *
- * Usage:  npm run build && node scripts/render-explainer.mjs hashmap-vs-concurrenthashmap [--fps 30] [--workers 3] [--no-burn]
+ * Usage:  npm run build && npm run render:video <slug> [<slug> ...] [--fps 30] [--workers 3] [--no-burn]
+ *         npm run render:video -- --all      every video that has a voice track
  * Needs:  ffmpeg on PATH, and Playwright with Chromium (npm i -D playwright && npx playwright install chromium).
  * Output: exports/  (git-ignored)
  */
@@ -16,13 +17,27 @@ import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const args = process.argv.slice(2);
-const slug = args.find((a) => !a.startsWith('--'));
 const opt = (name, dflt) => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 ? args[i + 1] : dflt;
 };
+const valueFlags = ['--fps', '--workers', '--url'];
+const named = args.filter((a, i) => !a.startsWith('--') && !valueFlags.includes(args[i - 1]));
+// several videos (or --all: every video with a voice track): render them one after another
+if (named.length > 1 || args.includes('--all')) {
+  const { readdirSync } = await import('node:fs');
+  const list = args.includes('--all') ? readdirSync('src/explainers/voice').filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)) : named;
+  const rest = args.filter((a) => a !== '--all' && !named.includes(a));
+  for (const s of list) {
+    console.log(`\n=== ${s} ===`);
+    const code = await new Promise((res) => spawn(process.execPath, [process.argv[1], s, ...rest], { stdio: 'inherit' }).on('close', res));
+    if (code !== 0) process.exit(code);
+  }
+  process.exit(0);
+}
+const slug = named[0];
 if (!slug) {
-  console.error('usage: node scripts/render-explainer.mjs <lesson-slug> [--fps 30] [--workers 3] [--no-burn] [--url http://localhost:4173]');
+  console.error('usage: node scripts/render-explainer.mjs <slug> [<slug> ...] | --all  [--fps 30] [--workers 3] [--no-burn] [--url http://localhost:4173]');
   process.exit(1);
 }
 const FPS = Number(opt('fps', 30));

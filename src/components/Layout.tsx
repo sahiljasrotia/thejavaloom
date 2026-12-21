@@ -5,6 +5,7 @@ import { useProgress } from '../store';
 import { SearchModal } from './SearchModal';
 import { InstallButton, PwaToasts } from './PwaPrompts';
 import { SearchIcon } from './ui';
+import { EXPLAINERS } from '../explainers/registry';
 
 type Theme = 'light' | 'dark';
 
@@ -57,6 +58,11 @@ function Sidebar({ onNavigate }: { onNavigate: () => void }) {
                       {done.includes(t.slug) ? '✓' : ''}
                     </span>
                     <span>{t.title}</span>
+                    {EXPLAINERS[t.slug] && (
+                      <span className="side-video" title="Has an animated video" aria-label="Has a video">
+                        🎬
+                      </span>
+                    )}
                   </NavLink>
                 </li>
               ))}
@@ -197,6 +203,7 @@ export function Layout() {
           <NavLink to="/questions">Questions</NavLink>
           <NavLink to="/practice">Practice</NavLink>
           <NavLink to="/roadmap">Roadmap</NavLink>
+          <NavLink to="/videos">Videos</NavLink>
         </nav>
         <div className="topbar-actions">
           <button type="button" className="search-trigger" onClick={() => setSearchOpen(true)}>
@@ -216,6 +223,7 @@ export function Layout() {
             <NavLink to="/questions">Questions</NavLink>
             <NavLink to="/practice">Practice</NavLink>
             <NavLink to="/roadmap">Roadmap</NavLink>
+            <NavLink to="/videos">Videos</NavLink>
           </nav>
           <Sidebar onNavigate={() => setMenuOpen(false)} />
         </aside>

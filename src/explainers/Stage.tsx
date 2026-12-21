@@ -6,9 +6,11 @@ export function rich(text: string): ReactNode {
   return text.split('\n').map((line, li) => (
     <Fragment key={li}>
       {li > 0 && <br />}
-      {line.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((part, i) =>
+      {line.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|`[^`]+`)/g).map((part, i) =>
         part.startsWith('**') && part.endsWith('**') ? (
           <b key={i}>{part.slice(2, -2)}</b>
+        ) : part.length > 2 && part.startsWith('*') && part.endsWith('*') ? (
+          <i key={i}>{part.slice(1, -1)}</i>
         ) : part.startsWith('`') && part.endsWith('`') ? (
           <code key={i}>{part.slice(1, -1)}</code>
         ) : (
@@ -19,7 +21,7 @@ export function rich(text: string): ReactNode {
   ));
 }
 
-const Z: Record<Actor['kind'], number> = { panel: 0, arrow: 3, box: 2, code: 2, chip: 4, text: 5, emoji: 5 };
+const Z: Record<Actor['kind'], number> = { panel: 0, rule: 1, arrow: 3, box: 2, code: 2, chip: 4, text: 5, emoji: 5 };
 
 function ActorView({ a, p, t }: { a: Actor; p: Props; t: number }) {
   if (p.o <= 0.001) return null;
@@ -70,6 +72,9 @@ function ActorView({ a, p, t }: { a: Actor; p: Props; t: number }) {
           {badge}
         </div>
       );
+    case 'rule':
+      // a thin horizontal line (thread lanes, timelines)
+      return <div className={cls} style={{ left: p.x, top: p.y, width: p.w, opacity: p.o, zIndex: a.z ?? Z.rule }} />;
     case 'panel':
       return (
         <div className={cls} style={style}>

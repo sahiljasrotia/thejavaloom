@@ -15,4 +15,9 @@ export const EXPLAINERS: Record<string, ExplainerEntry> = {
     load: () => import('./scripts/hashmap-vs-chm'),
     voice: () => import('./voice/hashmap-vs-concurrenthashmap.json'),
   },
+  'java-memory-model': { minutes: 7, load: () => import('./scripts/java-memory-model'), voice: () => import('./voice/java-memory-model.json') },
+  'locks-synchronizers': { minutes: 6, load: () => import('./scripts/locks-synchronizers'), voice: () => import('./voice/locks-synchronizers.json') },
+  'executors-thread-pools': { minutes: 5, load: () => import('./scripts/executors-thread-pools'), voice: () => import('./voice/executors-thread-pools.json') },
+  completablefuture: { minutes: 4, load: () => import('./scripts/completablefuture'), voice: () => import('./voice/completablefuture.json') },
+  'virtual-threads': { minutes: 4, load: () => import('./scripts/virtual-threads'), voice: () => import('./voice/virtual-threads.json') },
 };
