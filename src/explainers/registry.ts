@@ -52,4 +52,7 @@ export const EXPLAINERS: Record<string, ExplainerEntry> = {
   'ordered-sorted-maps': { minutes: 5, load: () => import('./scripts/ordered-sorted-maps'), voice: () => import('./voice/ordered-sorted-maps.json') },
   'modern-java': { minutes: 4, load: () => import('./scripts/modern-java'), voice: () => import('./voice/modern-java.json') },
   'object-contracts-generics': { minutes: 5, load: () => import('./scripts/object-contracts-generics'), voice: () => import('./voice/object-contracts-generics.json') },
+  'design-patterns': { minutes: 5, load: () => import('./scripts/design-patterns') },
+  'system-design-java': { minutes: 5, load: () => import('./scripts/system-design-java') },
+  'leadership-behavioral': { minutes: 5, load: () => import('./scripts/leadership-behavioral') },
 };
