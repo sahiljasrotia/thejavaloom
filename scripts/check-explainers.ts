@@ -6,10 +6,11 @@
  *             another, like a chip in a bucket, is fine)
  *  - FAST     a subtitle shown for less time than it takes to read (only matters without a voice track)
  *  - VOICE    the voice track is missing or out of date with the script
+ *  - SYNC     the subtitle on screen is not the line being spoken at that moment
  *
  * Exits with code 1 if anything is found, so it can gate a build or CI step.
  */
-import { allCaptions, SAFE_H, sample, scriptLines, STAGE_W, timeline, type Actor, type Props } from '../src/explainers/engine';
+import { allCaptions, captionAt, locate, SAFE_H, sample, scriptLines, STAGE_W, timeline, type Actor, type Props } from '../src/explainers/engine';
 import { textWidth } from '../src/explainers/kit';
 import { EXPLAINERS } from '../src/explainers/registry';
 
@@ -70,6 +71,19 @@ for (const slug of slugs) {
   if (!voice) report('VOICE  no voice track yet: npm run voice:video ' + slug);
   else if (!tl.voice) report('VOICE  voice track is out of date with the script: npm run voice:video ' + slug);
   if (Math.round(entry.minutes) !== Math.round(tl.duration / 60) && tl.voice) report(`MINUTES registry says ${entry.minutes} min, video is ${Math.round(tl.duration / 60)} min`);
+
+  {
+    // the subtitle the player shows must be the line being spoken (or read) at every moment
+    const caps = allCaptions(tl);
+    let off = 0;
+    for (let t = 0; t < tl.duration; t += 0.05) {
+      const c = caps.find((x) => t >= x.from && t < x.to);
+      if (!c) continue;
+      const { index, frame } = locate(tl, t);
+      if (captionAt(spec.scenes[index], frame) !== c.text) off += 0.05;
+    }
+    if (off > 0.1) report(`SYNC   subtitles disagree with the narration for ${off.toFixed(1)} s`);
+  }
 
   const ids = new Set<string>();
   for (const s of spec.scenes) {

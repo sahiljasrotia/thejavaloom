@@ -238,7 +238,9 @@ function warpScene(s: Scene, need: (line: string, at: number) => number): Warp {
 export function authored(w: Warp, real: number): number {
   let seg = w.segs[0];
   for (const g of w.segs) if (real >= g.r) seg = g;
-  return seg.a + Math.min((real - seg.r) * PACE, seg.la);
+  // hold just short of the segment's end: the next caption (and anything keyed with it) must wait
+  // for its own segment, not start while a longer voice line is still being spoken
+  return seg.a + Math.min((real - seg.r) * PACE, Math.max(0, seg.la - 1e-3));
 }
 
 export interface Timeline {
