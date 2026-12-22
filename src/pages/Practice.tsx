@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { allQuestions, categories, type Level, type QuestionRef } from '../content';
-import { BookmarkButton, Inline, LevelBadge, Markdown, ProgressBar } from '../components/ui';
+import { BookmarkButton, LevelBadge, ProgressBar } from '../components/ui';
+import { Inline, Markdown } from '../components/rich';
 import { progress, useProgress } from '../store';
 import { usePageTitle } from '../usePageTitle';
 

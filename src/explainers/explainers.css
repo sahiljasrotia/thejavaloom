@@ -435,14 +435,14 @@
 }
 .ex-chapters .n {
   font-weight: 800;
-  opacity: 0.6;
+  color: var(--text-muted, #5b6676);
   font-variant-numeric: tabular-nums;
 }
 .ex-chapters .title {
   flex: 1;
 }
 .ex-chapters .at {
-  opacity: 0.6;
+  color: var(--text-muted, #5b6676);
   font-variant-numeric: tabular-nums;
   font-size: 0.82rem;
 }

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { allQuestions, categories, type Level } from '../content';
-import { QuestionItem } from '../components/ui';
+import { QuestionItem } from '../components/rich';
 import { useProgress } from '../store';
 import { usePageTitle } from '../usePageTitle';
 

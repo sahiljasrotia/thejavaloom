@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { categories } from '../content';
 import { useProgress } from '../store';
@@ -206,7 +206,7 @@ export function Layout() {
           <NavLink to="/videos">Videos</NavLink>
         </nav>
         <div className="topbar-actions">
-          <button type="button" className="search-trigger" onClick={() => setSearchOpen(true)}>
+          <button type="button" className="search-trigger" aria-label="Search" onClick={() => setSearchOpen(true)}>
             <SearchIcon />
             <span className="search-label">Search</span>
             <kbd>⌘K</kbd>
@@ -229,7 +229,9 @@ export function Layout() {
         </aside>
         {menuOpen && <div className="scrim" onClick={() => setMenuOpen(false)} />}
         <main className="main">
-          <Outlet />
+          <Suspense fallback={<div className="page-loading" aria-busy="true" aria-label="Loading page" />}>
+            <Outlet />
+          </Suspense>
           <SiteFooter />
         </main>
       </div>

@@ -8,19 +8,23 @@
   --border-strong: #cfd5de;
   --text: #17202b;
   --text-muted: #5b6676;
-  --text-faint: #8a94a3;
+  --text-faint: #636e7d;
   --brand: #e07b00;
+  /* brand and track colours are tuned for fills; text in them is mixed toward the ink so it stays readable */
+  --brand-text: #9e5400;
+  --ink: #000;
+  --ink-share: 45%;
   --brand-2: #4c9a2a;
   --link: #1f6feb;
   --accent: var(--brand);
-  --core: #1f8a5b;
+  --core: #17774d;
   --core-bg: #e3f5ec;
   --advanced: #9a5b00;
   --advanced-bg: #fdf0dc;
   --expert: #b42346;
   --expert-bg: #fbe4ea;
-  --ok: #1f8a5b;
-  --warn: #b26a00;
+  --ok: #17774d;
+  --warn: #9a5b00;
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 4px 14px rgba(16, 24, 40, 0.06);
   --radius: 12px;
   --topbar-h: 60px;
@@ -40,8 +44,11 @@
     --border-strong: #2f3c4c;
     --text: #e6ebf1;
     --text-muted: #9aa6b5;
-    --text-faint: #6c7888;
+    --text-faint: #7d8999;
     --brand: #ffa538;
+    --brand-text: #ffa538;
+    --ink: #fff;
+    --ink-share: 30%;
     --brand-2: #7ccb52;
     --link: #6cb0ff;
     --core: #4fd39a;
@@ -66,8 +73,11 @@
   --border-strong: #2f3c4c;
   --text: #e6ebf1;
   --text-muted: #9aa6b5;
-  --text-faint: #6c7888;
+  --text-faint: #7d8999;
   --brand: #ffa538;
+  --brand-text: #ffa538;
+  --ink: #fff;
+  --ink-share: 30%;
   --brand-2: #7ccb52;
   --link: #6cb0ff;
   --core: #4fd39a;
@@ -168,7 +178,7 @@ button {
   text-decoration: none;
 }
 .brand b {
-  color: var(--brand);
+  color: var(--brand-text);
 }
 .topnav {
   display: flex;
@@ -322,6 +332,19 @@ button {
   min-width: 0;
   display: flex;
   flex-direction: column;
+}
+.vis-loading {
+  /* the shortest playground's height, so the lesson steps below don't jump when it arrives */
+  min-height: 740px;
+}
+@media (max-width: 640px) {
+  .vis-loading {
+    min-height: 920px;
+  }
+}
+.page-loading {
+  /* holds the footer down while a page's code arrives, so nothing jumps */
+  min-height: 100vh;
 }
 .page {
   width: 100%;
@@ -533,7 +556,7 @@ button {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--brand);
+  color: var(--brand-text);
   background: color-mix(in srgb, var(--brand) 12%, transparent);
   padding: 4px 10px;
   border-radius: 99px;
@@ -546,7 +569,7 @@ button {
   font-weight: 800;
 }
 .hero .java {
-  color: var(--brand);
+  color: var(--brand-text);
 }
 .hero .spring {
   color: var(--brand-2);
@@ -660,7 +683,7 @@ button {
   text-transform: uppercase;
   letter-spacing: 0.08em;
   font-weight: 700;
-  color: var(--accent);
+  color: color-mix(in srgb, var(--accent), var(--ink) var(--ink-share));
 }
 .track h3 {
   margin: 0;
@@ -1037,10 +1060,22 @@ button {
   cursor: pointer;
   user-select: text;
 }
-.qa-head:focus-visible {
+.qa-toggle {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  user-select: text;
+}
+.qa-toggle:focus-visible {
   outline: 2px solid var(--link);
-  outline-offset: -2px;
-  border-radius: var(--radius);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 .qa-chevron {
   width: 8px;
@@ -1623,7 +1658,7 @@ button {
   }
 }
 .footer-brand .brand b {
-  color: var(--brand);
+  color: var(--brand-text);
 }
 
 /* ---------- PWA ---------- */

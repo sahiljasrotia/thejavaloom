@@ -409,7 +409,7 @@ export function Playground({ id, title, metrics, stage, controls, scenarios, log
           {stage}
         </div>
         {(controls || scenarios) && (
-          <aside className="pg-side">
+          <div className="pg-side">
             {scenarios && scenarios.length > 0 && (
               <div className="pg-panel">
                 <div className="pg-panel-label">
@@ -449,7 +449,7 @@ export function Playground({ id, title, metrics, stage, controls, scenarios, log
                 {controls}
               </div>
             )}
-          </aside>
+          </div>
         )}
       </div>
 
@@ -458,7 +458,8 @@ export function Playground({ id, title, metrics, stage, controls, scenarios, log
       {log && (
         <div className="pg-log">
           <div className="pg-panel-label">Event log · newest first</div>
-          <ol>
+          {/* scrollable, so keyboard users need to be able to focus it */}
+          <ol tabIndex={0} aria-label="Event log">
             {log.length === 0 && <li className="pg-log-info">Press ▶ Run or pick a scenario.</li>}
             {log.slice(0, 40).map((l, i) => (
               <li key={`${l.t}-${i}-${l.text}`} className={`pg-log-${l.level}`}>

@@ -2,7 +2,7 @@
 // single-page app shows the same title and image for every URL. This writes a copy of the app shell
 // for each route with that page's own <title>, description, canonical URL and preview image,
 // plus sitemap.xml and robots.txt. The app itself is unchanged: React takes over as usual.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { SITE, lessons } from './lessons.mjs';
 
@@ -11,6 +11,17 @@ const shell = readFileSync(join(DIST, 'index.html'), 'utf8');
 const all = lessons();
 const questions = all.reduce((n, l) => n + l.questions, 0);
 const tracks = new Set(all.map((l) => l.track.id)).size;
+
+// Each page's code is its own chunk (see src/main.tsx). Direct visits would otherwise fetch the
+// app, then the page chunk, then the Markdown chunk one after another; preloading them in the
+// HTML fetches all three at once.
+const assets = readdirSync(join(DIST, 'assets'));
+const chunk = (name) => {
+  const f = assets.find((a) => a.length === name.length + 12 && a.startsWith(`${name}-`) && a.endsWith('.js'));
+  if (!f) throw new Error(`prerender-meta: no ${name} chunk in dist/assets`);
+  return `/assets/${f}`;
+};
+const preloadTags = (names) => names.map((n) => `<link rel="modulepreload" crossorigin href="${chunk(n)}">`).join('\n    ');
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -21,7 +32,7 @@ function setAttr(html, selector, attr, value) {
   return html.replace(re, `$1${esc(value)}$2`);
 }
 
-function page({ path, title, description, image = '/og/home.jpg', type = 'website', alt }) {
+function page({ path, title, description, image = '/og/home.jpg', type = 'website', alt, preload = [] }) {
   const url = `${SITE}${path}`;
   let html = shell.replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`);
   html = setAttr(html, 'name="description"', 'content', description);
@@ -35,6 +46,7 @@ function page({ path, title, description, image = '/og/home.jpg', type = 'websit
   html = setAttr(html, 'name="twitter:title"', 'content', title);
   html = setAttr(html, 'name="twitter:description"', 'content', description);
   html = setAttr(html, 'name="twitter:image"', 'content', `${SITE}${image}`);
+  if (preload.length) html = html.replace('</head>', `\n    ${preloadTags(preload)}\n  </head>`);
   const file = path === '/' ? join(DIST, 'index.html') : join(DIST, path, 'index.html');
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, html);
@@ -44,13 +56,15 @@ function page({ path, title, description, image = '/og/home.jpg', type = 'websit
 const homeDescription = `Free interview prep for senior Java & Spring Boot engineers: ${all.length} lessons with interactive break-it playgrounds and ${questions} senior-level questions across ${tracks} tracks — JVM, concurrency, Spring internals, microservices, gRPC, AWS, Docker & Kubernetes, system design.`;
 const urls = [
   page({ path: '/', title: 'The Java Loom — Senior Java & Spring Boot Prep', description: homeDescription, alt: 'The Java Loom — interactive senior Java interview prep' }),
-  page({ path: '/roadmap', title: '8-week senior Java prep roadmap · The Java Loom', description: `A week-by-week plan through ${all.length} lessons, with a hands-on drill every weekend.` }),
-  page({ path: '/videos', title: 'Animated Java & Spring Boot videos · The Java Loom', description: 'Lessons explained from zero with animation, a natural voice-over and subtitles.' }),
-  page({ path: '/questions', title: `${questions} senior Java & Spring Boot interview questions · The Java Loom`, description: `${questions} senior-level interview questions with model answers, filterable by track and level (Core, Advanced, Expert).` }),
-  page({ path: '/practice', title: 'Interview flashcards · The Java Loom', description: `Practise ${questions} senior Java & Spring Boot questions as flashcards: answer out loud, reveal, and rate yourself.` }),
+  page({ path: '/roadmap', preload: ['Roadmap'], title: '8-week senior Java prep roadmap · The Java Loom', description: `A week-by-week plan through ${all.length} lessons, with a hands-on drill every weekend.` }),
+  page({ path: '/videos', preload: ['Videos'], title: 'Animated Java & Spring Boot videos · The Java Loom', description: 'Lessons explained from zero with animation, a natural voice-over and subtitles.' }),
+  page({ path: '/questions', preload: ['Questions', 'rich'], title: `${questions} senior Java & Spring Boot interview questions · The Java Loom`, description: `${questions} senior-level interview questions with model answers, filterable by track and level (Core, Advanced, Expert).` }),
+  page({ path: '/practice', preload: ['Practice', 'rich'], title: 'Interview flashcards · The Java Loom', description: `Practise ${questions} senior Java & Spring Boot questions as flashcards: answer out loud, reveal, and rate yourself.` }),
   ...all.map((l) =>
     page({
       path: `/topic/${l.slug}`,
+      // the page, the Markdown renderer and this lesson's text
+      preload: ['TopicPage', 'rich', l.file],
       title: `${l.title} · The Java Loom`,
       description: `${l.summary} Interactive playground, ${l.questions} interview questions, ~${l.readTime} min.`,
       image: `/og/${l.slug}.jpg`,

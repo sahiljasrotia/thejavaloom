@@ -28,7 +28,7 @@ export function Watch() {
     );
   }
   return (
-    <div className="page watch-page">
+    <main className="page watch-page">
       <nav className="crumbs" aria-label="Breadcrumb">
         <Link to={`/topic/${slug}`}>← {ref.topic.title}</Link>
       </nav>
@@ -36,6 +36,6 @@ export function Watch() {
       <Suspense fallback={<p className="muted">Loading video…</p>}>
         <ExplainerView slug={slug} />
       </Suspense>
-    </div>
+    </main>
   );
 }

@@ -942,7 +942,7 @@
   letter-spacing: 0.06em;
   padding: 2px 8px;
   border-radius: 99px;
-  color: var(--dg-accent);
+  color: color-mix(in srgb, var(--dg-accent), var(--ink) var(--ink-share));
   background: color-mix(in srgb, var(--dg-accent) 14%, transparent);
   white-space: nowrap;
 }
@@ -1940,7 +1940,7 @@
   font-size: 46px;
   line-height: 1;
 }
-.dg-bite h4 {
+.dg-bite h3 {
   margin: 0;
   font-size: 1.35rem;
   line-height: 1.25;
@@ -1967,7 +1967,7 @@
   right: 16px;
   bottom: 10px;
   font-size: 0.8rem;
-  opacity: 0.55;
+  color: var(--text-muted);
 }
 .dg-bite-opts {
   display: grid;
@@ -2005,12 +2005,12 @@
     min-height: 260px;
     padding: 22px 18px;
   }
-  .dg-bite h4 {
+  .dg-bite h3 {
     font-size: 1.2rem;
   }
 }
 .dg-bite p,
-.dg-bite h4,
+.dg-bite h3,
 .dg-bite-punch,
 .dg-bite-opts button {
   overflow-wrap: anywhere;

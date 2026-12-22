@@ -26,7 +26,7 @@ export function lessons() {
       const src = readFileSync(join(dir, file), 'utf8');
       const meta = frontMatter(src);
       const questions = (src.split('<!-- questions -->')[1] ?? '').split(/^### Q: /m).length - 1;
-      out.push({ ...meta, readTime: Number(meta.readTime) || 10, questions, track: tracks[folder] });
+      out.push({ ...meta, readTime: Number(meta.readTime) || 10, questions, track: tracks[folder], file: file.slice(0, -3) });
     }
   }
   return out;

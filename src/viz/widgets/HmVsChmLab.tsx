@@ -270,7 +270,7 @@ function Threads({ status, n }: { status: TStatus[]; n: number }) {
     <div style={{ display: 'grid', gap: 3, marginTop: 8 }}>
       {status.slice(0, n).map((st, t) => (
         <div key={t} style={{ display: 'flex', gap: 6, alignItems: 'center', minWidth: 0 }}>
-          <span className="vz-mono" style={{ fontSize: '0.68rem', fontWeight: 700, color: COLORS[t], width: 20, flex: 'none' }}>
+          <span className="vz-mono" style={{ fontSize: '0.68rem', fontWeight: 700, color: `color-mix(in srgb, ${COLORS[t]}, var(--ink) var(--ink-share))`, width: 20, flex: 'none' }}>
             T{t + 1}
           </span>
           <span className={`vz-status ${st.tone === 'info' ? '' : st.tone}`} style={{ fontSize: '0.64rem', padding: '1px 7px', whiteSpace: 'normal' }}>

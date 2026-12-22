@@ -1,7 +1,8 @@
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { allQuestions, allTopics, cachedTopicContent, loadTopicContent, topicBySlug, type TopicContent } from '../content';
-import { Inline, LevelBadge, Markdown, QuestionItem } from '../components/ui';
+import { LevelBadge } from '../components/ui';
+import { Inline, Markdown, QuestionItem } from '../components/rich';
 import { progress, useProgress } from '../store';
 import { VIZ } from '../viz/registry';
 import { EXPLAINERS } from '../explainers/registry';
@@ -360,7 +361,13 @@ export function TopicPage() {
           </Suspense>
         ) : viz && tab === 'viz' ? (
           <VizBoundary key={topic.slug}>
-            <Suspense fallback={<p className="muted">Loading playground…</p>}>
+            <Suspense
+              fallback={
+                <div className="vis-loading" aria-busy="true">
+                  <p className="muted">Loading playground…</p>
+                </div>
+              }
+            >
               <viz.Component />
             </Suspense>
           </VizBoundary>

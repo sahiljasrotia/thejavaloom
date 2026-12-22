@@ -1017,7 +1017,7 @@ function Bites({ spec }: { spec: BitesSpec }) {
             <div className="dg-bite-emoji" aria-hidden>
               {card.emoji}
             </div>
-            <h4>{card.title}</h4>
+            <h3>{card.title}</h3>
             <p>
               <Rich text={card.text} />
             </p>
@@ -1034,7 +1034,7 @@ function Bites({ spec }: { spec: BitesSpec }) {
             <div className="dg-bite-emoji" aria-hidden>
               🧠
             </div>
-            <h4>Quick check</h4>
+            <h3>Quick check</h3>
             <p>
               <Rich text={quiz.q} />
             </p>
