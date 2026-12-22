@@ -9,11 +9,13 @@ export interface ProgressState {
   known: string[];
   /** question ids marked "review again" in practice */
   review: string[];
+  /** day-before questions the reader can answer out loud */
+  ready: string[];
   lastTopic?: string;
 }
 
 const KEY = 'jl-progress-v1';
-const empty: ProgressState = { done: [], bookmarks: [], known: [], review: [] };
+const empty: ProgressState = { done: [], bookmarks: [], known: [], review: [], ready: [] };
 
 function load(): ProgressState {
   try {
@@ -60,6 +62,8 @@ export const progress = {
     if (state.lastTopic !== slug) set({ ...state, lastTopic: slug });
   },
   resetPractice: () => set({ ...state, known: [], review: [] }),
+  toggleReady: (id: string) => set({ ...state, ready: toggle(state.ready, id) }),
+  resetReady: () => set({ ...state, ready: [] }),
   resetAll: () => set(empty),
 };
 

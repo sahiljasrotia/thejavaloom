@@ -204,6 +204,7 @@ export function Layout() {
           <NavLink to="/practice">Practice</NavLink>
           <NavLink to="/roadmap">Roadmap</NavLink>
           <NavLink to="/videos">Videos</NavLink>
+          <NavLink to="/day-before">Day before</NavLink>
         </nav>
         <div className="topbar-actions">
           <button type="button" className="search-trigger" aria-label="Search" onClick={() => setSearchOpen(true)}>
@@ -224,6 +225,7 @@ export function Layout() {
             <NavLink to="/practice">Practice</NavLink>
             <NavLink to="/roadmap">Roadmap</NavLink>
             <NavLink to="/videos">Videos</NavLink>
+            <NavLink to="/day-before">Day before</NavLink>
           </nav>
           <Sidebar onNavigate={() => setMenuOpen(false)} />
         </aside>

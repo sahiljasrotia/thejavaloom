@@ -37,6 +37,9 @@ export function Home() {
           <Link className="btn" to="/topic/kafka-messaging">
             Open the Kafka playground
           </Link>
+          <Link className="btn" to="/day-before">
+            🗓 Interview tomorrow?
+          </Link>
         </div>
         <div className="hero-stats">
           <div>

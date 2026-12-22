@@ -81,6 +81,11 @@ export default defineConfig({
             icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }],
           },
           {
+            name: 'Day before the interview',
+            url: '/day-before',
+            icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }],
+          },
+          {
             name: 'Question bank',
             url: '/questions',
             icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }],

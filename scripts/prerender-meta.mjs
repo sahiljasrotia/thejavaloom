@@ -58,6 +58,7 @@ const urls = [
   page({ path: '/', title: 'The Java Loom — Senior Java & Spring Boot Prep', description: homeDescription, alt: 'The Java Loom — interactive senior Java interview prep' }),
   page({ path: '/roadmap', preload: ['Roadmap'], title: '8-week senior Java prep roadmap · The Java Loom', description: `A week-by-week plan through ${all.length} lessons, with a hands-on drill every weekend.` }),
   page({ path: '/videos', preload: ['Videos'], title: 'Animated Java & Spring Boot videos · The Java Loom', description: 'Lessons explained from zero with animation, a natural voice-over and subtitles.' }),
+  page({ path: '/day-before', preload: ['DayBefore', 'rich'], title: 'The day before your interview · The Java Loom', description: 'The questions that come up in almost every senior Java & Spring Boot interview, with the short answer to say out loud, the key points and the follow-up they’ll ask next.' }),
   page({ path: '/questions', preload: ['Questions', 'rich'], title: `${questions} senior Java & Spring Boot interview questions · The Java Loom`, description: `${questions} senior-level interview questions with model answers, filterable by track and level (Core, Advanced, Expert).` }),
   page({ path: '/practice', preload: ['Practice', 'rich'], title: 'Interview flashcards · The Java Loom', description: `Practise ${questions} senior Java & Spring Boot questions as flashcards: answer out loud, reveal, and rate yourself.` }),
   ...all.map((l) =>
