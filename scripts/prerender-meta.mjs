@@ -1,14 +1,17 @@
-// Runs after `vite build`. Link-preview crawlers (LinkedIn, Slack, X…) don't run JavaScript, so a
-// single-page app shows the same title and image for every URL. This writes a copy of the app shell
-// for each route with that page's own <title>, description, canonical URL and preview image,
-// plus sitemap.xml and robots.txt. The app itself is unchanged: React takes over as usual.
+// Runs after `vite build` and `vite build --ssr`. Writes every page as its own HTML file, with that
+// page's full text, <title>, description, canonical URL, preview image and schema.org data, plus
+// 404.html, sitemap.xml, robots.txt and llms.txt. Search engines, AI crawlers and link previews
+// mostly don't run JavaScript, so without this they'd see an empty page. In the browser the app
+// then takes over and replaces the static text with the interactive page.
 import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { SITE, lessons } from './lessons.mjs';
 
-const DIST = new URL('../dist/', import.meta.url).pathname;
-const shell = readFileSync(join(DIST, 'index.html'), 'utf8');
+const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
+const shell = readFileSync(join(DIST, 'shell.html'), 'utf8');
+const { render } = await import(new URL('../dist-ssr/entry-server.js', import.meta.url).href);
 const all = lessons();
 const questions = all.reduce((n, l) => n + l.questions, 0);
 const tracks = new Set(all.map((l) => l.track.id)).size;
@@ -44,7 +47,28 @@ function setAttr(html, selector, attr, value) {
   return html.replace(re, `$1${esc(value)}$2`);
 }
 
-function page({ path, title, description, image = '/og/home.jpg', type = 'website', alt, preload = [] }) {
+const ROOT = '<div id="root"></div>';
+if (!shell.includes(ROOT)) throw new Error('prerender-meta: no empty #root in shell.html');
+// answers are collapsed until clicked; without JavaScript they are simply shown
+const NOSCRIPT = '<noscript><style>[hidden]{display:block!important}</style></noscript>';
+const withBody = (html, body) => html.replace(ROOT, () => `<div id="root">${body}</div>`).replace('</head>', () => `    ${NOSCRIPT}\n  </head>`);
+
+const NAME = 'The Java Loom';
+const person = { '@type': 'Person', '@id': `${SITE}/#author`, name: 'Sahil Jasrotia', url: 'https://sahiljasrotia.vercel.app/' };
+const website = { '@type': 'WebSite', '@id': `${SITE}/#website`, name: NAME, url: `${SITE}/` };
+const crumbs = (name, url) => ({
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Topics', item: `${SITE}/` },
+    { '@type': 'ListItem', position: 2, name, item: url },
+  ],
+});
+// "<" escaped so text can never close the script tag
+const ldTag = (o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
+
+const pages = [];
+async function page({ path, title, description, image = '/og/home.jpg', type = 'website', alt, preload = [], ld = [] }) {
   const url = `${SITE}${path}`;
   let html = shell.replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`);
   html = setAttr(html, 'name="description"', 'content', description);
@@ -59,6 +83,9 @@ function page({ path, title, description, image = '/og/home.jpg', type = 'websit
   html = setAttr(html, 'name="twitter:description"', 'content', description);
   html = setAttr(html, 'name="twitter:image"', 'content', `${SITE}${image}`);
   if (preload.length) html = html.replace('</head>', `\n    ${preloadTags(preload)}\n  </head>`);
+  if (ld.length) html = html.replace('</head>', () => `    ${ld.map(ldTag).join('\n    ')}\n  </head>`);
+  html = withBody(html, await render(path));
+  pages.push({ path, url, title: title.replace(` · ${NAME}`, ''), description });
   const file = path === '/' ? join(DIST, 'index.html') : join(DIST, path, 'index.html');
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, html);
@@ -66,8 +93,32 @@ function page({ path, title, description, image = '/og/home.jpg', type = 'websit
 }
 
 const homeDescription = `Free interview prep for senior Java & Spring Boot engineers: ${all.length} lessons with interactive break-it playgrounds and ${questions} senior-level questions across ${tracks} tracks — JVM, concurrency, Spring internals, microservices, gRPC, AWS, Docker & Kubernetes, system design.`;
-const urls = [
-  page({ path: '/', title: 'The Java Loom — Senior Java & Spring Boot Prep', description: homeDescription, alt: 'The Java Loom — interactive senior Java interview prep' }),
+const urls = await Promise.all([
+  page({
+    path: '/',
+    ld: [
+      {
+        '@context': 'https://schema.org',
+        ...website,
+        alternateName: 'Java Loom',
+        description: homeDescription,
+        inLanguage: 'en',
+        publisher: { '@id': `${SITE}/#organization` },
+        author: { '@id': `${SITE}/#author` },
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Organization',
+        '@id': `${SITE}/#organization`,
+        name: NAME,
+        url: `${SITE}/`,
+        logo: `${SITE}/icons/icon-512.png`,
+        founder: { '@id': `${SITE}/#author` },
+        sameAs: ['https://www.youtube.com/@thejavaloom'],
+      },
+      { '@context': 'https://schema.org', ...person, sameAs: ['https://www.linkedin.com/in/jasrotiasahil/'] },
+    ],
+    title: 'The Java Loom — Senior Java & Spring Boot Prep', description: homeDescription, alt: 'The Java Loom — interactive senior Java interview prep' }),
   page({ path: '/roadmap', preload: ['Roadmap'], title: '8-week senior Java prep roadmap · The Java Loom', description: `A week-by-week plan through ${all.length} lessons, with a hands-on drill every weekend.` }),
   page({ path: '/videos', preload: ['Videos'], title: 'Animated Java & Spring Boot videos · The Java Loom', description: 'Lessons explained from zero with animation, a natural voice-over and subtitles.' }),
   page({ path: '/day-before', preload: ['DayBefore', 'rich'], title: 'The day before your interview · The Java Loom', description: 'The questions that come up in almost every senior Java & Spring Boot interview, with the short answer to say out loud, the key points and the follow-up they’ll ask next.' }),
@@ -83,9 +134,29 @@ const urls = [
       image: `/og/${l.slug}.jpg`,
       type: 'article',
       alt: `${l.track.title}: ${l.title}`,
+      ld: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'LearningResource',
+          name: l.title,
+          description: l.summary,
+          url: `${SITE}/topic/${l.slug}`,
+          image: `${SITE}/og/${l.slug}.jpg`,
+          inLanguage: 'en',
+          learningResourceType: 'Lesson',
+          educationalLevel: l.level,
+          timeRequired: `PT${l.readTime}M`,
+          about: l.track.title,
+          isAccessibleForFree: true,
+          isPartOf: website,
+          provider: { '@type': 'Organization', '@id': `${SITE}/#organization`, name: NAME, url: `${SITE}/` },
+          author: person,
+        },
+        crumbs(l.title, `${SITE}/topic/${l.slug}`),
+      ],
     }),
   ),
-];
+]);
 
 // Unknown URLs get this page with a real 404 status (vercel.json only rewrites /watch/*); the app
 // boots and shows its own not-found screen.
@@ -104,4 +175,24 @@ writeFileSync(
     .join('\n')}\n</urlset>\n`,
 );
 writeFileSync(join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
-console.log(`prerender-meta: ${urls.length} pages, 404.html, sitemap.xml, robots.txt`);
+
+const list = (ps) => ps.map((p) => `- [${p.title}](${p.url}): ${p.description}`).join('\n');
+const ordered = urls.map((u) => pages.find((p) => p.url === u));
+writeFileSync(
+  join(DIST, 'llms.txt'),
+  `# ${NAME}
+
+> ${homeDescription}
+
+Written and built by ${person.name} (${person.url}). Free, no sign-up. Every page below is plain HTML; lessons include every section, the interview questions and their model answers.
+
+## Lessons
+
+${list(ordered.filter((p) => p.path.startsWith('/topic/')))}
+
+## Pages
+
+${list(ordered.filter((p) => !p.path.startsWith('/topic/')))}
+`,
+);
+console.log(`prerender-meta: ${urls.length} pages, 404.html, sitemap.xml, robots.txt, llms.txt`);

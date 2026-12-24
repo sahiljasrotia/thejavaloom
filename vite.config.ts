@@ -33,11 +33,29 @@ function topicMeta(): Plugin {
   };
 }
 
-export default defineConfig({
+/**
+ * scripts/prerender-meta.mjs replaces index.html with the prerendered home page. shell.html keeps
+ * the empty app, for offline visits to pages the browser hasn't opened yet and for /watch/*.
+ */
+function appShell(): Plugin {
+  return {
+    name: 'app-shell',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_, bundle) {
+      const index = bundle['index.html'];
+      if (index?.type === 'asset') this.emitFile({ type: 'asset', fileName: 'shell.html', source: index.source });
+    },
+  };
+}
+
+export default defineConfig(({ isSsrBuild }) => ({
   plugins: [
     topicMeta(),
     react(),
+    !isSsrBuild && appShell(),
     VitePWA({
+      disable: isSsrBuild,
       // show an "update available" prompt instead of swapping code under the user
       registerType: 'prompt',
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
@@ -100,7 +118,7 @@ export default defineConfig({
       workbox: {
         // precache the app shell and every lazily-loaded playground chunk → fully usable offline
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}'],
-        navigateFallback: '/index.html',
+        navigateFallback: '/shell.html',
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         cleanupOutdatedCaches: true,
       },
@@ -108,5 +126,7 @@ export default defineConfig({
   ],
   build: {
     chunkSizeWarningLimit: 1500,
+    // the server build only feeds the prerender step
+    copyPublicDir: !isSsrBuild,
   },
-});
+}));

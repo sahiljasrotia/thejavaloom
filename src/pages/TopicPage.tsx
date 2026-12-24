@@ -6,6 +6,7 @@ import { Inline, Markdown, QuestionItem } from '../components/rich';
 import { progress, useProgress } from '../store';
 import { VIZ } from '../viz/registry';
 import { EXPLAINERS } from '../explainers/registry';
+import { PRERENDER } from '../ssr';
 import { NotFound } from './NotFound';
 
 const ExplainerView = lazy(() => import('../explainers/ExplainerView'));
@@ -125,7 +126,7 @@ export function TopicPage() {
   const { done } = useProgress();
   const [step, setStep] = useState(0);
   const [visited, setVisited] = useState<Set<number>>(new Set([0]));
-  const [showAll, setShowAllState] = useState(loadShowAll);
+  const [showAll, setShowAllState] = useState(PRERENDER || loadShowAll());
   const setShowAll = (f: (b: boolean) => boolean) =>
     setShowAllState((b) => {
       const next = f(b);
@@ -137,7 +138,7 @@ export function TopicPage() {
       return next;
     });
   const [tab, setTab] = useState<'viz' | 'map' | 'video'>('viz');
-  const [allOpen, setAllOpen] = useState<boolean | undefined>(undefined);
+  const [allOpen, setAllOpen] = useState<boolean | undefined>(PRERENDER || undefined);
 
   const questions = ref ? allQuestions.filter((q) => q.topic.slug === ref.topic.slug) : [];
 
@@ -376,7 +377,7 @@ export function TopicPage() {
                 </div>
               }
             >
-              <viz.Component />
+              {PRERENDER ? <p className="muted">Loading playground…</p> : <viz.Component />}
             </Suspense>
           </VizBoundary>
         ) : (

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { Analytics } from '@vercel/analytics/react';
 import { Layout } from './components/Layout';
+import { loadTopicContent, topicBySlug } from './content';
 import { Home } from './pages/Home';
 import { NotFound } from './pages/NotFound';
 import './fonts.css';
@@ -83,5 +84,9 @@ const render = () =>
     </StrictMode>,
   );
 
+// A lesson also needs its text: without it the prerendered page would blink to a loading placeholder.
+const slug = first === 'topic' ? location.pathname.split('/')[2] : undefined;
+const ready = Promise.all([landing?.preload(), slug && topicBySlug.has(slug) ? loadTopicContent(slug) : undefined]);
+
 // a failed chunk fetch still renders; the lazy route then retries and shows its own fallback
-(landing ? landing.preload().catch(() => undefined) : Promise.resolve()).then(render);
+ready.catch(() => undefined).then(render);

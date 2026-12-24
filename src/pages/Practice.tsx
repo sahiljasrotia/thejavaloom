@@ -4,6 +4,7 @@ import { allQuestions, categories, type Level, type QuestionRef } from '../conte
 import { BookmarkButton, LevelBadge, ProgressBar } from '../components/ui';
 import { Inline, Markdown } from '../components/rich';
 import { progress, useProgress } from '../store';
+import { PRERENDER } from '../ssr';
 import { usePageTitle } from '../usePageTitle';
 
 type Pool = 'all' | 'unseen' | 'review' | 'bookmarked';
@@ -23,7 +24,7 @@ export function Practice() {
   const [cat, setCat] = useState('all');
   const [level, setLevel] = useState<Level | 'All'>('All');
   const [pool, setPool] = useState<Pool>('unseen');
-  const [deck, setDeck] = useState<QuestionRef[]>([]);
+  const [deck, setDeck] = useState<QuestionRef[]>(PRERENDER ? allQuestions : []);
   const [pos, setPos] = useState(0);
   const [revealed, setRevealed] = useState(false);
 

@@ -6,6 +6,7 @@ import { Inline, Markdown } from '../components/rich';
 import { ProgressBar } from '../components/ui';
 import { slugify } from '../markdown';
 import { progress, useProgress } from '../store';
+import { PRERENDER } from '../ssr';
 import { usePageTitle } from '../usePageTitle';
 
 interface Item {
@@ -71,8 +72,8 @@ function Card({ item, n, open, onToggle }: { item: Item; n: number; open: boolea
           <Inline src={item.q} />
         </h3>
       </div>
-      {open && (
-        <div className="db-answer" id={answerId}>
+      {(open || PRERENDER) && (
+        <div className="db-answer" id={answerId} hidden={PRERENDER}>
           <Markdown src={item.answer} />
         </div>
       )}

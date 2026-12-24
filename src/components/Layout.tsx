@@ -6,10 +6,12 @@ import { SearchModal } from './SearchModal';
 import { InstallButton, PwaToasts } from './PwaPrompts';
 import { SearchIcon } from './ui';
 import { EXPLAINERS } from '../explainers/registry';
+import { PRERENDER } from '../ssr';
 
 type Theme = 'light' | 'dark';
 
 function currentTheme(): Theme {
+  if (PRERENDER) return 'light';
   const set = document.documentElement.dataset.theme as Theme | undefined;
   if (set) return set;
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -247,7 +249,7 @@ export function Layout() {
       </div>
 
       <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
-      <PwaToasts />
+      {!PRERENDER && <PwaToasts />}
     </div>
   );
 }

@@ -1,9 +1,10 @@
 // Reads lesson front matter for the build scripts (no app code, no dependencies).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export const SITE = 'https://thejavaloom.vercel.app';
-const ROOT = new URL('../src/content/', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('../src/content/', import.meta.url));
 
 export const tracks = JSON.parse(readFileSync(join(ROOT, 'tracks.json'), 'utf8'));
 

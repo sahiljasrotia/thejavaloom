@@ -74,5 +74,6 @@ export function useProgress(): ProgressState {
       return () => listeners.delete(cb);
     },
     () => state,
+    () => state,
   );
 }

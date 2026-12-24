@@ -1,3 +1,4 @@
+import { PRERENDER } from '../ssr';
 import { useEffect, useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { QuestionRef } from '../content';
@@ -60,7 +61,7 @@ export function QuestionItem({
   showTopic?: boolean;
   forceOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(PRERENDER && !!forceOpen);
   useEffect(() => {
     if (forceOpen !== undefined) setOpen(forceOpen);
   }, [forceOpen]);
@@ -93,8 +94,8 @@ export function QuestionItem({
         </div>
         <BookmarkButton id={q.id} />
       </div>
-      {open && (
-        <div className="qa-body">
+      {(open || PRERENDER) && (
+        <div className="qa-body" hidden={PRERENDER && !forceOpen}>
           <Markdown src={q.a} />
         </div>
       )}
