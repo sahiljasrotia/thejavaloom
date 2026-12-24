@@ -258,7 +258,7 @@ export default function RaceLab() {
                 {t.done}/{c.perThread}
               </span>
             </div>
-            <pre className="vz-code" style={{ fontSize: '0.68rem' }}>
+            <pre tabIndex={0} className="vz-code" style={{ fontSize: '0.68rem' }}>
               {CODE[c.mode].map((line, li) => {
                 const pcLine = c.mode === 'synchronized' ? t.pc : c.mode === 'adder' ? 0 : t.pc;
                 const on = li === pcLine && t.done < c.perThread;
@@ -302,7 +302,7 @@ export default function RaceLab() {
     <div className="vz-grid-3">
       <div className="vz-box">
         <div className="vz-box-title">Writer thread</div>
-        <pre className="vz-code" style={{ fontSize: '0.7rem' }}>
+        <pre tabIndex={0} className="vz-code" style={{ fontSize: '0.7rem' }}>
           <span className={s.wPc === 0 ? 'hl' : ''}>{'data = 42;\n'}</span>
           <span className={s.wPc === 1 ? 'hl' : ''}>{`ready = true;${c.mode === 'plain' ? '' : ' // volatile'}\n`}</span>
         </pre>
@@ -326,7 +326,7 @@ export default function RaceLab() {
       </div>
       <div className="vz-box">
         <div className="vz-box-title">Reader thread</div>
-        <pre className="vz-code" style={{ fontSize: '0.7rem' }}>
+        <pre tabIndex={0} className="vz-code" style={{ fontSize: '0.7rem' }}>
           <span className={s.rPc === 0 ? 'hl' : ''}>{'while (!ready) { }  \n'}</span>
           <span className={s.rPc === 1 ? 'hl' : ''}>{'print(data);\n'}</span>
         </pre>

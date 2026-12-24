@@ -144,7 +144,7 @@ export default function JpaLab() {
                 {s.shown}/{p.sql.length}
               </span>
             </div>
-            <pre className="vz-code" style={{ maxHeight: 230, overflowY: 'auto', fontSize: '0.68rem', whiteSpace: 'pre-wrap' }}>
+            <pre tabIndex={0} className="vz-code" style={{ maxHeight: 230, overflowY: 'auto', fontSize: '0.68rem', whiteSpace: 'pre-wrap' }}>
               {p.sql.slice(0, Math.min(s.shown, 14)).map((q, i) => (
                 <span key={i} className={i === 0 ? '' : c.strategy === 'lazy' ? 'hl-bad' : ''}>
                   {`Hibernate: ${q}\n`}

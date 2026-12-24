@@ -188,7 +188,7 @@ export default function ContractsLab() {
               <Seg value={decl} options={['extends', 'super', 'plain'] as const} labels={{ extends: '? extends Number', super: '? super Integer', plain: 'Number' }} onChange={setDecl} />
               <Seg value={op} options={['add', 'getNumber', 'getInteger', 'assign'] as const} labels={{ add: 'add', getNumber: 'get→Number', getInteger: 'get→Integer', assign: '= List<Integer>' }} onChange={setOp} />
             </div>
-            <pre className="vz-code">
+            <pre tabIndex={0} className="vz-code">
               {`${DECL_TXT[decl]} list = ...;\n`}
               <span className={pecs[0] ? 'hl-ok' : 'hl-bad'}>{OP_TXT[op]}</span>
               {`\n// ${pecs[1]}`}

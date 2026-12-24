@@ -160,7 +160,7 @@ export default function SealedSwitch() {
       ]}
       stage={
         <>
-          <pre className="vz-code">
+          <pre tabIndex={0} className="vz-code">
             {lines.map((l, i) => (
               <span key={i} className={l.cls}>
                 {l.text}

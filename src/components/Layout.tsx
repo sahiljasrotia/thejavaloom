@@ -128,9 +128,17 @@ function SiteFooter() {
             The Java <b>Loom</b>
           </span>
         </Link>
-        <p>Senior Java &amp; Spring Boot interview prep — learn it by breaking it. Progress is saved in this browser only.</p>
+        <p>Senior Java &amp; Spring Boot interview prep — learn it by breaking it.</p>
         <p>
           Built by <b>Sahil Jasrotia</b>
+        </p>
+        <p className="footer-fine">
+          Free, no sign-up and no cookies: your progress, bookmarks and ticks stay in this browser. Anonymous page-view counts only.
+        </p>
+        <p className="footer-fine">
+          An independent study resource, not affiliated with Oracle, Broadcom, Amazon Web Services, Docker, the CNCF or any employer. Java is a
+          trademark of Oracle; other names belong to their owners. Answers are a guide, not a guarantee — check the official docs for your
+          versions.
         </p>
       </div>
       <nav className="footer-links" aria-label="Elsewhere">

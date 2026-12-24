@@ -101,7 +101,7 @@ export default function PatternsLab() {
                 </div>
               ))}
             </div>
-            <pre className="vz-code" style={{ marginTop: 10, fontSize: '0.7rem' }}>
+            <pre tabIndex={0} className="vz-code" style={{ marginTop: 10, fontSize: '0.7rem' }}>
               {`@Bean PriceCalculator priceCalculator(BasePriceCalculator base, …) {
     return ${active.map((d) => `new ${d}Decorator(`).join('')}base${')'.repeat(active.length)};
 }`}
@@ -110,7 +110,7 @@ export default function PatternsLab() {
           <div className="vz-grid-2">
             <div className="vz-box">
               <div className="vz-box-title">switch (method) — edit central code</div>
-              <pre className="vz-code" style={{ fontSize: '0.66rem' }}>
+              <pre tabIndex={0} className="vz-code" style={{ fontSize: '0.66rem' }}>
                 {`switch (p.method()) {\n`}
                 {METHODS.slice(0, c.methods).map((m, i) => (
                   <span key={m} className={i >= 2 ? 'hl-bad' : ''}>{`  case ${m.toUpperCase()} -> ${m.toLowerCase()}Client.charge(p);\n`}</span>
@@ -127,7 +127,7 @@ export default function PatternsLab() {
             </div>
             <div className="vz-box">
               <div className="vz-box-title">List&lt;PaymentGateway&gt; — add a class</div>
-              <pre className="vz-code" style={{ fontSize: '0.66rem' }}>
+              <pre tabIndex={0} className="vz-code" style={{ fontSize: '0.66rem' }}>
                 {`gateways = all.stream().collect(\n    toMap(PaymentGateway::supports, identity()));\n\n`}
                 {METHODS.slice(0, c.methods).map((m, i) => (
                   <span key={m} className={i >= 2 ? 'hl-ok' : ''}>{`@Component class ${m}Gateway implements PaymentGateway\n`}</span>

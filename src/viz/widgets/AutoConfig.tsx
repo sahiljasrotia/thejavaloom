@@ -158,7 +158,7 @@ export default function AutoConfig() {
         { label: 'backed off', value: acs.filter((a) => a.backedOff && a.conds.every((k) => k.ok)).length, tone: c.userObjectMapper ? 'warn' : '' },
       ]}
       stage={
-        <div className="vz-box" style={{ overflowX: 'auto' }}>
+        <div className="vz-box" style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label="Auto-configuration report">
           <div className="vz-box-title">
             <span>debug=true → CONDITIONS EVALUATION REPORT</span>
           </div>

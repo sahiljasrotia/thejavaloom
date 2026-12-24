@@ -390,10 +390,10 @@ export default function ProtoLab() {
             </span>
           </div>
           <div className="vz-grid-2">
-            <pre className="vz-code" style={{ fontSize: '0.7rem', margin: 0 }}>
+            <pre tabIndex={0} className="vz-code" style={{ fontSize: '0.7rem', margin: 0 }}>
               {protoText(OLD, c, false)}
             </pre>
-            <pre className="vz-code" style={{ fontSize: '0.7rem', margin: 0 }}>
+            <pre tabIndex={0} className="vz-code" style={{ fontSize: '0.7rem', margin: 0 }}>
               {protoText(c.schema, c, true)}
             </pre>
           </div>

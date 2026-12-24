@@ -1,5 +1,8 @@
 import { Group, Playground, Row, Seg, Slider, Spark, Toggle, addLog, fmt, pct, useSim, type Scenario, type SimBase } from '../kit';
 
+// bar labels sit on a light chip so they stay readable whether the fill behind them is coloured or empty (dark theme)
+const BAR_LABEL = { position: 'relative', background: 'rgba(255,255,255,.86)', color: '#0f1720', padding: '1px 5px', borderRadius: 4, lineHeight: 1.3 } as const;
+
 type Collector = 'parallel' | 'g1' | 'zgc';
 interface Cfg {
   heap: number; // MB
@@ -250,12 +253,12 @@ export default function GcPlayground() {
             <div className="vz-bar" style={{ height: 46 }}>
               <span style={{ width: `${(z.eden / scale) * 100}%`, background: 'transparent', position: 'relative' }}>
                 <span style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.min(100, (s.eden / z.eden) * 100)}%`, background: '#f89820', transition: 'width .3s' }} />
-                <span style={{ position: 'relative' }}>Eden</span>
+                <span style={BAR_LABEL}>Eden</span>
               </span>
               <span style={{ width: `${(z.survCap / scale) * 100}%`, background: `rgba(62,155,255,${0.25 + Math.min(1, s.surv / z.survCap) * 0.75})`, borderLeft: '1px solid var(--border)' }}>
-                {z.survCap / scale > 0.04 ? 'S0' : ''}
+                {z.survCap / scale > 0.04 ? <span style={BAR_LABEL}>S0</span> : ''}
               </span>
-              <span style={{ width: `${(z.survCap / scale) * 100}%`, background: 'var(--bg-soft)', borderLeft: '1px solid var(--border)' }}>{z.survCap / scale > 0.04 ? 'S1' : ''}</span>
+              <span style={{ width: `${(z.survCap / scale) * 100}%`, background: 'var(--bg-soft)', borderLeft: '1px solid var(--border)' }}>{z.survCap / scale > 0.04 ? <span style={BAR_LABEL}>S1</span> : ''}</span>
               <span style={{ width: `${(z.oldCap / scale) * 100}%`, background: 'transparent', position: 'relative', borderLeft: '2px solid var(--border-strong)' }}>
                 <span style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.min(100, (s.oldLive / z.oldCap) * 100)}%`, background: '#e5484d', transition: 'width .3s' }} />
                 <span
@@ -269,7 +272,7 @@ export default function GcPlayground() {
                     transition: 'width .3s',
                   }}
                 />
-                <span style={{ position: 'relative' }}>Old gen</span>
+                <span style={BAR_LABEL}>Old gen</span>
               </span>
             </div>
             <div className="vz-legend" style={{ marginTop: 8 }}>

@@ -48,7 +48,7 @@
     --brand: #ffa538;
     --brand-text: #ffa538;
     --ink: #fff;
-    --ink-share: 30%;
+    --ink-share: 36%;
     --brand-2: #7ccb52;
     --link: #6cb0ff;
     --core: #4fd39a;
@@ -77,7 +77,7 @@
   --brand: #ffa538;
   --brand-text: #ffa538;
   --ink: #fff;
-  --ink-share: 30%;
+  --ink-share: 36%;
   --brand-2: #7ccb52;
   --link: #6cb0ff;
   --core: #4fd39a;
@@ -1970,4 +1970,10 @@ button {
 .db-tonight .muted a {
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+.footer-fine {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  max-width: 62ch;
 }

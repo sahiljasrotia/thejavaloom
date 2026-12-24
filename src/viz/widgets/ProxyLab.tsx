@@ -203,7 +203,7 @@ export default function ProxyLab() {
             </div>
           ) : null}
           {finished && <div className={`vz-status ${t.tone}`}>{t.outcome}</div>}
-          <pre className="vz-code" style={{ fontSize: '0.7rem' }}>
+          <pre tabIndex={0} className="vz-code" style={{ fontSize: '0.7rem' }}>
             {`@Service
 public class OrderService {
   ${c.path === 'otherBean' ? 'private final OrderPlacer orderPlacer;\n  ' : ''}public void placeAll(List<Order> orders) {

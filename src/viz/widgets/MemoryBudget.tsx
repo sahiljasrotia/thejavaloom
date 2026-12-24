@@ -165,7 +165,7 @@ export default function MemoryBudget() {
           </div>
           <div className="vz-box">
             <div className="vz-box-title">JVM flags this corresponds to</div>
-            <pre className="vz-code">
+            <pre tabIndex={0} className="vz-code">
               {`java ${c.heapMode === 'percent' ? `-XX:MaxRAMPercentage=${c.ramPct}` : `-Xmx${c.xmx}m`} \\
      -XX:MaxMetaspaceSize=${Math.max(c.metaspace + 64, 256)}m -XX:MaxDirectMemorySize=${Math.max(c.direct * 2, 128)}m \\
      -Xss${c.stackKb}k -XX:+ExitOnOutOfMemoryError -XX:NativeMemoryTracking=summary${c.arenaFix ? '\nMALLOC_ARENA_MAX=2' : ''}

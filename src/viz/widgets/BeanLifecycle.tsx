@@ -197,7 +197,7 @@ export default function BeanLifecycle() {
                 </div>
               </div>
             </div>
-            <pre className="vz-code" style={{ fontSize: '0.68rem' }}>
+            <pre tabIndex={0} className="vz-code" style={{ fontSize: '0.68rem' }}>
               {`@Service${c.scope === 'prototype' ? ' @Scope("prototype")' : ''}
 public class OrderService {
 ${c.injection === 'field' ? `  @Autowired PaymentGateway gateway;${c.circular ? '\n  @Autowired InventoryService inventory; // ↔ cycle' : ''}` : `  OrderService(PaymentGateway gateway${c.circular ? ', InventoryService inventory /* ↔ cycle */' : ''}) {…}`}

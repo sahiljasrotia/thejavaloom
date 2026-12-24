@@ -47,7 +47,7 @@
 .pg-btn.primary {
   background: var(--pg-accent);
   border-color: var(--pg-accent);
-  color: #10141a;
+  color: var(--on-accent, #10141a);
 }
 .pg-btn.danger {
   border-color: color-mix(in srgb, var(--pg-bad) 60%, var(--border));
@@ -561,22 +561,22 @@
   border: 1px solid var(--border);
 }
 .vz-status.ok {
-  color: var(--pg-ok);
+  color: color-mix(in srgb, var(--pg-ok), var(--ink) var(--ink-share));
   border-color: var(--pg-ok);
   background: color-mix(in srgb, var(--pg-ok) 10%, transparent);
 }
 .vz-status.warn {
-  color: var(--pg-warn);
+  color: color-mix(in srgb, var(--pg-warn), var(--ink) var(--ink-share));
   border-color: var(--pg-warn);
   background: color-mix(in srgb, var(--pg-warn) 10%, transparent);
 }
 .vz-status.bad {
-  color: var(--pg-bad);
+  color: color-mix(in srgb, var(--pg-bad), var(--ink) var(--ink-share));
   border-color: var(--pg-bad);
   background: color-mix(in srgb, var(--pg-bad) 10%, transparent);
 }
 .vz-status.info {
-  color: var(--pg-info);
+  color: color-mix(in srgb, var(--pg-info), var(--ink) var(--ink-share));
   border-color: var(--pg-info);
   background: color-mix(in srgb, var(--pg-info) 10%, transparent);
 }
@@ -1009,7 +1009,7 @@
 .dg-btn.primary {
   background: var(--dg-accent);
   border-color: var(--dg-accent);
-  color: #10141a;
+  color: var(--on-accent, #10141a);
 }
 .dg-count {
   font-family: var(--mono);

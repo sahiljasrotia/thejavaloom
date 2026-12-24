@@ -2,6 +2,7 @@
 // single-page app shows the same title and image for every URL. This writes a copy of the app shell
 // for each route with that page's own <title>, description, canonical URL and preview image,
 // plus sitemap.xml and robots.txt. The app itself is unchanged: React takes over as usual.
+import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { SITE, lessons } from './lessons.mjs';
@@ -22,6 +23,17 @@ const chunk = (name) => {
   return `/assets/${f}`;
 };
 const preloadTags = (names) => names.map((n) => `<link rel="modulepreload" crossorigin href="${chunk(n)}">`).join('\n    ');
+
+// vercel.json's Content-Security-Policy only lets inline scripts run whose hash it lists. If the theme
+// script in index.html changes, fail the build here rather than ship a page whose script is blocked.
+const csp = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'))
+  .headers.flatMap((h) => h.headers)
+  .find((h) => h.key === 'Content-Security-Policy')?.value;
+if (!csp) throw new Error('prerender-meta: no Content-Security-Policy in vercel.json');
+for (const [, body] of shell.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+  const hash = `'sha256-${createHash('sha256').update(body).digest('base64')}'`;
+  if (!csp.includes(hash)) throw new Error(`prerender-meta: add ${hash} to script-src in vercel.json (the inline script in index.html changed)`);
+}
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -75,6 +87,15 @@ const urls = [
   ),
 ];
 
+// Unknown URLs get this page with a real 404 status (vercel.json only rewrites /watch/*); the app
+// boots and shows its own not-found screen.
+writeFileSync(
+  join(DIST, '404.html'),
+  shell
+    .replace(/<title>[^<]*<\/title>/, '<title>Page not found · The Java Loom</title>\n    <meta name="robots" content="noindex" />')
+    .replace(/\n\s*<link rel="canonical"[^>]*>/, ''),
+);
+
 const today = new Date().toISOString().slice(0, 10);
 writeFileSync(
   join(DIST, 'sitemap.xml'),
@@ -83,4 +104,4 @@ writeFileSync(
     .join('\n')}\n</urlset>\n`,
 );
 writeFileSync(join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
-console.log(`prerender-meta: ${urls.length} pages, sitemap.xml, robots.txt`);
+console.log(`prerender-meta: ${urls.length} pages, 404.html, sitemap.xml, robots.txt`);

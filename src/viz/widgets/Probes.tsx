@@ -176,7 +176,7 @@ export default function Probes() {
             </div>
           </div>
           <Spark label="successful requests % per tick" data={s.hist} max={100} color={(v) => (v > 90 ? '#6db33f' : v > 20 ? '#f5a524' : '#e5484d')} />
-          <pre className="vz-code" style={{ fontSize: '0.68rem' }}>
+          <pre tabIndex={0} className="vz-code" style={{ fontSize: '0.68rem' }}>
             {`livenessProbe:   httpGet: { path: /actuator/health/liveness }   # ${c.livenessDb ? 'includes db  ⚠' : 'process-local only'}
 readinessProbe:  httpGet: { path: /actuator/health/readiness }  # ${c.readinessDb ? 'includes db' : 'no db'}
 management.endpoint.health.group.${c.livenessDb ? 'liveness.include: livenessState,db   # ⚠ anti-pattern' : 'readiness.include: readinessState' + (c.readinessDb ? ',db' : '')}`}

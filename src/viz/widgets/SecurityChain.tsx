@@ -176,7 +176,7 @@ export default function SecurityChain() {
               </div>
             )}
           </div>
-          <pre className="vz-code" style={{ fontSize: '0.68rem' }}>
+          <pre tabIndex={0} className="vz-code" style={{ fontSize: '0.68rem' }}>
             {`http.securityMatcher("/api/**")
     .csrf(csrf -> csrf.disable())
     .sessionManagement(s -> s.sessionCreationPolicy(STATELESS))

@@ -107,6 +107,14 @@ function LessonPending({ error, retry }: { error?: boolean; retry: () => void })
   );
 }
 
+// text colour for buttons filled with the track colour: dark unless the track colour is too dark for it
+function onAccent(hex: string) {
+  const lum = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const [r, g, b] = [1, 3, 5].map((i) => lum(parseInt(hex.slice(i, i + 2), 16) / 255));
+  const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return (l + 0.05) / (0.0067 + 0.05) >= 4.5 ? '#10141a' : '#ffffff';
+}
+
 export function TopicPage() {
   const { slug = '' } = useParams();
   const location = useLocation();
@@ -265,7 +273,7 @@ export function TopicPage() {
   const video = EXPLAINERS[topic.slug];
 
   return (
-    <div className="page topic-page lesson" style={{ ['--accent' as string]: category.accent }}>
+    <div className="page topic-page lesson" style={{ ['--accent' as string]: category.accent, ['--on-accent' as string]: onAccent(category.accent) }}>
       <nav className="crumbs" aria-label="Breadcrumb">
         <Link to="/">Topics</Link>
         <span>/</span>

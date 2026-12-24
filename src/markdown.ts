@@ -31,12 +31,12 @@ const marked = new Marked({
     code({ text, lang }) {
       const language = (lang ?? '').trim();
       if (!language) {
-        return `<pre class="diagram"><code>${escape(text)}</code></pre>`;
+        return `<pre class="diagram" tabindex="0"><code>${escape(text)}</code></pre>`;
       }
       const html = hljs.getLanguage(language)
         ? hljs.highlight(text, { language }).value
         : escape(text);
-      return `<div class="code-block"><div class="code-head"><span>${escape(language)}</span><button class="copy-btn" type="button">Copy</button></div><pre><code class="hljs">${html}</code></pre></div>`;
+      return `<div class="code-block"><div class="code-head"><span>${escape(language)}</span><button class="copy-btn" type="button">Copy</button></div><pre tabindex="0"><code class="hljs">${html}</code></pre></div>`;
     },
     heading({ tokens, depth }) {
       const inner = this.parser.parseInline(tokens);

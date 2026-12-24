@@ -270,7 +270,7 @@ context    aws:SecureTransport=${r.secure}  aws:RequestedRegion=${r.region}`;
             <div className="vz-box-title">
               <span>Request · {cur.title}</span>
             </div>
-            <pre className="vz-code" style={{ fontSize: '0.68rem', margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+            <pre tabIndex={0} className="vz-code" style={{ fontSize: '0.68rem', margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
               {reqText}
             </pre>
           </div>
@@ -302,7 +302,7 @@ context    aws:SecureTransport=${r.secure}  aws:RequestedRegion=${r.region}`;
                     <span>{p.name}</span>
                     <span className="vz-muted">{KIND_LABEL[p.kind]}</span>
                   </div>
-                  <pre className="vz-code" style={{ fontSize: '0.64rem', margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                  <pre tabIndex={0} className="vz-code" style={{ fontSize: '0.64rem', margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
                     {policyJson(p)}
                   </pre>
                 </div>

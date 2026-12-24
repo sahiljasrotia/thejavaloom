@@ -206,7 +206,7 @@ function LostUpdate() {
                     {t.status === 'running' ? (t.blocked ? 'blocked' : `attempt ${t.attempt}`) : t.status === 'failed' ? t.note : 'committed'}
                   </span>
                 </div>
-                <pre className="vz-code" style={{ fontSize: '0.66rem', whiteSpace: 'pre-wrap' }}>
+                <pre tabIndex={0} className="vz-code" style={{ fontSize: '0.66rem', whiteSpace: 'pre-wrap' }}>
                   {prog.map((op, j) => (
                     <span key={j} className={t.status === 'running' && j === t.pc ? (t.blocked ? 'hl-bad' : 'hl') : j < t.pc || t.status === 'committed' ? 'dim' : ''}>
                       {SQL(op, t)};{'\n'}

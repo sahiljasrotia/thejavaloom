@@ -138,7 +138,7 @@ function CountersMode({ modeSwitch }: { modeSwitch: ReactNode }) {
       ]}
       stage={
         <>
-          <pre className="vz-code" style={{ fontSize: '0.7rem', margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+          <pre tabIndex={0} className="vz-code" style={{ fontSize: '0.7rem', margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
             {STRAT[c.strat].code}
           </pre>
           <div className="vz-grid-2" style={{ marginTop: 10 }}>

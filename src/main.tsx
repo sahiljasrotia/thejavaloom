@@ -5,6 +5,7 @@ import { Analytics } from '@vercel/analytics/react';
 import { Layout } from './components/Layout';
 import { Home } from './pages/Home';
 import { NotFound } from './pages/NotFound';
+import './fonts.css';
 import './styles.css';
 import './viz/viz.css';
 
