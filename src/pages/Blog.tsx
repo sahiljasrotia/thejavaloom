@@ -46,7 +46,7 @@ export function BlogPost() {
         <time dateTime={post.date}>{formatDate(post.date)}</time> · {post.minutes} min read · Sahil Jasrotia
       </p>
       {post.video && (
-        <video className="post-video" src={post.video} poster={post.poster} controls muted playsInline preload="none" width={1920} height={1080}>
+        <video className="post-video" src={post.video} poster={post.poster} controls playsInline preload="none" width={1920} height={1080}>
           <a href={post.video}>Watch the demo video</a>
         </video>
       )}
