@@ -92,6 +92,19 @@ async function page({ path, title, description, image = '/og/home.jpg', type = '
   return url;
 }
 
+// blog posts: Markdown with front matter in src/content/blog/
+const BLOG = fileURLToPath(new URL('../src/content/blog/', import.meta.url));
+const blogPosts = readdirSync(BLOG)
+  .filter((f) => f.endsWith('.md'))
+  .map((f) => {
+    const src = readFileSync(join(BLOG, f), 'utf8');
+    const meta = Object.fromEntries(
+      (/^---\r?\n([\s\S]*?)\r?\n---/.exec(src)?.[1] ?? '').split(/\r?\n/).map((l) => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]),
+    );
+    return { ...meta, image: meta.image || '/og/home.jpg' };
+  })
+  .sort((a, b) => b.date.localeCompare(a.date));
+
 const homeDescription = `Free interview prep for senior Java & Spring Boot engineers: ${all.length} lessons with interactive break-it playgrounds and ${questions} senior-level questions across ${tracks} tracks — JVM, concurrency, Spring internals, microservices, gRPC, AWS, Docker & Kubernetes, system design.`;
 const urls = await Promise.all([
   page({
@@ -122,6 +135,36 @@ const urls = await Promise.all([
   page({ path: '/roadmap', preload: ['Roadmap'], title: '8-week senior Java prep roadmap · The Java Loom', description: `A week-by-week plan through ${all.length} lessons, with a hands-on drill every weekend.` }),
   page({ path: '/videos', preload: ['Videos'], title: 'Animated Java & Spring Boot videos · The Java Loom', description: 'Lessons explained from zero with animation, a natural voice-over and subtitles.' }),
   page({ path: '/day-before', preload: ['DayBefore', 'rich'], title: 'The day before your interview · The Java Loom', description: 'The questions that come up in almost every senior Java & Spring Boot interview, with the short answer to say out loud, the key points and the follow-up they’ll ask next.' }),
+  page({ path: '/blog', preload: ['Blog', 'rich'], title: 'Blog · The Java Loom', description: 'Notes on senior Java & Spring Boot interviews: the questions that come up, the answers to give, and how The Java Loom was built.' }),
+  ...blogPosts.map((b) =>
+    page({
+      path: `/blog/${b.slug}`,
+      preload: ['Blog', 'rich'],
+      title: `${b.title} · The Java Loom`,
+      description: b.description,
+      image: b.image,
+      type: 'article',
+      alt: b.title,
+      ld: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'BlogPosting',
+          headline: b.title,
+          description: b.description,
+          url: `${SITE}/blog/${b.slug}`,
+          image: `${SITE}${b.image}`,
+          datePublished: b.date,
+          dateModified: b.date,
+          inLanguage: 'en',
+          author: person,
+          publisher: { '@type': 'Organization', '@id': `${SITE}/#organization`, name: NAME, url: `${SITE}/` },
+          mainEntityOfPage: `${SITE}/blog/${b.slug}`,
+          ...(b.video ? { video: { '@type': 'VideoObject', name: 'The Java Loom demo', description: b.description, contentUrl: `${SITE}${b.video}`, thumbnailUrl: `${SITE}${b.poster}`, uploadDate: b.date } } : {}),
+        },
+        { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Blog', item: `${SITE}/blog` }, { '@type': 'ListItem', position: 2, name: b.title, item: `${SITE}/blog/${b.slug}` }] },
+      ],
+    }),
+  ),
   page({ path: '/questions', preload: ['Questions', 'rich'], title: `${questions} senior Java & Spring Boot interview questions · The Java Loom`, description: `${questions} senior-level interview questions with model answers, filterable by track and level (Core, Advanced, Expert).` }),
   page({ path: '/practice', preload: ['Practice', 'rich'], title: 'Interview flashcards · The Java Loom', description: `Practise ${questions} senior Java & Spring Boot questions as flashcards: answer out loud, reveal, and rate yourself.` }),
   ...all.map((l) =>

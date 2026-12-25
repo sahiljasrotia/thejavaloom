@@ -132,7 +132,7 @@ function SiteFooter() {
         </Link>
         <p>Senior Java &amp; Spring Boot interview prep — learn it by breaking it.</p>
         <p>
-          Built by <b>Sahil Jasrotia</b>
+          Built by <b>Sahil Jasrotia</b> · <Link className="u" to="/blog">Blog</Link>
         </p>
         <p className="footer-fine">
           Free, no sign-up and no cookies: your progress, bookmarks and ticks stay in this browser. Anonymous page-view counts only.
@@ -236,6 +236,7 @@ export function Layout() {
             <NavLink to="/roadmap">Roadmap</NavLink>
             <NavLink to="/videos">Videos</NavLink>
             <NavLink to="/day-before">Day before</NavLink>
+            <NavLink to="/blog">Blog</NavLink>
           </nav>
           <Sidebar onNavigate={() => setMenuOpen(false)} />
         </aside>

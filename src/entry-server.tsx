@@ -3,6 +3,7 @@ import { renderToString } from 'react-dom/server';
 import { Route, Routes, StaticRouter } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { loadTopicContent, topicBySlug } from './content';
+import { Blog, BlogPost } from './pages/Blog';
 import { DayBefore } from './pages/DayBefore';
 import { Home } from './pages/Home';
 import { NotFound } from './pages/NotFound';
@@ -29,6 +30,8 @@ export async function render(path: string): Promise<string> {
           <Route path="roadmap" element={<Roadmap />} />
           <Route path="videos" element={<Videos />} />
           <Route path="day-before" element={<DayBefore />} />
+          <Route path="blog" element={<Blog />} />
+          <Route path="blog/:slug" element={<BlogPost />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

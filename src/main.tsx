@@ -34,6 +34,8 @@ const Roadmap = lazyPage(() => import('./pages/Roadmap'), 'Roadmap');
 const Watch = lazyPage(() => import('./pages/Watch'), 'Watch');
 const Videos = lazyPage(() => import('./pages/Videos'), 'Videos');
 const DayBefore = lazyPage(() => import('./pages/DayBefore'), 'DayBefore');
+const Blog = lazyPage(() => import('./pages/Blog'), 'Blog');
+const BlogPost = lazyPage(() => import('./pages/Blog'), 'BlogPost');
 
 // The page someone lands on is fetched before the first render (the prerendered HTML has already
 // started downloading it), so a direct visit paints the real page, not a loading placeholder.
@@ -46,6 +48,7 @@ const landing = {
   watch: Watch,
   videos: Videos,
   'day-before': DayBefore,
+  blog: location.pathname.split('/')[2] ? BlogPost : Blog,
 }[first];
 
 // Lessons are the most visited page: fetch that chunk once the browser is idle so the first
@@ -75,6 +78,8 @@ const render = () =>
             <Route path="roadmap" element={<Roadmap />} />
             <Route path="videos" element={<Videos />} />
             <Route path="day-before" element={<DayBefore />} />
+            <Route path="blog" element={<Blog />} />
+            <Route path="blog/:slug" element={<BlogPost />} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>
