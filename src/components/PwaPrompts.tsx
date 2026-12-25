@@ -59,6 +59,16 @@ export function PwaToasts() {
     },
   });
 
+  // The new worker takes over by itself (skipWaiting), so "needRefresh" no longer fires. A tab that
+  // was open across a deploy still runs the old code, though: offer a reload when control changes.
+  useEffect(() => {
+    const sw = navigator.serviceWorker;
+    if (!sw?.controller) return; // first install, not an update
+    const onChange = () => setNeedRefresh(true);
+    sw.addEventListener('controllerchange', onChange);
+    return () => sw.removeEventListener('controllerchange', onChange);
+  }, [setNeedRefresh]);
+
   useEffect(() => {
     if (!offlineReady) return;
     const t = setTimeout(() => setOfflineReady(false), 5000);
@@ -74,7 +84,7 @@ export function PwaToasts() {
             <b>New version available.</b> Reload to get the latest lessons and playgrounds.
           </span>
           <span className="pwa-toast-actions">
-            <button type="button" className="btn small primary" onClick={() => updateServiceWorker(true)}>
+            <button type="button" className="btn small primary" onClick={() => void updateServiceWorker(true).finally(() => window.location.reload())}>
               Reload
             </button>
             <button type="button" className="btn small" onClick={() => setNeedRefresh(false)}>

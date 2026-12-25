@@ -118,7 +118,20 @@ export default defineConfig(({ isSsrBuild }) => ({
       workbox: {
         // precache the app shell and every lazily-loaded playground chunk → fully usable offline
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,woff2}'],
-        navigateFallback: '/shell.html',
+        // Pages always come from the network, so a page added in a new deploy works straight away
+        // (a cached app from before the deploy would not know its route). The cached shell is only
+        // the offline fallback.
+        navigateFallback: null,
+        runtimeCaching: [
+          {
+            urlPattern: ({ request }) => request.mode === 'navigate',
+            handler: 'NetworkOnly',
+            options: { precacheFallback: { fallbackURL: '/shell.html' } },
+          },
+        ],
+        // a new deploy's worker takes over at once instead of waiting for every tab to close
+        skipWaiting: true,
+        clientsClaim: true,
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         cleanupOutdatedCaches: true,
       },
