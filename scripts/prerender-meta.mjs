@@ -201,7 +201,7 @@ const urls = await Promise.all([
   ),
 ]);
 
-// Unknown URLs get this page with a real 404 status (vercel.json only rewrites /watch/*); the app
+// Unknown URLs get this page with a real 404 status; the app
 // boots and shows its own not-found screen.
 writeFileSync(
   join(DIST, '404.html'),
@@ -209,6 +209,31 @@ writeFileSync(
     .replace(/<title>[^<]*<\/title>/, '<title>Page not found · The Java Loom</title>\n    <meta name="robots" content="noindex" />')
     .replace(/\n\s*<link rel="canonical"[^>]*>/, ''),
 );
+
+// /watch/<slug> is a lesson's video on its own page. It has no text of its own, so its canonical
+// URL is the lesson, which shows the same video plus the full lesson. Not in the sitemap; any
+// other /watch URL gets the 404 page.
+const registry = readFileSync(new URL('../src/explainers/registry.ts', import.meta.url), 'utf8');
+const videoSlugs = [...registry.matchAll(/^ {2}'?([a-z0-9-]+)'?: \{/gm)].map((m) => m[1]);
+if (!videoSlugs.length) throw new Error('prerender-meta: no videos found in src/explainers/registry.ts');
+for (const slug of videoSlugs) {
+  const lesson = all.find((l) => l.slug === slug);
+  if (!lesson) throw new Error(`prerender-meta: video ${slug} has no lesson`);
+  const lessonUrl = `${SITE}/topic/${slug}`;
+  const title = `${lesson.title} — video · ${NAME}`;
+  const description = `${lesson.title}: a short animated video with voice-over and subtitles. The full lesson, playground and interview questions are at ${lessonUrl}`;
+  let html = shell.replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`);
+  html = setAttr(html, 'name="description"', 'content', description);
+  html = setAttr(html, 'rel="canonical"', 'href', lessonUrl);
+  html = setAttr(html, 'property="og:url"', 'content', lessonUrl);
+  html = setAttr(html, 'property="og:title"', 'content', title);
+  html = setAttr(html, 'property="og:description"', 'content', description);
+  html = setAttr(html, 'name="twitter:title"', 'content', title);
+  html = setAttr(html, 'name="twitter:description"', 'content', description);
+  html = html.replace('</head>', `\n    ${preloadTags(['Watch'])}\n  </head>`);
+  mkdirSync(join(DIST, 'watch', slug), { recursive: true });
+  writeFileSync(join(DIST, 'watch', slug, 'index.html'), html);
+}
 
 const today = new Date().toISOString().slice(0, 10);
 writeFileSync(
@@ -238,4 +263,4 @@ ${list(ordered.filter((p) => p.path.startsWith('/topic/')))}
 ${list(ordered.filter((p) => !p.path.startsWith('/topic/')))}
 `,
 );
-console.log(`prerender-meta: ${urls.length} pages, 404.html, sitemap.xml, robots.txt, llms.txt`);
+console.log(`prerender-meta: ${urls.length} pages, ${videoSlugs.length} video pages, 404.html, sitemap.xml, robots.txt, llms.txt`);
